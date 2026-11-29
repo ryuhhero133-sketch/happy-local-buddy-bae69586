@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Species } from "@/game/systems";
+import { RARITY_XP_BONUS, SPECIES_BASE, type Species } from "@/game/systems";
 import {
   BLACK_MITIC_LAB_CATALOG, BLACK_MITIC_LAB_LIMIT, BLACK_MITIC_TICKET_PRICE, BLACK_MITIC_TICKET_QUANTITY,
   blackMiticLabSpeciesLabel, type BlackMiticLabEgg, type BlackMiticLabSpecies,
@@ -92,11 +92,19 @@ export function BlackMiticLabShop(props: Props) {
         na Coleção — <b>sem stone e sem espera</b>. Limite vitalício de <b>{BLACK_MITIC_LAB_LIMIT} por conta</b>,
         contando também os já ativados.
       </p>
+      <p className="black-mitic-lab__hint black-mitic-lab__hint--legend">
+        <b>Ouro</b> = ouro por derrota da espécie · <b>XP</b> = bônus da raridade Black Mitic ·
+        <b> Poder</b> = soma dos atributos base.
+      </p>
 
       <div className="black-mitic-lab__grid">
         {BLACK_MITIC_LAB_CATALOG.map((pokemon) => {
           const sheet = props.sheetMap?.[pokemon.species as Species];
           const shiny = pokemon.species.endsWith("_shiny");
+          const base = SPECIES_BASE[pokemon.species as Species];
+          const gold = base.goldRange;
+          const power = base.hp + base.atk + base.def + base.spa + base.spd + base.spe;
+          const xpMult = RARITY_XP_BONUS.mythic_shiny;
           return (
             <article key={pokemon.species} className="black-mitic-lab__card" data-species={pokemon.species}
               style={{ "--bm-accent": ACCENTS[pokemon.species] } as CSSProperties}>
@@ -112,6 +120,17 @@ export function BlackMiticLabShop(props: Props) {
               </div>
               <h5>{pokemon.label}</h5>
               <p className="black-mitic-lab__traits"><span aria-hidden="true">✦</span> 7 traits <span>· Nv. 100</span></p>
+              <div className="black-mitic-lab__stats" aria-label={`Valores de referência de ${pokemon.label}`}>
+                <div title="Ouro por derrota da espécie (valor base do laboratório)">
+                  <span>OURO</span><b>{gold[0]}–{gold[1]}</b>
+                </div>
+                <div title="Bônus de XP da raridade Black Mitic (mythic shiny)">
+                  <span>XP</span><b>×{xpMult}</b>
+                </div>
+                <div title="Poder base total da espécie">
+                  <span>PODER</span><b>{power.toLocaleString("pt-BR")}</b>
+                </div>
+              </div>
               <button type="button" className="black-mitic-lab__button"
                 disabled={!canChooseEgg} onClick={() => props.onChoose(pokemon.species)}
                 aria-label={`Comprar ovo de ${pokemon.label} por 1 ticket`}>

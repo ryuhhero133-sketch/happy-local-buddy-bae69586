@@ -16,6 +16,17 @@ test("loja usa o ovo Black Mitic e o ícone ball-ultra do projeto", () => {
   assert.match(icons, /egg_black_mitic_lab: blackMiticEggImage/);
   assert.match(icons, /black-mitic-lab\/black-mitic-egg\.webp/);
 });
+test("cards mostram ouro por derrota, XP da raridade e poder base reais", () => {
+  assert.match(shop, /SPECIES_BASE/);
+  assert.match(shop, /RARITY_XP_BONUS/);
+  assert.match(shop, /base\.goldRange/);
+  assert.match(shop, /base\.hp \+ base\.atk/);
+  assert.match(shop, /<span>OURO<\/span>/);
+  assert.match(shop, /<span>XP<\/span>/);
+  assert.match(shop, /<span>PODER<\/span>/);
+  assert.match(shop, /black-mitic-lab__hint--legend/);
+  assert.match(css, /\.black-mitic-lab__stats \{ display: grid; grid-template-columns: repeat\(3/);
+});
 test("cards não exibem as duas espécies retiradas", () => {
   assert.doesNotMatch(shop, /dragonite_shiny|venusaur/);
 });

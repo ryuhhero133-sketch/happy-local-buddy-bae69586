@@ -25,6 +25,9 @@
   continuam visíveis e ativáveis; ninguém perde o que já adquiriu.
 - Ativar o ovo entrega o escolhido na Coleção, Nv. 100, com 7 traits distintos
   sorteados no servidor usando o pool Black Mitic existente.
+- Cada card mostra valores reais de referência: **ouro por derrota** da espécie
+  (`SPECIES_BASE.goldRange`), **XP da raridade** Black Mitic
+  (`RARITY_XP_BONUS.mythic_shiny`, ×2) e **poder base** (soma dos seis stats).
 - Sem alimentação, stone ou espera. Coleção cheia não consome o ovo.
 - Ícones: ovo Black Mitic e `ball-ultra` em WebP com transparência; a loja usa
   cards, moldura e arte de pacote próprios. O seletor `ball-ultra` foi copiado
