@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { GameHud } from "@/components/hud/GameHud";
 import { GameRestartPrompt } from "@/components/GameRestartPrompt";
 import { ClientUpdateGate } from "@/components/ClientUpdateGate";
+import { ChristmasEventBanner } from "@/components/ChristmasEventBanner";
 import { CLIENT_BUILD } from "@/lib/clientBuild";
 import { backoffDelayMs, classifyError, dedupe } from "@/lib/netGuard";
 import { APP_RELEASE_SHORT } from "@/lib/appRelease";
@@ -19906,6 +19907,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
         cancelRestart={cancelPendingRestart} />
       <ClientUpdateGate enabled={import.meta.env.PROD && !isOfflineTest() && !!identity?.id}
         onRequestUpdate={setRestartSignal} />
+      <ChristmasEventBanner enabled={import.meta.env.PROD && !isOfflineTest() && !!identity?.id && starterChosen} />
       {globalRestartOpen && canUseMapEditor && <div role="presentation" style={{ position: "fixed", inset: 0, zIndex: 30000, display: "grid", placeItems: "center", padding: 20, background: "rgba(0,0,0,.78)" }} onClick={() => { if (!globalRestartBusy) setGlobalRestartOpen(false); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="global-restart-title" onClick={(event) => event.stopPropagation()} style={{ width: "min(470px, 100%)", padding: 24, border: "2px solid #b7d9c4", borderRadius: 20, background: "linear-gradient(160deg,#fffafd,#eff9f1)", color: "#345d48", boxShadow: "0 18px 50px #0008", textAlign: "center" }}>
           <h2 id="global-restart-title" style={{ color: "#8e5071", fontSize: 20, fontWeight: 900 }}>Reiniciar jogadores?</h2>
