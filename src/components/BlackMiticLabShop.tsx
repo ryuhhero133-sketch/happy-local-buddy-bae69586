@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
-import { RARITY_XP_BONUS, SPECIES_BASE, type Species } from "@/game/systems";
+import { SPECIES_BASE, type Species } from "@/game/systems";
 import {
-  BLACK_MITIC_LAB_CATALOG, BLACK_MITIC_LAB_LIMIT, BLACK_MITIC_TICKET_PRICE, BLACK_MITIC_TICKET_QUANTITY,
+  BLACK_MITIC_LAB_CATALOG, BLACK_MITIC_LAB_LIMIT, BLACK_MITIC_LEADER_BONUS_PCT,
+  BLACK_MITIC_TICKET_PRICE, BLACK_MITIC_TICKET_QUANTITY,
   blackMiticLabSpeciesLabel, type BlackMiticLabEgg, type BlackMiticLabSpecies,
 } from "@/game/blackMiticLab";
 import eggImage from "@/assets/black-mitic-lab/black-mitic-egg.webp";
@@ -93,7 +94,8 @@ export function BlackMiticLabShop(props: Props) {
         contando também os já ativados.
       </p>
       <p className="black-mitic-lab__hint black-mitic-lab__hint--legend">
-        <b>Ouro</b> = ouro por derrota da espécie · <b>XP</b> = bônus da raridade Black Mitic ·
+        <b>Ouro</b> e <b>XP</b> = bônus de líder da raridade Black Mitic
+        (+{BLACK_MITIC_LEADER_BONUS_PCT}% cada), antes de traits e sinergias ·
         <b> Poder</b> = soma dos atributos base.
       </p>
 
@@ -102,9 +104,7 @@ export function BlackMiticLabShop(props: Props) {
           const sheet = props.sheetMap?.[pokemon.species as Species];
           const shiny = pokemon.species.endsWith("_shiny");
           const base = SPECIES_BASE[pokemon.species as Species];
-          const gold = base.goldRange;
           const power = base.hp + base.atk + base.def + base.spa + base.spd + base.spe;
-          const xpMult = RARITY_XP_BONUS.mythic_shiny;
           return (
             <article key={pokemon.species} className="black-mitic-lab__card" data-species={pokemon.species}
               style={{ "--bm-accent": ACCENTS[pokemon.species] } as CSSProperties}>
@@ -121,11 +121,11 @@ export function BlackMiticLabShop(props: Props) {
               <h5>{pokemon.label}</h5>
               <p className="black-mitic-lab__traits"><span aria-hidden="true">✦</span> 7 traits <span>· Nv. 100</span></p>
               <div className="black-mitic-lab__stats" aria-label={`Valores de referência de ${pokemon.label}`}>
-                <div title="Ouro por derrota da espécie (valor base do laboratório)">
-                  <span>OURO</span><b>{gold[0]}–{gold[1]}</b>
+                <div title="Bônus de ouro como líder Black Mitic (raridade mythic shiny)">
+                  <span>OURO</span><b>+{BLACK_MITIC_LEADER_BONUS_PCT}%</b>
                 </div>
-                <div title="Bônus de XP da raridade Black Mitic (mythic shiny)">
-                  <span>XP</span><b>×{xpMult}</b>
+                <div title="Bônus de XP como líder Black Mitic (raridade mythic shiny)">
+                  <span>XP</span><b>+{BLACK_MITIC_LEADER_BONUS_PCT}%</b>
                 </div>
                 <div title="Poder base total da espécie">
                   <span>PODER</span><b>{power.toLocaleString("pt-BR")}</b>

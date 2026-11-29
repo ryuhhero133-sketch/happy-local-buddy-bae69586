@@ -3,6 +3,8 @@ export const BLACK_MITIC_TICKET_PRICE = 3_000;
 export const BLACK_MITIC_TICKET_QUANTITY = 2;
 /** Limite vitalício por conta, incluindo ovos já ativados. */
 export const BLACK_MITIC_LAB_LIMIT = 30;
+/** Bônus de líder da raridade Black Mitic (mythic_shiny): +20% ouro e +20% XP. */
+export const BLACK_MITIC_LEADER_BONUS_PCT = 20;
 export const BLACK_MITIC_LAB_CATALOG = [
   { species: "charizard", label: "Charizard" },
   { species: "charizard_shiny", label: "Charizard Shiny" },

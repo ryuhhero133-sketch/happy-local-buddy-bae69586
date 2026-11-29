@@ -6,6 +6,7 @@ const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf
 const shop = read("src/components/BlackMiticLabShop.tsx");
 const css = read("src/components/BlackMiticLabShop.css");
 const icons = read("src/components/ItemPixelIcon.tsx");
+const idle = read("src/routes/idle.tsx");
 const migration = read("supabase/migrations/20261129155200_black_mitic_thirty_limit.sql");
 
 test("loja usa o ovo Black Mitic e o ícone ball-ultra do projeto", () => {
@@ -16,15 +17,15 @@ test("loja usa o ovo Black Mitic e o ícone ball-ultra do projeto", () => {
   assert.match(icons, /egg_black_mitic_lab: blackMiticEggImage/);
   assert.match(icons, /black-mitic-lab\/black-mitic-egg\.webp/);
 });
-test("cards mostram ouro por derrota, XP da raridade e poder base reais", () => {
+test("cards mostram +20% ouro, +20% XP e poder base reais", () => {
   assert.match(shop, /SPECIES_BASE/);
-  assert.match(shop, /RARITY_XP_BONUS/);
-  assert.match(shop, /base\.goldRange/);
+  assert.match(shop, /BLACK_MITIC_LEADER_BONUS_PCT/);
   assert.match(shop, /base\.hp \+ base\.atk/);
-  assert.match(shop, /<span>OURO<\/span>/);
-  assert.match(shop, /<span>XP<\/span>/);
+  assert.match(shop, /<span>OURO<\/span><b>\+{BLACK_MITIC_LEADER_BONUS_PCT}%<\/b>/);
+  assert.match(shop, /<span>XP<\/span><b>\+{BLACK_MITIC_LEADER_BONUS_PCT}%<\/b>/);
   assert.match(shop, /<span>PODER<\/span>/);
-  assert.match(shop, /black-mitic-lab__hint--legend/);
+  assert.match(shop, /antes de traits e sinergias/);
+  assert.match(idle, /mythic_shiny: 0\.20/);
   assert.match(css, /\.black-mitic-lab__stats \{ display: grid; grid-template-columns: repeat\(3/);
 });
 test("cards não exibem as duas espécies retiradas", () => {
