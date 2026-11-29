@@ -16,14 +16,23 @@ const clientBuild = read("src/lib/clientBuild.ts");
 const versionFile = JSON.parse(read("public/version.json"));
 const heartbeatMigration = read("supabase/migrations/20261129120000_phase1_pvp_heartbeat_v2.sql");
 const presenceMigration = read("supabase/migrations/20261129120100_phase1_presence_sync.sql");
-const checkpointMigration = read("supabase/migrations/20261129120200_phase1_checkpoint_cleanup.sql");
-const playersGuardMigration = read("supabase/migrations/20261129120400_phase1_players_presence_guard.sql");
-const legacyRateMigration = read("supabase/migrations/20261129120500_phase1_legacy_heartbeat_rate_limit.sql");
-const idempotencyBatchMigration = read("supabase/migrations/20261129120600_phase1_idempotency_batch_250.sql");
+const checkpointMigration = read(
+  "supabase/migrations/20261129120200_phase1_checkpoint_cleanup.sql",
+);
+const playersGuardMigration = read(
+  "supabase/migrations/20261129120400_phase1_players_presence_guard.sql",
+);
+const legacyRateMigration = read(
+  "supabase/migrations/20261129120500_phase1_legacy_heartbeat_rate_limit.sql",
+);
+const idempotencyBatchMigration = read(
+  "supabase/migrations/20261129120600_phase1_idempotency_batch_250.sql",
+);
 
-const transpile = (source) => ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
+const transpile = (source) =>
+  ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
 
 function loadNetGuard() {
   const mod = { exports: {} };
@@ -36,7 +45,10 @@ test("build do cliente, version.json e servidor usam o mesmo número", () => {
   assert.ok(Number.isSafeInteger(local) && local > 0);
   assert.equal(versionFile.minBuild, local);
   assert.equal(versionFile.latestBuild, local);
-  const gates = [...heartbeatMigration.matchAll(/p_client_build < (\d+)/g), ...presenceMigration.matchAll(/p_client_build < (\d+)/g)];
+  const gates = [
+    ...heartbeatMigration.matchAll(/p_client_build < (\d+)/g),
+    ...presenceMigration.matchAll(/p_client_build < (\d+)/g),
+  ];
   assert.ok(gates.length >= 2);
   for (const gateMatch of gates) assert.equal(Number(gateMatch[1]), local);
 });
@@ -52,7 +64,10 @@ test("netGuard classifica 522/503/504/429, auth e erros permanentes", () => {
   assert.equal(net.classifyError({ code: "PGRST202" }).kind, "permanent");
   assert.equal(net.classifyError({ code: "PGRST202" }).retryable, false);
   assert.equal(net.classifyError(new TypeError("Failed to fetch")).kind, "transient");
-  assert.equal(net.classifyError(new Error("Could not find the function public.x")).retryable, false);
+  assert.equal(
+    net.classifyError(new Error("Could not find the function public.x")).retryable,
+    false,
+  );
 });
 
 test("backoff é exponencial, limitado e com jitter", () => {
@@ -94,7 +109,13 @@ test("circuit breaker abre, espera e fecha no sucesso", () => {
 test("dedupe compartilha a mesma promise e executa uma vez", async () => {
   const net = loadNetGuard();
   let calls = 0;
-  const task = () => new Promise((resolve) => setTimeout(() => { calls += 1; resolve(42); }, 15));
+  const task = () =>
+    new Promise((resolve) =>
+      setTimeout(() => {
+        calls += 1;
+        resolve(42);
+      }, 15),
+    );
   const [a, b] = await Promise.all([net.dedupe("same", task), net.dedupe("same", task)]);
   assert.equal(calls, 1);
   assert.equal(a, 42);

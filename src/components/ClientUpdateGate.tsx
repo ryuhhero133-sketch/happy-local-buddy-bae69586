@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  CLIENT_BUILD,
-  isClientOutdated,
-  parseVersionFile,
-} from "@/lib/clientBuild";
+import { CLIENT_BUILD, isClientOutdated, parseVersionFile } from "@/lib/clientBuild";
 
 const AUTO_RELOAD_GUARD_KEY = "rubym.clientUpdate.lastAutoReloadAt";
 const AUTO_RELOAD_GUARD_MS = 5 * 60_000;
@@ -30,7 +26,9 @@ export function useClientVersion(enabled: boolean) {
     inFlightRef.current = true;
     lastAttemptRef.current = Date.now();
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timeout = controller ? window.setTimeout(() => controller.abort(), VERSION_TIMEOUT_MS) : 0;
+    const timeout = controller
+      ? window.setTimeout(() => controller.abort(), VERSION_TIMEOUT_MS)
+      : 0;
     try {
       const response = await fetch("/version.json", {
         cache: "no-store",
@@ -82,7 +80,11 @@ function readLastAutoReload(): number {
 }
 
 function markAutoReload(): void {
-  try { sessionStorage.setItem(AUTO_RELOAD_GUARD_KEY, String(Date.now())); } catch { /* ignore */ }
+  try {
+    sessionStorage.setItem(AUTO_RELOAD_GUARD_KEY, String(Date.now()));
+  } catch {
+    /* ignore */
+  }
 }
 
 type Props = {
@@ -159,7 +161,8 @@ export function ClientUpdateGate({ enabled, onRequestUpdate }: Props) {
           Atualização necessária
         </strong>
         <span style={{ fontSize: 13, color: "#d9e2f2" }}>
-          Seu jogo está em uma versão antiga. Salve e recarregue para continuar jogando com segurança.
+          Seu jogo está em uma versão antiga. Salve e recarregue para continuar jogando com
+          segurança.
         </span>
         <small style={{ display: "block", marginTop: 4, color: "#8fa3bf", fontSize: 11 }}>
           build {CLIENT_BUILD} · mínimo {minBuild}

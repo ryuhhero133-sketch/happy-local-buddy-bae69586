@@ -25,7 +25,7 @@ export type NetErrorInfo = {
 };
 
 function toRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" ? value as Record<string, unknown> : {};
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
 
 function readStatus(err: Record<string, unknown>): number | undefined {
@@ -47,7 +47,11 @@ function readMessage(err: unknown): string {
   if (err instanceof Error) return `${err.name}: ${err.message}`;
   const rec = toRecord(err);
   if (typeof rec.message === "string") return rec.message;
-  try { return JSON.stringify(err); } catch { return String(err); }
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return String(err);
+  }
 }
 
 function readCode(err: Record<string, unknown>): string | undefined {
@@ -59,8 +63,10 @@ function readCode(err: Record<string, unknown>): string | undefined {
 
 const TRANSIENT_STATUS = new Set([408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525]);
 const PERMANENT_CODES = /^(PGRST202|PGRST204|42703|42P01|23505|23503|23514)$/i;
-const PERMANENT_MESSAGE = /could not find the function|function .* does not exist|column .* does not exist|relation .* does not exist|duplicate key value|violates .* constraint/i;
-const NETWORK_MESSAGE = /failed to fetch|networkerror|network request failed|load failed|connection (closed|reset|refused)|timeout|timed out|abort/i;
+const PERMANENT_MESSAGE =
+  /could not find the function|function .* does not exist|column .* does not exist|relation .* does not exist|duplicate key value|violates .* constraint/i;
+const NETWORK_MESSAGE =
+  /failed to fetch|networkerror|network request failed|load failed|connection (closed|reset|refused)|timeout|timed out|abort/i;
 
 export function classifyError(error: unknown): NetErrorInfo {
   const rec = toRecord(error);
@@ -103,7 +109,11 @@ export const BACKOFF_CAP_MS = 60_000;
  * metade do valor cresce deterministicamente, a outra metade é aleatória.
  * Evita o efeito manada sem deixar o primeiro retry em ~0 ms.
  */
-export function backoffDelayMs(attempt: number, base = BACKOFF_BASE_MS, cap = BACKOFF_CAP_MS): number {
+export function backoffDelayMs(
+  attempt: number,
+  base = BACKOFF_BASE_MS,
+  cap = BACKOFF_CAP_MS,
+): number {
   const safeAttempt = Math.max(1, Math.floor(Number.isFinite(attempt) ? attempt : 1));
   const exponent = Math.min(10, safeAttempt - 1);
   const ceiling = Math.min(cap, base * 2 ** exponent);
