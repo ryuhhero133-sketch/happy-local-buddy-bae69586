@@ -27,6 +27,8 @@ try {
     create function private.test_updated_at() returns trigger language plpgsql as
       $$begin new.updated_at:=now(); return new; end$$;
     create trigger test_updated_at before update on public.game_saves for each row execute function private.test_updated_at();
+    create table private.reward_code_uses(user_id uuid references auth.users(id) on delete cascade,
+      code text not null, uses integer not null default 0, primary key(user_id, code));
   `);
   for (const file of [
     "supabase/migrations/20261129114215_offline_farm_claim_guard.sql",
@@ -35,8 +37,9 @@ try {
     "supabase/migrations/20261129122348_black_mitic_two_ticket_bundle.sql",
     "supabase/migrations/20261129143229_black_mitic_seven_species_catalog.sql",
     "supabase/migrations/20261129155200_black_mitic_thirty_limit.sql",
+    "supabase/migrations/20261129185615_reward_code_black_mitic_4_tickets.sql",
   ]) await db.exec(sql(file));
-  for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql"]) {
+  for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql", "scripts/rewardCodeBlackMitic4.integration.sql"]) {
     const result = await db.exec(sql(file));
     console.log(file, result.flatMap((entry) => entry.rows).filter(Boolean));
   }

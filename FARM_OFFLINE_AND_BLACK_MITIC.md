@@ -37,6 +37,15 @@
 - Ovos da loja não usam a fila aleatória dos ovos comuns/PLUS e não consomem
   os ovos antigos. Limite de 6 ovos considera também os Black Mitic comuns.
 
+## Código BLACKMITIC4
+
+- Resgate único por conta: **4 Tickets Black Mitic**.
+- Tickets entram na carteira privada da loja e no espelho do save.
+- Cada ticket vale 1 ovo; o limite de 30 Black Mitic e o teto de 6 ovos
+  pendentes continuam valendo.
+- Se a conta já estiver em 30/30, o código não é consumido e não entrega
+  tickets; a carteira no teto também não é alterada.
+
 ## Verificação
 
 ```powershell

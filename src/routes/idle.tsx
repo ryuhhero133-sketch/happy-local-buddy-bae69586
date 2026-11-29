@@ -9059,6 +9059,7 @@ const confirmName = () => {
   const gengarGoldCodeBusyRef = useRef(false);
   const natalCodeBusyRef = useRef(false);
   const natalEggCodeBusyRef = useRef(false);
+  const blackMiticCodeBusyRef = useRef(false);
   const landCertCodeBusyRef = useRef(false);
   type NevenatalinosResponse = {
     ok?: boolean;
@@ -9316,6 +9317,77 @@ const confirmName = () => {
           setCodeMsg({ kind: "err", text: error instanceof Error ? error.message : "Falha ao resgatar o código." });
         } finally {
           nevenatalinosCodeBusyRef.current = false;
+        }
+      })();
+      return;
+    }
+
+    // BLACKMITIC4 — 4 Tickets Black Mitic, 1 uso por conta. Os tickets entram
+    // na carteira privada da loja e são espelhados no save autoritativo.
+    if (raw === "BLACKMITIC4") {
+      if (blackMiticCodeBusyRef.current) return;
+      if (!cloudBlobReady) {
+        setCodeMsg({ kind: "err", text: "Aguarde o save da nuvem carregar antes de resgatar." });
+        return;
+      }
+      blackMiticCodeBusyRef.current = true;
+      setCodeMsg({ kind: "ok", text: "Validando o código e adicionando os tickets…" });
+      void (async () => {
+        try {
+          const { data: authData, error: authError } = await supabase.auth.getSession();
+          const userId = authData.session?.user?.id;
+          if (authError || !userId) throw new Error("Entre na sua conta para resgatar.");
+          if (!(await pushCloudSaveNow(buildFullBlob()))) {
+            throw new Error("Não foi possível salvar seu progresso. Tente novamente.");
+          }
+          const { data, error } = await (supabase as any).rpc("redeem_black_mitic_4_tickets");
+          if (error) throw error;
+          const result = data as {
+            ok?: boolean;
+            reason?: string;
+            tickets?: number;
+            purchased?: number;
+            limit?: number;
+            snapshot?: unknown;
+            server_version?: number;
+          } | null;
+          if (!result?.ok) {
+            const messages: Record<string, string> = {
+              already_used: "Este código já foi resgatado nesta conta.",
+              black_mitic_limit: `Limite de ${BLACK_MITIC_LAB_LIMIT} Black Mitic por conta atingido. Ative os ovos restantes.`,
+              inventory_cap: "Sua carteira de tickets está cheia.",
+              save_not_ready: "Seu save ainda não sincronizou. Aguarde alguns segundos e tente de novo.",
+              unauthenticated: "Entre na sua conta para resgatar este código.",
+            };
+            throw new Error(messages[result?.reason ?? ""] ?? "Não foi possível resgatar o código. Tente novamente.");
+          }
+          const snapshot = result.snapshot as {
+            idle: IdleState;
+            team?: PetInstance[];
+            restingBench?: PetInstance[];
+          } | null;
+          if (!snapshot?.idle || typeof result.server_version !== "number" || !Number.isSafeInteger(result.tickets)) {
+            throw new Error("Recompensa salva, mas o servidor não devolveu o checkpoint. Recarregue o jogo.");
+          }
+          await adoptAuthoritativeCheckpoint(userId, snapshot, result.server_version, "before-black-mitic-ticket-code");
+          idleRef.current = snapshot.idle;
+          setIdle(snapshot.idle);
+          if (Array.isArray(snapshot.team)) {
+            teamRef.current = snapshot.team;
+            setTeam(snapshot.team);
+          }
+          if (Array.isArray(snapshot.restingBench)) setRestingBench(snapshot.restingBench);
+          saveIdleStamped(snapshot.idle);
+          setBlackMiticLabTickets(result.tickets);
+          if (Number.isSafeInteger(result.purchased)) setBlackMiticLabPurchased(result.purchased);
+          setCodeInput("");
+          const message = `🎫 BLACKMITIC4: 4 Tickets Black Mitic entregues! Saldo: ${result.tickets} ticket(s).`;
+          setCodeMsg({ kind: "ok", text: message });
+          pushChat(message, "cap");
+        } catch (error) {
+          setCodeMsg({ kind: "err", text: error instanceof Error ? error.message : "Falha ao resgatar o código." });
+        } finally {
+          blackMiticCodeBusyRef.current = false;
         }
       })();
       return;
