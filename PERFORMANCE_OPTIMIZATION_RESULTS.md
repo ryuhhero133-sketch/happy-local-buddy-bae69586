@@ -213,7 +213,7 @@ const { data, error } = await dedupe("presence_sync", () =>
 
 > Essas projeções vêm da auditoria (`PERFORMANCE_AUDIT.md`, §7/§11) e serão substituídas por medição de 24 h após a migração das abas. **Não são resultados medidos ainda.**
 
-**Estado da migração às 05:59 UTC [MEDIDO]:** o edge logs ainda mostrava **1.220–1.630 chamadas legadas de heartbeat/min** e **zero** chamadas a `pvp_heartbeat_v2`/`presence_sync`. Ou seja, as abas antigas ainda não recarregaram; o servidor está apenas limitando as escritas. O service worker v3, o gate de versão e o reinício global são os mecanismos de migração; o reload efetivo depende do navegador/aba.
+**Estado da migração às 05:59 UTC [MEDIDO]:** o edge logs ainda mostrava **1.220–1.630 chamadas legadas de heartbeat/min** e **zero** chamadas reais de cliente a `pvp_heartbeat_v2`/`presence_sync` (as únicas chamadas novas eram dos testes `curl`). O total de borda chegou a **~7.000 req/min (~117/s)** às 06:03. Ou seja: as abas antigas ainda não recarregaram; o servidor está apenas limitando as escritas. O service worker v3, o gate de versão e o reinício global são os mecanismos de migração; o reload efetivo depende do navegador/aba. A carga de borda só cai quando o bundle novo for adotado.
 
 ### 5.3 O que já está garantido no servidor, independentemente do reload
 
