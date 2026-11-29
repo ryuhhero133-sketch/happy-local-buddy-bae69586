@@ -19,6 +19,7 @@ const presenceMigration = read("supabase/migrations/20261129120100_phase1_presen
 const checkpointMigration = read("supabase/migrations/20261129120200_phase1_checkpoint_cleanup.sql");
 const playersGuardMigration = read("supabase/migrations/20261129120400_phase1_players_presence_guard.sql");
 const legacyRateMigration = read("supabase/migrations/20261129120500_phase1_legacy_heartbeat_rate_limit.sql");
+const idempotencyBatchMigration = read("supabase/migrations/20261129120600_phase1_idempotency_batch_250.sql");
 
 const transpile = (source) => ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -149,6 +150,7 @@ test("checkpoint_save não limpa idempotência no caminho quente e cron usa lote
   assert.match(checkpointMigration, /limit v_batch/);
   assert.match(checkpointMigration, /cron\.schedule/);
   assert.match(checkpointMigration, /interval '7 days'|make_interval\(days => v_days\)/);
+  assert.match(idempotencyBatchMigration, /cleanup_idempotency_batch\(7, 250\)/);
   assert.doesNotMatch(checkpointMigration, /drop table|truncate/i);
 });
 
