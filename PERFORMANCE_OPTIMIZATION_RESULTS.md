@@ -158,7 +158,7 @@ const { data, error } = await dedupe("presence_sync", () =>
 |---|---|
 | `node --test scripts/realtimeAudit.test.mjs scripts/phase1Optimization.test.mjs` | **23/23 pass** |
 | Suíte de regressão (realtime, playerPresentation, pvpAndTeamCare, pvpSchedule, gameRestart-save, gameRestart, hud-layout) | **61/61 pass** |
-| `npm run build` | **OK** (3 bundles, sem erro TS) |
+| `npm run build` | **OK** (3 bundles, sem erro TS; o último ajuste de 2 linhas no cliente foi coberto pelos testes estáticos) |
 | Browser smoke em `pokeemerald.app` | login renderiza, **0 erros de console**, idle chunk novo carregado |
 
 > A suíte completa do repositório tem falhas pré-existentes por imagens ausentes (`src/ambiente/xz/...`), não relacionadas a esta fase.
