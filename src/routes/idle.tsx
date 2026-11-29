@@ -8801,6 +8801,7 @@ const confirmName = () => {
   const goldVipCodeBusyRef = useRef(false);
   const vipGold60CodeBusyRef = useRef(false);
   const gengarGoldCodeBusyRef = useRef(false);
+  const natalCodeBusyRef = useRef(false);
   const landCertCodeBusyRef = useRef(false);
   type NevenatalinosResponse = {
     ok?: boolean;
@@ -9058,6 +9059,70 @@ const confirmName = () => {
           setCodeMsg({ kind: "err", text: error instanceof Error ? error.message : "Falha ao resgatar o código." });
         } finally {
           nevenatalinosCodeBusyRef.current = false;
+        }
+      })();
+      return;
+    }
+
+    // NATAL2026 — pacote de Natal: 2 Tickets Ancestrais, 10 Stones de cada
+    // elemento e 200 Esferas de Safira. 1 uso por conta, validado no servidor.
+    if (raw === "NATAL2026") {
+      if (natalCodeBusyRef.current) return;
+      if (!cloudBlobReady) {
+        setCodeMsg({ kind: "err", text: "Aguarde o save da nuvem carregar antes de resgatar." });
+        return;
+      }
+      natalCodeBusyRef.current = true;
+      setCodeMsg({ kind: "ok", text: "Validando o código de Natal e salvando sua recompensa…" });
+      void (async () => {
+        try {
+          const { data: authData, error: authError } = await supabase.auth.getSession();
+          const userId = authData.session?.user?.id;
+          if (authError || !userId) throw new Error("Entre na sua conta para resgatar.");
+          if (!(await pushCloudSaveNow(buildFullBlob()))) {
+            throw new Error("Não foi possível salvar seu progresso. Tente novamente.");
+          }
+          const { data, error } = await (supabase as any).rpc("redeem_natal2026_code");
+          if (error) throw error;
+          const result = data as {
+            ok?: boolean;
+            reason?: string;
+            snapshot?: unknown;
+            server_version?: number;
+          } | null;
+          if (!result?.ok) {
+            const messages: Record<string, string> = {
+              already_used: "Este código já foi resgatado nesta conta.",
+              save_not_ready: "Seu save ainda não sincronizou. Aguarde alguns segundos e tente de novo.",
+              unauthenticated: "Entre na sua conta para resgatar este código.",
+            };
+            throw new Error(messages[result?.reason ?? ""] ?? "Não foi possível resgatar o código. Tente novamente.");
+          }
+          const snapshot = result.snapshot as {
+            idle: IdleState;
+            team?: PetInstance[];
+            restingBench?: PetInstance[];
+          } | null;
+          if (!snapshot || typeof result.server_version !== "number") {
+            throw new Error("Recompensa salva, mas o servidor não devolveu o checkpoint. Recarregue o jogo.");
+          }
+          await adoptAuthoritativeCheckpoint(userId, snapshot, result.server_version, "before-christmas-reward");
+          idleRef.current = snapshot.idle;
+          setIdle(snapshot.idle);
+          if (Array.isArray(snapshot.team)) {
+            teamRef.current = snapshot.team;
+            setTeam(snapshot.team);
+          }
+          if (Array.isArray(snapshot.restingBench)) setRestingBench(snapshot.restingBench);
+          saveIdleStamped(snapshot.idle);
+          setCodeInput("");
+          const message = "🎄 NATAL2026: 2 Tickets Ancestrais, 10 Stones de cada elemento e 200 Esferas de Safira entregues!";
+          setCodeMsg({ kind: "ok", text: message });
+          pushChat(message, "cap");
+        } catch (error) {
+          setCodeMsg({ kind: "err", text: error instanceof Error ? error.message : "Falha ao resgatar o código." });
+        } finally {
+          natalCodeBusyRef.current = false;
         }
       })();
       return;
