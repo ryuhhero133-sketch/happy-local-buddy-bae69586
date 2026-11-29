@@ -175,7 +175,7 @@ import {
   type RedCrystalPurchaseResult,
   type RedCrystalShopProductId,
 } from "@/components/RedCrystalCashShopModal";
-import { BlackMiticEggSprite, BlackMiticEggHud, BlackMiticEggQuickIcon, BLACK_EGG_ITEM_ID, hasReadyEgg, seedReadyPlusEggs, rollRewardMythicEggTraits } from "@/components/BlackMiticEggPet";
+import { BlackMiticEggSprite, BlackMiticEggHud, BlackMiticEggQuickIcon, BLACK_EGG_ITEM_ID, hasReadyEgg, seedReadyPlusEggs, seedReadyMythicEggs, canSeedReadyEgg, rollRewardMythicEggTraits } from "@/components/BlackMiticEggPet";
 import { AncestralOrbitAura } from "@/components/AncestralOrbitAura";
 import { PreregEggHud } from "@/components/PreregEggHud";
 import { hasStarterProgress } from "@/game/starterGuard";
@@ -8802,6 +8802,7 @@ const confirmName = () => {
   const vipGold60CodeBusyRef = useRef(false);
   const gengarGoldCodeBusyRef = useRef(false);
   const natalCodeBusyRef = useRef(false);
+  const natalEggCodeBusyRef = useRef(false);
   const landCertCodeBusyRef = useRef(false);
   type NevenatalinosResponse = {
     ok?: boolean;
@@ -9123,6 +9124,90 @@ const confirmName = () => {
           setCodeMsg({ kind: "err", text: error instanceof Error ? error.message : "Falha ao resgatar o código." });
         } finally {
           natalCodeBusyRef.current = false;
+        }
+      })();
+      return;
+    }
+
+    // NATALEGG01 / NATALEGG02 — 1 Ticket Ancestral + 1 Ovo Black Mítico
+    // NORMAL já pronto na incubadora. O hatch sorteia elemento/espécie
+    // (pode ser Raichu) e sempre 7 traits. O prêmio é surpresa.
+    if (raw === "NATALEGG01" || raw === "NATALEGG02") {
+      if (natalEggCodeBusyRef.current) return;
+      if (!cloudBlobReady) {
+        setCodeMsg({ kind: "err", text: "Aguarde o save da nuvem carregar antes de resgatar." });
+        return;
+      }
+      const seedUid = identity?.id;
+      if (!seedUid) {
+        setCodeMsg({ kind: "err", text: "Entre na sua conta para resgatar este código." });
+        return;
+      }
+      if (!canSeedReadyEgg(seedUid, 6)) {
+        setCodeMsg({ kind: "err", text: "Você já tem 6 ovos na incubadora. Choque um antes de resgatar." });
+        return;
+      }
+      natalEggCodeBusyRef.current = true;
+      setCodeMsg({ kind: "ok", text: "Validando o código e preparando seu ovo…" });
+      void (async () => {
+        try {
+          const { data: authData, error: authError } = await supabase.auth.getSession();
+          const userId = authData.session?.user?.id;
+          if (authError || !userId) throw new Error("Entre na sua conta para resgatar.");
+          if (!(await pushCloudSaveNow(buildFullBlob()))) {
+            throw new Error("Não foi possível salvar seu progresso. Tente novamente.");
+          }
+          const { data, error } = await (supabase as any).rpc("redeem_natal_egg_code", { p_code: raw });
+          if (error) throw error;
+          const result = data as {
+            ok?: boolean;
+            reason?: string;
+            snapshot?: unknown;
+            server_version?: number;
+          } | null;
+          if (!result?.ok) {
+            const messages: Record<string, string> = {
+              already_used: "Este código já foi resgatado nesta conta.",
+              invalid_code: "Código inválido.",
+              save_not_ready: "Seu save ainda não sincronizou. Aguarde alguns segundos e tente de novo.",
+              unauthenticated: "Entre na sua conta para resgatar este código.",
+            };
+            throw new Error(messages[result?.reason ?? ""] ?? "Não foi possível resgatar o código. Tente novamente.");
+          }
+          const snapshot = result.snapshot as {
+            idle: IdleState;
+            team?: PetInstance[];
+            restingBench?: PetInstance[];
+          } | null;
+          if (!snapshot || typeof result.server_version !== "number") {
+            throw new Error("Recompensa salva, mas o servidor não devolveu o checkpoint. Recarregue o jogo.");
+          }
+          await adoptAuthoritativeCheckpoint(userId, snapshot, result.server_version, "before-christmas-egg-reward");
+          idleRef.current = snapshot.idle;
+          setIdle(snapshot.idle);
+          if (Array.isArray(snapshot.team)) {
+            teamRef.current = snapshot.team;
+            setTeam(snapshot.team);
+          }
+          if (Array.isArray(snapshot.restingBench)) setRestingBench(snapshot.restingBench);
+          saveIdleStamped(snapshot.idle);
+
+          const seeded = seedReadyMythicEggs(userId, 1, 6);
+          const baseMessage = "1 Ticket Ancestral + 1 Ovo Black Mítico pronto (7 traits, Pokémon surpresa)";
+          setCodeInput("");
+          if (seeded > 0) {
+            const message = `🎁 ${raw}: ${baseMessage}!`;
+            setCodeMsg({ kind: "ok", text: message });
+            pushChat(message, "cap");
+          } else {
+            const message = `🎁 ${raw}: 1 Ticket Ancestral entregue. O ovo ficou na mochila porque a incubadora estava cheia.`;
+            setCodeMsg({ kind: "ok", text: message });
+            pushChat(message, "info");
+          }
+        } catch (error) {
+          setCodeMsg({ kind: "err", text: error instanceof Error ? error.message : "Falha ao resgatar o código." });
+        } finally {
+          natalEggCodeBusyRef.current = false;
         }
       })();
       return;

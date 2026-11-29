@@ -272,6 +272,39 @@ export function seedReadyPlusEggs(uid: string, count: number, max: number = 6): 
   return added;
 }
 
+/**
+ * Entrega ovos Black Mítico NORMAIS já ativados e prontos para chocar.
+ * Diferente do PLUS: não força arquétipo/elemento; o hatch escolhe um
+ * elemento aleatório e uma espécie daquele elemento (pode ser Raichu),
+ * sempre com 7 traits. O jogador só descobre ao abrir.
+ */
+export function seedReadyMythicEggs(uid: string, count: number, max: number = 6): number {
+  const st = loadState(uid);
+  const eggs = [...st.eggs];
+  let added = 0;
+  while (eggs.length < max && added < count) {
+    const ne = newEgg();
+    ne.forcePlus = false;
+    ne.activated = true;
+    ne.activatedAt = Date.now() - HATCH_MS - 1000; // já pronto para chocar
+    eggs.push(ne);
+    added += 1;
+  }
+  if (added > 0) {
+    saveState(uid, { ...st, eggs, selectedId: st.selectedId ?? eggs[0]?.id ?? null });
+  }
+  return added;
+}
+
+/** True quando ainda cabe um ovo na incubadora (limite padrão 6). */
+export function canSeedReadyEgg(uid: string, max: number = 6): boolean {
+  try {
+    return loadState(uid).eggs.length < max;
+  } catch {
+    return false;
+  }
+}
+
 function dominantElement(affinity: Record<ElementId, number>): ElementId {
   let best: ElementId = "grass"; let bv = -1;
   for (const el of ELEMENTS) {
