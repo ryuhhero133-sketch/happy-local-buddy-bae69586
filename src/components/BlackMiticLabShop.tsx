@@ -1,6 +1,6 @@
 import type { Species } from "@/game/systems";
 import {
-  BLACK_MITIC_LAB_CATALOG, BLACK_MITIC_TICKET_PRICE,
+  BLACK_MITIC_LAB_CATALOG, BLACK_MITIC_TICKET_PRICE, BLACK_MITIC_TICKET_QUANTITY,
   type BlackMiticLabEgg, type BlackMiticLabSpecies,
 } from "@/game/blackMiticLab";
 import eggImage from "@/assets/black-mitic-egg.webp";
@@ -29,11 +29,11 @@ export function BlackMiticLabShop(props: Props) {
       Sem stone nem espera.
     </p>
     <div style={{ padding: 12, border: "1px dashed #e296a4", borderRadius: 8, marginBottom: 12 }}>
-      <strong>🎫 TICKET BLACK MITIC</strong>
-      <p style={{ fontSize: 11, margin: "5px 0" }}>Preço: {BLACK_MITIC_TICKET_PRICE.toLocaleString("pt-BR")} Cristais Vermelhos · Saldo: {props.redCrystals.toLocaleString("pt-BR")}</p>
+      <strong>🎫 PACOTE · {BLACK_MITIC_TICKET_QUANTITY} TICKETS BLACK MITIC</strong>
+      <p style={{ fontSize: 11, margin: "5px 0" }}>Preço do pacote: {BLACK_MITIC_TICKET_PRICE.toLocaleString("pt-BR")} Diamantes Vermelhos · Saldo: {props.redCrystals.toLocaleString("pt-BR")}</p>
       <p style={{ fontSize: 11, margin: "5px 0 8px", color: "#a4edbd" }}>Seus tickets: {props.tickets}</p>
       <button type="button" style={button} disabled={disabled || props.redCrystals < BLACK_MITIC_TICKET_PRICE} onClick={props.onBuyTicket}>
-        {props.busy ? "PROCESSANDO…" : "COMPRAR TICKET · 3.000 CR VERMELHOS"}
+        {props.busy ? "PROCESSANDO…" : "COMPRAR 2 TICKETS · 3.000 DIAMANTES VERMELHOS"}
       </button>
     </div>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px,1fr))", gap: 8 }}>

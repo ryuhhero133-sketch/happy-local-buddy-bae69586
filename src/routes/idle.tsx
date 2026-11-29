@@ -3728,7 +3728,7 @@ function IdlePage() {
       const reward = confirmed as BlackMiticLabResult | null;
       if (!result.ok || !reward || !checkpoint) {
         const errors: Record<string, string> = {
-          insufficient_red_crystals: "Você precisa de 3.000 Cristais Vermelhos.",
+          insufficient_red_crystals: "Você precisa de 3.000 Diamantes Vermelhos para comprar 2 tickets.",
           insufficient_tickets: "Compre um Ticket Black Mitic antes de escolher o ovo.",
           incubator_full: "Limite de 6 ovos. Ative/choque um antes de comprar outro.",
           collection_full: "Coleção cheia. Libere espaço; seu ovo não foi consumido.",
@@ -3749,7 +3749,7 @@ function IdlePage() {
       });
       setBlackMiticLabTickets(reward.tickets);
       setBlackMiticLabEggs(reward.eggs);
-      const message = action === "buy_ticket" ? "🎫 Ticket Black Mitic comprado por 3.000 Cristais Vermelhos!"
+      const message = action === "buy_ticket" ? "🎫 2 Tickets Black Mitic comprados por 3.000 Diamantes Vermelhos!"
         : action === "choose_egg" ? "🥚 Ovo Black Mitic comprado! Ative no Laboratório para enviar à Coleção."
           : `✦ ${reward.entry!.species.replace(/_/g, " ").toUpperCase()} BLACK MITIC na Coleção com 7 traits!`;
       setBlackMiticLabMessage(message);
@@ -34052,7 +34052,7 @@ function TabOverlay({
           chave_ruby: "Chave Ruby 🔴 · usada para conversão na Escala Ruby (loja exclusiva). Recompensa do Top 50 do Ranked Global — coletada uma única vez por conta. Top 1: 15 · Top 2: 13 · Top 3: 11 · Top 4: 7 · Top 5–50: 3.",
           skin_ticket: "Ticket de Skin ✦ · use na aba Início para desbloquear uma skin premium.",
           ticket_ancestral: "Ticket Ancestral 🎫 · usado para abrir o BAÚ ANCESTRAL na aba Incubadora do Professor (única fonte dos ovos PLUS/LUCK). Concedido pelo admin.",
-          ticket_black_mitic: "Troque por um ovo de Pokémon escolhido na seção BLACK MITIC do Laboratório. Custa 3.000 Cristais Vermelhos.",
+          ticket_black_mitic: "Cada ticket vale um ovo escolhido na seção BLACK MITIC do Laboratório. Pacote com 2 tickets por 3.000 Diamantes Vermelhos.",
           egg_black_mitic_lab: "Ovo Black Mitic pronto. Ative na seção BLACK MITIC do Laboratório para enviar o Pokémon escolhido à Coleção com 7 traits.",
           egg_common: "Ovo Comum · chocado gera um pokémon aleatório de raridade baixa.",
           egg_rare: "Ovo Raro · chance de raridades altas ao chocar.",

@@ -13,6 +13,8 @@ declare
   version bigint;
   sp text;
   total integer;
+  expected_tickets integer := 0;
+  expected_red integer := 30000;
 begin
   insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data)
     values (u, u::text || '@example.invalid', jsonb_build_object('username','test_' || left(u::text,8)), '{}'),
@@ -31,7 +33,10 @@ begin
     request := gen_random_uuid();
     execute 'set local role authenticated';
     response := public.black_mitic_lab_action('buy_ticket',version,request);
-    if response->>'ok' is distinct from 'true' or (response->>'tickets')::int<>1 then raise exception 'buy: %',response; end if;
+    expected_tickets := expected_tickets + 2;
+    expected_red := expected_red - 3000;
+    if response->>'ok' is distinct from 'true' or (response->>'tickets')::int<>expected_tickets
+      or (response->>'red_crystals')::int<>expected_red then raise exception 'two-ticket bundle: %',response; end if;
     version := (response->>'server_version')::bigint;
     response := public.black_mitic_lab_action('buy_ticket',version,request);
     if response->>'reason' is distinct from 'already_processed' then raise exception 'replay: %',response; end if;
@@ -40,7 +45,8 @@ begin
     response := public.black_mitic_lab_action('choose_egg',version,gen_random_uuid(),'mew');
     if response->>'reason' is distinct from 'invalid_species' then raise exception 'catalog: %',response; end if;
     response := public.black_mitic_lab_action('choose_egg',version,gen_random_uuid(),sp);
-    if response->>'ok' is distinct from 'true' or (response->>'tickets')::int<>0 then raise exception 'choose: %',response; end if;
+    expected_tickets := expected_tickets - 1;
+    if response->>'ok' is distinct from 'true' or (response->>'tickets')::int<>expected_tickets then raise exception 'choose: %',response; end if;
     version := (response->>'server_version')::bigint;
     egg := (response #>> '{eggs,0,id}')::uuid;
     response := public.black_mitic_lab_action('activate_egg',version,gen_random_uuid(),null,egg);
@@ -56,6 +62,7 @@ begin
   end loop;
   select data into state from public.game_saves where user_id=u;
   if (state #>> '{idle,items,cr_red}')::int<>3000
+    or (state #>> '{idle,items,ticket_black_mitic}')::int<>9
     or jsonb_array_length(state #> '{idle,collection}')<>9 then raise exception 'final save mismatch'; end if;
 
   -- Coleção cheia preserva o ovo e não cobra de novo.
@@ -75,6 +82,20 @@ begin
   if jsonb_array_length(response->'eggs')<>1 then raise exception 'lost egg on full collection'; end if;
   response := public.black_mitic_lab_action('buy_ticket',version,gen_random_uuid());
   if response->>'reason' is distinct from 'insufficient_red_crystals' then raise exception 'overspend: %',response; end if;
+  execute 'reset role';
+  -- Não cobrar um pacote se os DOIS tickets não couberem.
+  update public.game_saves set data=jsonb_set(data,'{idle,items,cr_red}','3000') where user_id=u;
+  update private.black_mitic_lab_wallets set tickets=999998 where user_id=u;
+  execute 'set local role authenticated';
+  response := public.black_mitic_lab_action('buy_ticket',version,gen_random_uuid());
+  if response->>'reason' is distinct from 'inventory_cap' then raise exception 'partial bundle: %',response; end if;
+  execute 'reset role';
+  if (select data #>> '{idle,items,cr_red}' from public.game_saves where user_id=u)<>'3000' then raise exception 'charged a refused bundle'; end if;
+  update private.black_mitic_lab_wallets set tickets=999997 where user_id=u;
+  execute 'set local role authenticated';
+  response := public.black_mitic_lab_action('buy_ticket',version,gen_random_uuid());
+  if response->>'ok' is distinct from 'true' or (response->>'tickets')::int<>999999
+    or (response->>'red_crystals')::int<>0 then raise exception 'exact cap bundle: %',response; end if;
 
   perform set_config('request.jwt.claim.sub',other_user::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',other_user,'role','authenticated')::text,true);
@@ -91,5 +112,5 @@ begin
     then raise exception 'anon can buy'; end if;
 end;
 $test$;
-select 'BLACK MITIC: nine species, 3000 price, seven unique traits, replay/stale, ownership and full collection passed' as result;
+select 'BLACK MITIC: 3000 buys two tickets, exact charge, inventory cap, nine species, traits, replay and ownership passed' as result;
 rollback;

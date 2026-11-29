@@ -4,11 +4,13 @@ import test from "node:test";
 import ts from "typescript";
 const source = readFileSync(new URL("../src/game/blackMiticLab.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { BLACK_MITIC_LAB_CATALOG: catalog, BLACK_MITIC_TICKET_PRICE: price, patchBlackMiticLabSnapshot: patch } =
+const { BLACK_MITIC_LAB_CATALOG: catalog, BLACK_MITIC_TICKET_PRICE: price,
+  BLACK_MITIC_TICKET_QUANTITY: quantity, patchBlackMiticLabSnapshot: patch } =
   await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
-test("catálogo possui exatamente as nove espécies pedidas e ticket de 3k", () => {
+test("catálogo mantém nove espécies e o pacote entrega 2 tickets por 3k", () => {
   assert.equal(price, 3000);
+  assert.equal(quantity, 2);
   assert.deepEqual(catalog.map((p) => p.species), [
     "charizard","charizard_shiny","raichu","dragonite","dragonite_shiny",
     "lapras","gengar","venusaur","blastoise",
@@ -22,9 +24,9 @@ test("cobrança preserva ganhos online, ancestrais e o restante do save", () => 
   const current = structuredClone(base);
   current.idle.items.cr_red += 10;
   current.idle.trainerXp += 30;
-  const result = patch(current, base, { red_crystals: 3000, tickets: 1, eggs: [] });
+  const result = patch(current, base, { red_crystals: 3000, tickets: 2, eggs: [] });
   assert.equal(result.idle.items.cr_red, 3010);
-  assert.equal(result.idle.items.ticket_black_mitic, 1);
+  assert.equal(result.idle.items.ticket_black_mitic, 2);
   assert.equal(result.idle.items.ticket_ancestral, 4);
   assert.equal(result.idle.trainerXp, 80);
   assert.deepEqual(result.team, base.team);

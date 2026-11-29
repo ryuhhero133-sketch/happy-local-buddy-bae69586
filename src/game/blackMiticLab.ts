@@ -1,5 +1,6 @@
 /** Catálogo visual. Preço, saldo e entrega são revalidados pela RPC. */
 export const BLACK_MITIC_TICKET_PRICE = 3_000;
+export const BLACK_MITIC_TICKET_QUANTITY = 2;
 export const BLACK_MITIC_LAB_CATALOG = [
   { species: "charizard", label: "Charizard" },
   { species: "charizard_shiny", label: "Charizard Shiny" },

@@ -15,7 +15,7 @@
 
 ## Laboratório → Incubadora → BLACK MITIC
 
-- **3.000 Cristais Vermelhos → 1 Ticket Black Mitic**.
+- **3.000 Diamantes Vermelhos (cr_red) → 2 Tickets Black Mitic**.
 - **1 ticket → 1 ovo da espécie escolhida**:
   Charizard, Charizard Shiny, Raichu, Dragonite, Dragonite Shiny, Lapras,
   Gengar, Venusaur e Blastoise.
