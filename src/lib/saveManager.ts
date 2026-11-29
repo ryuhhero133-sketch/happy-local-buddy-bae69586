@@ -2,7 +2,7 @@
 // SaveManager — persistência segura e econômica (Supabase Free)
 // Fluxo: MEMORY → DIRTY → QUEUE → CHECKPOINT → BACKEND
 //
-// - Uma gravação por checkpoint (debounce 6s; imediata em hide/unload/Salvar).
+// - Uma gravação por checkpoint (debounce 10s; imediata em hide/unload/Salvar).
 // - Versionamento otimista: servidor só aceita expected_version == atual
 //   (anti-rollback, anti duas-abas, anti replay de save antigo).
 // - Idempotência: cada checkpoint tem actionId estável; replay não duplica.
@@ -25,7 +25,7 @@ export type CheckpointStatus =
   | "backend-missing"
   | "error";
 
-const DEBOUNCE_MS = 6000;
+const DEBOUNCE_MS = 10_000;
 // Alterações contínuas não podem adiar o checkpoint indefinidamente.
 const MAX_DIRTY_WAIT_MS = 120_000;
 const RETRY_BASE_MS = 5000;

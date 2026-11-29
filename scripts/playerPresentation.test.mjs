@@ -207,6 +207,10 @@ const component = { exports: {} };
 const images = [];
 new Function("require", "module", "exports", transpile(worldMap))((path) => {
   if (path.endsWith(".css")) return {};
+  if (path === "@/game/mapAccess") return { canSeeNissanKlowMaps: () => false };
+  if (path === "@/game/nissanKlowMaps") return {
+    NISSAN_KLOW_MAPS: [{ id: "nissan_klow_0", name: "Nissan Klow 0", bg: "", thumb: "" }],
+  };
   if (path.startsWith("@/")) {
     const file = new URL(`src/${path.slice(2)}`, root);
     const bytes = readFileSync(file);

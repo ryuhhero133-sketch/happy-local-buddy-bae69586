@@ -4650,7 +4650,7 @@ const confirmName = () => {
       setPartyInvites(nextInvites);
     } catch (error) {
       // Mantém o último estado válido enquanto a conexão se recupera.
-      console.warn("[party] falha ao atualizar party", error);
+      if (import.meta.env.DEV) console.warn("[party] falha ao atualizar party", error);
     }
   }, []);
   useEffect(() => {
@@ -4660,22 +4660,20 @@ const confirmName = () => {
   }, [identity?.id, refreshParty]);
   useEffect(() => {
     if (!party?.party.id) return;
-    let alive = true;
     const heartbeat = async () => {
       try {
+        // O refreshParty de 15s já mantém a lista; aqui só renovamos last_seen.
         await pingPartyPresence(myId, String(idle.currentMap), myLevel);
-        if (alive) await refreshParty();
       } catch (error) {
-        console.warn("[party] falha no heartbeat", error);
+        if (import.meta.env.DEV) console.warn("[party] falha no heartbeat", error);
       }
     };
     void heartbeat();
-    const timer = window.setInterval(() => { void heartbeat(); }, 20_000);
+    const timer = window.setInterval(() => { void heartbeat(); }, 30_000);
     return () => {
-      alive = false;
       window.clearInterval(timer);
     };
-  }, [party?.party.id, myId, myLevel, idle.currentMap, refreshParty]);
+  }, [party?.party.id, myId, myLevel, idle.currentMap]);
   const partyOnlineMemberCount = useMemo(
     () => party?.members.filter((member) => isPartyMemberOnline(member, now)).length ?? 0,
     [party, now],
@@ -6845,7 +6843,7 @@ const confirmName = () => {
     void refresh();
     const channel = (supabase as any)
       .channel(`arv-epic-plants:${identity.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "arv_epic_plants" }, () => { void refresh(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "arv_epic_plants", filter: "map_id=eq.arv" }, () => { void refresh(); })
       .subscribe();
     return () => {
       alive = false;
@@ -11297,7 +11295,7 @@ const confirmName = () => {
     };
     const loadPresence = async () => {
       try {
-        const since = new Date(Date.now() - 20_000).toISOString();
+        const since = new Date(Date.now() - 30_000).toISOString();
         let data: any[] | null = null;
         try {
           const res = await gameDb
@@ -11350,21 +11348,36 @@ const confirmName = () => {
               ts: new Date(row.updated_at || Date.now()).getTime(),
             });
           }
-          return Array.from(byId.values()).filter((p) => p.id !== meId && Date.now() - p.ts < 20_000);
+          return Array.from(byId.values()).filter((p) => p.id !== meId && Date.now() - p.ts < 30_000);
         });
       } catch { /* ignore */ }
     };
-    void savePresence(payloadNow());
-    void loadPresence();
-    // Sem Realtime: apenas DB polling (economia máxima de mensagens).
-    // Sem PvP, ver outros jogadores em ~8s é suficiente.
-    const dbIv = setInterval(() => {
+    // Evita reescrever a linha de presença quando o jogador está parado. Um
+    // keepalive a cada 25s mantém a linha dentro da janela de 30s do polling.
+    let lastPresenceSignature = "";
+    let lastPresenceWriteAt = 0;
+    const presenceSignature = (payload: RemotePlayer) => [
+      Math.round(payload.x), Math.round(payload.y), payload.dir, payload.leaderSp ?? "",
+      payload.skinUrl ?? "", payload.vipTier ?? "", payload.hasNevezinha ? 1 : 0,
+      payload.mountActive ? 1 : 0, payload.step ?? 0,
+    ].join("|");
+    const syncPresence = () => {
       const payload = payloadNow();
-      void savePresence(payload);
+      const signature = presenceSignature(payload);
+      const at = Date.now();
+      if (signature !== lastPresenceSignature || at - lastPresenceWriteAt >= 25_000) {
+        lastPresenceSignature = signature;
+        lastPresenceWriteAt = at;
+        void savePresence(payload);
+      }
       void loadPresence();
-    }, 8_000);
+    };
+    void syncPresence();
+    // Sem Realtime: apenas DB polling (economia máxima de mensagens).
+    // 12s é suficiente para avatares e reduz writes/reads de posição.
+    const dbIv = setInterval(syncPresence, 12_000);
     const prune = setInterval(() => {
-      const cutoff = Date.now() - 20_000;
+      const cutoff = Date.now() - 30_000;
       setRemotePlayers((prev) => prev.filter((p) => p.ts >= cutoff));
     }, 4_000);
     return () => {
@@ -11477,38 +11490,66 @@ const confirmName = () => {
   }, [emeraldPvpActive, idle.pvpMode, idle.trainerLevel, pvpPresence, pvpTargetUserId, identity?.id]);
 
   // Presença de combate é separada da presença visual: HP nunca vem do cliente.
+  // Fora da janela de PvP o heartbeat é lento e o canal Realtime fica desligado.
+  // team/collection mudam a cada tick de combate; usar refs evita reiniciar o
+  // heartbeat (e disparar um RPC imediato) a cada alteração do time.
   useEffect(() => {
-    // Saves antigos removiam o líder do time ao morrer em PvP. O heartbeat
-    // ainda precisa rodar para o servidor liberar o revive após três minutos.
-    const fallen = idle.pvpFaintedLeader
-      ? (idle.collection ?? []).find((pet) => pet.uid === idle.pvpFaintedLeader?.uid)
-      : null;
-    const presenceLeader = team[0] ?? fallen;
-    if (!identity?.id || !presenceLeader) return;
+    if (!identity?.id) return;
     let cancelled = false;
     const sync = async () => {
+      const state = idleRef.current;
+      const currentTeam = teamRef.current;
+      const fallen = state.pvpFaintedLeader
+        ? (state.collection ?? []).find((pet) => pet.uid === state.pvpFaintedLeader?.uid)
+        : null;
+      const presenceLeader = currentTeam[0] ?? fallen;
+      if (!presenceLeader) return;
       const pos = trainerPosRef.current;
-      await (gameDb as any).rpc("pvp_heartbeat", {
-        p_map_id: String(idle.currentMap), p_x: Math.round(pos.x), p_y: Math.round(pos.y),
-        p_leader_species: presenceLeader.species, p_leader_level: presenceLeader.level,
-        p_player_name: identity.name || "Treinador",
-      });
+      try {
+        const { data } = await (gameDb as any).rpc("pvp_heartbeat", {
+          p_map_id: String(state.currentMap), p_x: Math.round(pos.x), p_y: Math.round(pos.y),
+          p_leader_species: presenceLeader.species, p_leader_level: presenceLeader.level,
+          p_player_name: identity.name || "Treinador",
+        });
+        if (!cancelled && data && typeof data === "object" && !Array.isArray(data)) {
+          const row = data as PvpPresence;
+          if (row.user_id) {
+            setPvpPresence((prev) => [...prev.filter((p) => p.user_id !== row.user_id), row]);
+          }
+        }
+      } catch { /* o select lento abaixo recupera o estado do próprio jogador */ }
+
+      // Durante a janela, o postgres_changes mantém os outros jogadores. Fora
+      // dela, este select lento atualiza o próprio HP (revive após 3 minutos)
+      // sem precisar manter um canal Realtime aberto.
+      if (!cancelled && !emeraldPvpActive) {
+        const since = new Date(Date.now() - 15_000).toISOString();
+        const { data } = await (gameDb as any).from("pvp_presence")
+          .select("user_id,player_name,map_id,x,y,leader_species,leader_level,trainer_level,hp,max_hp,last_hit_at,last_attacker_name,last_attacker_user_id,last_death_at,updated_at")
+          .eq("map_id", state.currentMap).gte("updated_at", since);
+        if (!cancelled && data) setPvpPresence(data as PvpPresence[]);
+      }
+    };
+    void sync();
+    // pvp_attack aceita presença de até 15s; 10s dentro da janela é seguro.
+    const iv = window.setInterval(() => void sync(), emeraldPvpActive ? 10_000 : 60_000);
+    return () => { cancelled = true; clearInterval(iv); };
+  }, [identity?.id, identity?.name, idle.currentMap, emeraldPvpActive]);
+
+  // Realtime só durante a janela de PvP. Fora dela não há hit para animar e o
+  // canal ficaria recebendo heartbeats de todo mundo sem necessidade.
+  useEffect(() => {
+    if (!identity?.id || !emeraldPvpActive) return;
+    const mapId = String(idle.currentMap);
+    let cancelled = false;
+    const load = async () => {
       const since = new Date(Date.now() - 15_000).toISOString();
       const { data } = await (gameDb as any).from("pvp_presence")
         .select("user_id,player_name,map_id,x,y,leader_species,leader_level,trainer_level,hp,max_hp,last_hit_at,last_attacker_name,last_attacker_user_id,last_death_at,updated_at")
-        .eq("map_id", idle.currentMap).gte("updated_at", since);
+        .eq("map_id", mapId).gte("updated_at", since);
       if (!cancelled && data) setPvpPresence(data as PvpPresence[]);
     };
-    void sync();
-    // Reserva caso o websocket caia; dano e morte chegam pelo canal abaixo.
-    const iv = window.setInterval(() => void sync(), 3000);
-    return () => { cancelled = true; clearInterval(iv); };
-  }, [identity?.id, identity?.name, idle.currentMap, team, idle.pvpFaintedLeader?.uid, idle.collection]);
-
-  // Realtime: cada hit do RPC atualiza a barra, caveira e flash sem esperar polling.
-  useEffect(() => {
-    if (!identity?.id) return;
-    const mapId = String(idle.currentMap);
+    void load();
     const channel = (gameDb as any)
       .channel(`pvp-presence:${identity.id}:${mapId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "pvp_presence", filter: `map_id=eq.${mapId}` }, (payload: any) => {
@@ -11521,8 +11562,8 @@ const confirmName = () => {
         });
       })
       .subscribe();
-    return () => { void (gameDb as any).removeChannel(channel); };
-  }, [identity?.id, idle.currentMap]);
+    return () => { cancelled = true; void (gameDb as any).removeChannel(channel); };
+  }, [identity?.id, idle.currentMap, emeraldPvpActive]);
 
   // A vítima vê o Pokémon do outro jogador avançando, usando a skill e
   // causando o dano no líder dela — além do flash e da mensagem.
@@ -14607,29 +14648,30 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
                 // O shiny é anunciado no chat de todos os mapas.
                 const shiny = isShinyCapture({ sp: target.sp, rarity: np.rarity });
                 const announcement = shinyCaptureMessage({ name: identity?.name, sp: target.sp, rarity: np.rarity, level: np.level, shiny });
-                if (announcement) pushChat(announcement, "shiny");
-                // fx visual: contorna a chat com a cor da raridade (via console info)
+                if (announcement) {
+                  pushChat(announcement, "shiny");
+                  // Só capturas com anúncio (shiny) usam o broadcast global.
+                  // Capturas comuns ficam locais e não geram mensagem Realtime.
+                  try {
+                    void captureChanRef.current?.send({
+                      type: "broadcast",
+                      event: "capture",
+                      payload: {
+                        id: identity?.id ?? "anon",
+                        userId: identity?.id ?? "anon",
+                        captureId: np.uid,
+                        ts: Date.now(),
+                        name: identity?.name ?? "Treinador",
+                        sp: target.sp,
+                        rarity: np.rarity,
+                        level: np.level,
+                        shiny,
+                      },
+                    });
+                  } catch { /* ignore */ }
+                }
+                // fx visual: contorna a chat com a cor da raridade
                 void rColor;
-                // Broadcast global da captura
-                try {
-                  const chancePct = adjustedCaptureChance(baseChance * usedBall.captureMult, target) * 100;
-                  void captureChanRef.current?.send({
-                    type: "broadcast",
-                    event: "capture",
-                    payload: {
-                      id: identity?.id ?? "anon",
-                      userId: identity?.id ?? "anon",
-                      captureId: np.uid,
-                      ts: Date.now(),
-                      name: identity?.name ?? "Treinador",
-                      sp: target.sp,
-                      rarity: np.rarity,
-                      level: np.level,
-                      shiny,
-                      chancePct,
-                    },
-                  });
-                } catch { /* ignore */ }
                 playBonus();
                 // Vai direto para a Coleção (não entra no time automaticamente)
                 // (sem chat — o floating "★" e a Coleção falam por si)
