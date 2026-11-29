@@ -6,6 +6,7 @@ const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf
 const shop = read("src/components/BlackMiticLabShop.tsx");
 const css = read("src/components/BlackMiticLabShop.css");
 const icons = read("src/components/ItemPixelIcon.tsx");
+const migration = read("supabase/migrations/20261129155200_black_mitic_thirty_limit.sql");
 
 test("loja usa o ovo Black Mitic e o ícone ball-ultra do projeto", () => {
   assert.match(shop, /black-mitic-lab-shell/);
@@ -26,6 +27,18 @@ test("layout compacto, última linha centralizada, foco visível e movimento red
   assert.match(css, /flex: 0 1 calc\(50% - 5px\)/);
   assert.match(css, /:focus-visible/);
   assert.match(css, /prefers-reduced-motion/);
+});
+test("limite de 30 é vitalício por conta e vem do servidor", () => {
+  assert.match(migration, /black_mitic_limit/);
+  assert.match(migration, /v_purchased >= 30/);
+  assert.match(migration, /'purchased', v_purchased, 'limit', 30/);
+  assert.match(shop, /BLACK_MITIC_LAB_LIMIT/);
+  assert.match(shop, /props\.purchased/);
+  assert.match(shop, /limitReached/);
+  assert.match(shop, /black-mitic-lab__status--limit/);
+  assert.match(shop, /is-limit/);
+  assert.match(css, /\.black-mitic-lab__section-heading > span\.is-limit/);
+  assert.match(css, /\.black-mitic-lab__status--limit/);
 });
 test("imagens otimizadas são WebP com transparência e tamanho razoável", () => {
   for (const name of ["ball-ultra.webp", "black-mitic-egg.webp"]) {

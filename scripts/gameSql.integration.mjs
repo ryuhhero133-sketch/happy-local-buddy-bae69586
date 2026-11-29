@@ -34,6 +34,7 @@ try {
     "supabase/migrations/20261129114218_black_mitic_lab_shop.sql",
     "supabase/migrations/20261129122348_black_mitic_two_ticket_bundle.sql",
     "supabase/migrations/20261129143229_black_mitic_seven_species_catalog.sql",
+    "supabase/migrations/20261129155200_black_mitic_thirty_limit.sql",
   ]) await db.exec(sql(file));
   for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql"]) {
     const result = await db.exec(sql(file));

@@ -16,6 +16,9 @@
 ## Laboratório → Incubadora → BLACK MITIC
 
 - **3.000 Diamantes Vermelhos (cr_red) → 2 Tickets Black Mitic**.
+- **Limite vitalício de 30 Black Mitic por conta**, contando ovos pendentes e
+  já ativados. A 31ª compra é bloqueada sem consumir ticket. O teto de 6 ovos
+  pendentes continua valendo.
 - **1 ticket → 1 ovo da espécie escolhida**:
   Charizard, Charizard Shiny, Raichu, Dragonite, Lapras, Gengar e Blastoise.
 - Dragonite Shiny e Venusaur saíram das **novas compras**. Ovos já comprados
@@ -37,11 +40,12 @@
 node --test scripts/offlineFarm.test.mjs scripts/blackMiticLab.test.mjs scripts/christmasBanner.test.mjs scripts/christmasRewardCode.test.mjs scripts/natalEggCodes.test.mjs
 ```
 
-32 verificações focadas passaram (recursos novos, ícones, códigos, incubadora,
-cash e coleção). Integração SQL da loja também executada em transação
+33 verificações focadas passaram (recursos novos, ícones, limite, códigos,
+incubadora, cash e coleção). Integração SQL da loja também executada em transação
 com ROLLBACK no projeto: sete espécies compráveis, bloqueio de Dragonite Shiny
-e Venusaur em novas compras, ativação de ovo legado de Venusaur, preço, traits,
-replay, versão antiga, conta diferente, saldo insuficiente e coleção cheia.
+e Venusaur em novas compras, ativação de ovo legado de Venusaur, limite
+vitalício de 30 sem consumir ticket, preço, traits, replay, versão antiga,
+conta diferente, saldo insuficiente e coleção cheia.
 
 Integração local Postgres/WASM (PGlite 0.6.1, instalação temporária fora do repo):
 

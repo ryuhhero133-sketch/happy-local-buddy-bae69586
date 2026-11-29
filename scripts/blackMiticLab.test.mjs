@@ -4,14 +4,15 @@ import test from "node:test";
 import ts from "typescript";
 const source = readFileSync(new URL("../src/game/blackMiticLab.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { BLACK_MITIC_LAB_CATALOG: catalog, BLACK_MITIC_TICKET_PRICE: price,
-  BLACK_MITIC_TICKET_QUANTITY: quantity, patchBlackMiticLabSnapshot: patch,
-  blackMiticLabSpeciesLabel: label } =
+const { BLACK_MITIC_LAB_CATALOG: catalog, BLACK_MITIC_LAB_LIMIT: limit,
+  BLACK_MITIC_TICKET_PRICE: price, BLACK_MITIC_TICKET_QUANTITY: quantity,
+  patchBlackMiticLabSnapshot: patch, blackMiticLabSpeciesLabel: label } =
   await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
 test("catálogo tem sete espécies compráveis e o pacote entrega 2 tickets por 3k", () => {
   assert.equal(price, 3000);
   assert.equal(quantity, 2);
+  assert.equal(limit, 30);
   assert.deepEqual(catalog.map((p) => p.species), [
     "charizard","charizard_shiny","raichu","dragonite",
     "lapras","gengar","blastoise",
@@ -31,7 +32,7 @@ test("cobrança preserva ganhos online, ancestrais e o restante do save", () => 
   const current = structuredClone(base);
   current.idle.items.cr_red += 10;
   current.idle.trainerXp += 30;
-  const result = patch(current, base, { red_crystals: 3000, tickets: 2, eggs: [] });
+  const result = patch(current, base, { red_crystals: 3000, tickets: 2, eggs: [], purchased: 2, limit: 30 });
   assert.equal(result.idle.items.cr_red, 3010);
   assert.equal(result.idle.items.ticket_black_mitic, 2);
   assert.equal(result.idle.items.ticket_ancestral, 4);
@@ -44,7 +45,7 @@ test("ativação usa o Pokémon confirmado pelo servidor, sem reroll nem duplica
   const base = makeSave();
   const entry = { uid: "egg-id", species: "lapras", level: 100, rarity: "mythic_shiny",
     traits: ["alpha","eterno","dourado","esquivo","sabio","guardiao","colosso"], event: "black_mitic_plus:water:lab" };
-  const response = { red_crystals: 3000, tickets: 0, eggs: [], entry };
+  const response = { red_crystals: 3000, tickets: 0, eggs: [], purchased: 9, limit: 30, entry };
   const result = patch(base, base, response);
   assert.deepEqual(result.idle.collection, [entry]);
   assert.equal(result.idle.totals.captured, 4);

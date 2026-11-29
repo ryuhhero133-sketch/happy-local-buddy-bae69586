@@ -64,6 +64,7 @@
 .black-mitic-lab__section-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 18px 0 8px; }
 .black-mitic-lab__section-heading h4 { display: flex; align-items: center; gap: 7px; font-size: 10px; letter-spacing: 1.3px; color: #e6d5f6; font-weight: 900; }
 .black-mitic-lab__section-heading > span { flex: 0 0 auto; border: 1px solid #a782dd30; background: #a782dd0a; border-radius: 5px; padding: 4px 6px; color: #b9a5ce; font-size: 9px; }
+.black-mitic-lab__section-heading > span.is-limit { color: #ffb3b3; border-color: #ff8a8a80; background: #ff8a8a0d; }
 .black-mitic-lab__hint { font-size: 10px; color: #a79db7; line-height: 1.7; margin-bottom: 14px !important; }
 .black-mitic-lab__hint b { color: #d9c4ee; }
 .black-mitic-lab__grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
@@ -99,6 +100,7 @@
 .black-mitic-lab__owned-egg > div > span { display: block; font-size: 9px; color: #b2a0c4; margin-top: 4px; }
 .black-mitic-lab__button--activate { width: auto; color: #d9ffe1; border-color: #92c8a165; background: linear-gradient(#28463a, #1c302c); }
 .black-mitic-lab__status { padding: 11px 12px; margin-top: 12px !important; border: 1px solid #c3a26755; border-radius: 8px; background: #c3a2670a; color: #f4dfad; font-size: 11px; line-height: 1.6; }
+.black-mitic-lab__status--limit { border-color: #ff8a8a66; background: #ff8a8a0a; color: #ffc2c2; }
 @container (max-width: 540px) {
   .black-mitic-lab { padding: 14px; border-radius: 12px; }
   .black-mitic-lab__header { gap: 9px; margin-bottom: 14px; }

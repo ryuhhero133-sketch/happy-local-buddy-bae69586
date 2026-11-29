@@ -102,6 +102,22 @@ begin
   response := public.black_mitic_lab_action('buy_ticket',version,gen_random_uuid());
   if response->>'ok' is distinct from 'true' or (response->>'tickets')::int<>999999
     or (response->>'red_crystals')::int<>0 then raise exception 'exact cap bundle: %',response; end if;
+  version := (response->>'server_version')::bigint;
+
+  execute 'reset role';
+  -- Limite vitalício: 7 ativados + 1 pendente do teste + 22 = 30.
+  insert into private.black_mitic_lab_eggs(user_id,species,traits)
+    select u,'lapras','["alpha","eterno","dourado","esquivo","sabio","guardiao","colosso"]'::jsonb
+    from generate_series(1,22);
+  execute 'set local role authenticated';
+  response := public.black_mitic_lab_action('choose_egg',version,gen_random_uuid(),'charizard');
+  if response->>'reason' is distinct from 'black_mitic_limit'
+    or (response->>'purchased')::int<>30 or (response->>'limit')::int<>30
+    then raise exception 'lifetime limit: %',response; end if;
+  execute 'reset role';
+  if (select tickets from private.black_mitic_lab_wallets where user_id=u)<>999999 then
+    raise exception 'limit check consumed ticket';
+  end if;
 
   perform set_config('request.jwt.claim.sub',other_user::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',other_user,'role','authenticated')::text,true);
@@ -127,5 +143,5 @@ begin
     then raise exception 'anon can buy'; end if;
 end;
 $test$;
-select 'BLACK MITIC: 3000 buys two tickets, exact charge, seven purchasable species, retired eggs preserved, traits, replay and ownership passed' as result;
+select 'BLACK MITIC: 3000 buys two tickets, seven species, 30 lifetime limit, retired eggs preserved, traits and ownership passed' as result;
 rollback;

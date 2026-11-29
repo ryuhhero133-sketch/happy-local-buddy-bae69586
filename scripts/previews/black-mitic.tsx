@@ -34,6 +34,7 @@ function ShopPreview({ compact = false }: { compact?: boolean }) {
   const [tickets, setTickets] = useState(3);
   const [red, setRed] = useState(6_000);
   const [message, setMessage] = useState("");
+  const [purchased, setPurchased] = useState(compact ? 30 : 2);
   const [eggs, setEggs] = useState<BlackMiticLabEgg[]>(compact ? [] : initialEggs);
   const buy = () => {
     if (red < 3_000) return setMessage("Saldo insuficiente para o pacote.");
@@ -44,6 +45,7 @@ function ShopPreview({ compact = false }: { compact?: boolean }) {
   const choose = (species: BlackMiticLabSpecies) => {
     if (tickets < 1) return setMessage("Prévia: compre tickets primeiro.");
     setTickets(value => value - 1);
+    setPurchased(value => value + 1);
     setEggs(value => [...value, { id: `egg-${Date.now()}`, species }]);
     setMessage(`Prévia: ovo de ${species} adicionado (sem chamada ao servidor).`);
   };
@@ -53,7 +55,7 @@ function ShopPreview({ compact = false }: { compact?: boolean }) {
   };
   return (
     <BlackMiticLabShop
-      redCrystals={red} tickets={tickets} eggs={eggs} busy={false} ready
+      redCrystals={red} tickets={tickets} eggs={eggs} purchased={purchased} busy={false} ready
       message={compact ? "" : message} gifMap={gifMap} sheetMap={sheetMap}
       onBuyTicket={buy} onChoose={choose} onActivate={activate}
     />

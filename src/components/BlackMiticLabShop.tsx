@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Species } from "@/game/systems";
 import {
-  BLACK_MITIC_LAB_CATALOG, BLACK_MITIC_TICKET_PRICE, BLACK_MITIC_TICKET_QUANTITY,
+  BLACK_MITIC_LAB_CATALOG, BLACK_MITIC_LAB_LIMIT, BLACK_MITIC_TICKET_PRICE, BLACK_MITIC_TICKET_QUANTITY,
   blackMiticLabSpeciesLabel, type BlackMiticLabEgg, type BlackMiticLabSpecies,
 } from "@/game/blackMiticLab";
 import eggImage from "@/assets/black-mitic-lab/black-mitic-egg.webp";
@@ -12,6 +12,7 @@ type Props = {
   redCrystals: number;
   tickets: number;
   eggs: BlackMiticLabEgg[];
+  purchased: number;
   busy: boolean;
   ready: boolean;
   message?: string;
@@ -29,8 +30,9 @@ const ACCENTS: Record<BlackMiticLabSpecies, string> = {
 
 export function BlackMiticLabShop(props: Props) {
   const disabled = props.busy || !props.ready;
-  const canBuyTickets = !disabled && props.redCrystals >= BLACK_MITIC_TICKET_PRICE;
-  const canChooseEgg = !disabled && props.tickets >= 1 && props.eggs.length < 6;
+  const limitReached = props.purchased >= BLACK_MITIC_LAB_LIMIT;
+  const canBuyTickets = !disabled && !limitReached && props.redCrystals >= BLACK_MITIC_TICKET_PRICE;
+  const canChooseEgg = !disabled && !limitReached && props.tickets >= 1 && props.eggs.length < 6;
 
   return (
     <div className="black-mitic-lab-shell">
@@ -56,7 +58,7 @@ export function BlackMiticLabShop(props: Props) {
         <div className="black-mitic-lab__offer-copy">
           <span className="black-mitic-lab__eyebrow">PACOTE DE TICKETS</span>
           <h4><img src={ultraBallImage} alt="" /> {BLACK_MITIC_TICKET_QUANTITY} Tickets Black Mitic</h4>
-          <p>Troque cada ticket por <b>1 ovo da espécie escolhida</b>.</p>
+          <p>Troque cada ticket por <b>1 ovo da espécie escolhida</b>. Limite: <b>{BLACK_MITIC_LAB_LIMIT} Black Mitic por conta</b>.</p>
           <div className="black-mitic-lab__price">
             <strong>{BLACK_MITIC_TICKET_PRICE.toLocaleString("pt-BR")}</strong>
             <span>DIAMANTES<br />VERMELHOS</span>
@@ -73,13 +75,22 @@ export function BlackMiticLabShop(props: Props) {
       <div className="black-mitic-lab__wallet" aria-label="Seus saldos">
         <span><i className="black-mitic-lab__diamond" aria-hidden="true" /> Diamantes <b>{props.redCrystals.toLocaleString("pt-BR")}</b></span>
         <span><img src={ultraBallImage} alt="" /> Tickets <b>{props.tickets}</b></span>
+        <span>Black Mitic <b>{props.purchased}/{BLACK_MITIC_LAB_LIMIT}</b></span>
       </div>
+      {limitReached && (
+        <p className="black-mitic-lab__status black-mitic-lab__status--limit" role="status">
+          Limite de {BLACK_MITIC_LAB_LIMIT} Black Mitic por conta atingido. Ative os ovos restantes;
+          novas compras estão bloqueadas.
+        </p>
+      )}
       <div className="black-mitic-lab__section-heading">
-        <h4>POKÉMON DISPONÍVEIS</h4><span>{BLACK_MITIC_LAB_CATALOG.length} opções</span>
+        <h4>POKÉMON DISPONÍVEIS</h4>
+        <span className={limitReached ? "is-limit" : undefined}>{props.purchased}/{BLACK_MITIC_LAB_LIMIT} BLACK MITIC</span>
       </div>
       <p className="black-mitic-lab__hint">
         Todos são Black Mitic, Nv. 100, com <b>7 traits aleatórios</b>. Ative o ovo e receba
-        na Coleção — <b>sem stone e sem espera</b>.
+        na Coleção — <b>sem stone e sem espera</b>. Limite vitalício de <b>{BLACK_MITIC_LAB_LIMIT} por conta</b>,
+        contando também os já ativados.
       </p>
 
       <div className="black-mitic-lab__grid">

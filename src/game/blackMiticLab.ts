@@ -1,6 +1,8 @@
 /** Catálogo visual. Preço, saldo e entrega são revalidados pela RPC. */
 export const BLACK_MITIC_TICKET_PRICE = 3_000;
 export const BLACK_MITIC_TICKET_QUANTITY = 2;
+/** Limite vitalício por conta, incluindo ovos já ativados. */
+export const BLACK_MITIC_LAB_LIMIT = 30;
 export const BLACK_MITIC_LAB_CATALOG = [
   { species: "charizard", label: "Charizard" },
   { species: "charizard_shiny", label: "Charizard Shiny" },
@@ -28,7 +30,12 @@ export type BlackMiticLabEntry = {
 export type BlackMiticLabResult = {
   ok?: boolean; reason?: string; server_version?: number;
   red_crystals: number; tickets: number; eggs: BlackMiticLabEgg[];
+  purchased: number; limit: number;
   entry?: BlackMiticLabEntry | null;
+};
+export type BlackMiticLabStatus = {
+  tickets: number; eggs: BlackMiticLabEgg[];
+  purchased: number; limit: number;
 };
 
 /** Preserva ganhos online ocorridos enquanto a compra aguardava o servidor. */

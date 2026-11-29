@@ -5,9 +5,10 @@ import { ClientUpdateGate } from "@/components/ClientUpdateGate";
 import { ChristmasEventBanner } from "@/components/ChristmasEventBanner";
 import { OfflineFarmReport } from "@/components/OfflineFarmReport";
 import {
+  BLACK_MITIC_LAB_LIMIT,
   patchBlackMiticLabSnapshot,
   type BlackMiticLabAction, type BlackMiticLabEgg, type BlackMiticLabResult,
-  type BlackMiticLabSpecies,
+  type BlackMiticLabSpecies, type BlackMiticLabStatus,
 } from "@/game/blackMiticLab";
 import {
   OFFLINE_FARM_CAPS,
@@ -3173,6 +3174,7 @@ function IdlePage() {
   const [offlineFarmBusy, setOfflineFarmBusy] = useState(false);
   const [blackMiticLabEggs, setBlackMiticLabEggs] = useState<BlackMiticLabEgg[]>([]);
   const [blackMiticLabTickets, setBlackMiticLabTickets] = useState(0);
+  const [blackMiticLabPurchased, setBlackMiticLabPurchased] = useState(0);
   const [blackMiticLabReady, setBlackMiticLabReady] = useState(false);
   const [blackMiticLabBusy, setBlackMiticLabBusy] = useState(false);
   const [blackMiticLabMessage, setBlackMiticLabMessage] = useState("");
@@ -3684,11 +3686,12 @@ function IdlePage() {
     let cancelled = false;
     setBlackMiticLabReady(false);
     void (supabase as any).rpc("black_mitic_lab_status").then(({ data, error }: {
-      data: { tickets: number; eggs: BlackMiticLabEgg[] } | null; error: unknown;
+      data: BlackMiticLabStatus | null; error: unknown;
     }) => {
       if (cancelled || error || !data || !Array.isArray(data.eggs)) return;
       setBlackMiticLabTickets(data.tickets);
       setBlackMiticLabEggs(data.eggs);
+      setBlackMiticLabPurchased(Number.isSafeInteger(data.purchased) ? data.purchased : 0);
       setBlackMiticLabReady(true);
     }).catch(() => { /* Reabrir o painel tenta novamente sem gastar nada. */ });
     return () => { cancelled = true; };
@@ -3715,6 +3718,8 @@ function IdlePage() {
         if (response.server_version !== expectedVersion + 1
           || !Number.isSafeInteger(response.tickets) || response.tickets < 0
           || !Number.isSafeInteger(response.red_crystals) || response.red_crystals < 0
+          || !Number.isSafeInteger(response.purchased) || response.purchased < 0
+          || response.limit !== BLACK_MITIC_LAB_LIMIT
           || !Array.isArray(response.eggs)
           || (action === "activate_egg" && (!response.entry || response.entry.traits?.length !== 7))) {
           throw new Error("invalid_lab_response");
@@ -3727,9 +3732,11 @@ function IdlePage() {
       });
       const reward = confirmed as BlackMiticLabResult | null;
       if (!result.ok || !reward || !checkpoint) {
+        if (result.reason === "black_mitic_limit") setBlackMiticLabPurchased(BLACK_MITIC_LAB_LIMIT);
         const errors: Record<string, string> = {
           insufficient_red_crystals: "Você precisa de 3.000 Diamantes Vermelhos para comprar 2 tickets.",
           insufficient_tickets: "Compre um Ticket Black Mitic antes de escolher o ovo.",
+          black_mitic_limit: `Limite de ${BLACK_MITIC_LAB_LIMIT} Black Mitic por conta atingido. Ative os ovos restantes; novas compras estão bloqueadas.`,
           incubator_full: "Limite de 6 ovos. Ative/choque um antes de comprar outro.",
           collection_full: "Coleção cheia. Libere espaço; seu ovo não foi consumido.",
           egg_unavailable: "Este ovo já foi ativado ou não pertence à sua conta.",
@@ -3749,8 +3756,9 @@ function IdlePage() {
       });
       setBlackMiticLabTickets(reward.tickets);
       setBlackMiticLabEggs(reward.eggs);
+      setBlackMiticLabPurchased(reward.purchased);
       const message = action === "buy_ticket" ? "🎫 2 Tickets Black Mitic comprados por 3.000 Diamantes Vermelhos!"
-        : action === "choose_egg" ? "🥚 Ovo Black Mitic comprado! Ative no Laboratório para enviar à Coleção."
+        : action === "choose_egg" ? `🥚 Ovo Black Mitic comprado! (${reward.purchased}/${BLACK_MITIC_LAB_LIMIT}) Ative no Laboratório para enviar à Coleção.`
           : `✦ ${reward.entry!.species.replace(/_/g, " ").toUpperCase()} BLACK MITIC na Coleção com 7 traits!`;
       setBlackMiticLabMessage(message);
       pushChat(message, "cap");
@@ -23099,6 +23107,7 @@ A sucata afundou com o casco.
               blackMiticLab={{
                 redCrystals: idle.items?.cr_red ?? 0,
                 tickets: blackMiticLabTickets, eggs: blackMiticLabEggs,
+                purchased: blackMiticLabPurchased,
                 sheetMap: SPRITE_SHEET,
                 busy: blackMiticLabBusy, ready: blackMiticLabReady,
                 message: blackMiticLabMessage,
