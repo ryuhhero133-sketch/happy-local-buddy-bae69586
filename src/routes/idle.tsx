@@ -11530,9 +11530,18 @@ const confirmName = () => {
         if (!cancelled && data) setPvpPresence(data as PvpPresence[]);
       }
     };
-    void sync();
+    let lastSyncAt = 0;
+    const syncNow = async () => { lastSyncAt = Date.now(); await sync(); };
+    void syncNow();
     // pvp_attack aceita presença de até 15s; 10s dentro da janela é seguro.
-    const iv = window.setInterval(() => void sync(), emeraldPvpActive ? 10_000 : 60_000);
+    // Fora dela ninguém está inscrito no canal, então o heartbeat pode esperar
+    // 60s — exceto quem está caído, que precisa checar o revive de 3 min.
+    const iv = window.setInterval(() => {
+      if (emeraldPvpActive) { void syncNow(); return; }
+      const own = pvpPresenceRef.current.find((p) => p.user_id === identity.id);
+      const waitingRevive = !!idleRef.current.pvpFaintedLeader || own?.hp === 0;
+      if (waitingRevive || Date.now() - lastSyncAt >= 60_000) void syncNow();
+    }, 10_000);
     return () => { cancelled = true; clearInterval(iv); };
   }, [identity?.id, identity?.name, idle.currentMap, emeraldPvpActive]);
 

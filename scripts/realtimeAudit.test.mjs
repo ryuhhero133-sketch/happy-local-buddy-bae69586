@@ -11,7 +11,8 @@ test("heartbeat de PvP não reinicia a cada mudança de time e usa 10s/60s", () 
   const heartbeat = idle.slice(idle.indexOf("Presença de combate é separada"), idle.indexOf("Realtime só durante a janela de PvP"));
   assert.match(heartbeat, /const currentTeam = teamRef\.current/);
   assert.match(heartbeat, /state\.collection/);
-  assert.match(heartbeat, /emeraldPvpActive \? 10_000 : 60_000/);
+  assert.match(heartbeat, /waitingRevive \|\| Date\.now\(\) - lastSyncAt >= 60_000/);
+  assert.match(heartbeat, /\}, 10_000\);/);
   assert.match(heartbeat, /\[identity\?\.id, identity\?\.name, idle\.currentMap, emeraldPvpActive\]/);
   assert.doesNotMatch(heartbeat, /\[identity\?\.id, identity\?\.name, idle\.currentMap, team,/);
 });
