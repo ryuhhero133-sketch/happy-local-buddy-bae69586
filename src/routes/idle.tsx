@@ -1,6 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { GameHud } from "@/components/hud/GameHud";
 import { GameRestartPrompt } from "@/components/GameRestartPrompt";
+import { ClientUpdateGate } from "@/components/ClientUpdateGate";
+import { CLIENT_BUILD } from "@/lib/clientBuild";
+import { backoffDelayMs, classifyError, dedupe } from "@/lib/netGuard";
 import { APP_RELEASE_SHORT } from "@/lib/appRelease";
 import { getHudMapBounds } from "@/components/hud/hudLayout";
 import { useServerFn } from "@tanstack/react-start";
@@ -3021,7 +3024,7 @@ function getMultiplayerSessionId(baseId: string) {
   if (typeof window === "undefined") return baseId;
   try {
     let id = sessionStorage.getItem(MP_SESSION_KEY);
-    if (!id) {
+    if (!id || !id.startsWith(`${baseId}:`)) {
       const suffix = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       id = `${baseId}:${suffix}`;
       sessionStorage.setItem(MP_SESSION_KEY, id);
@@ -11256,126 +11259,159 @@ const confirmName = () => {
         mountUntil: state.mountUntil ?? 0,
       };
     };
-    const savePresence = async (payload: RemotePlayer) => {
-      const cosmetics = {
-        vip: payload.vipTier ?? null,
-        vip_until: payload.vipUntil ?? 0,
-        nevezinha: !!payload.hasNevezinha,
-        mount: !!payload.mountActive,
-        mount_until: payload.mountUntil ?? 0,
-        step: payload.step,
+    // Presença visual: uma única RPC (grava + devolve vizinhos).
+    // Sem cascata de 4 UPSERTs/3 SELECTs e sem URL com timestamp mutável.
+    const cosmeticsFor = (payload: RemotePlayer) => ({
+      vip: payload.vipTier ?? null,
+      vip_until: payload.vipUntil ?? 0,
+      nevezinha: !!payload.hasNevezinha,
+      mount: !!payload.mountActive,
+      mount_until: payload.mountUntil ?? 0,
+      step: payload.step,
+    });
+
+    const rowToRemotePlayer = (row: any): RemotePlayer | null => {
+      if (!row?.id || row.id === meId) return null;
+      const cosmetics = row.cosmetics && typeof row.cosmetics === "object" ? row.cosmetics : {};
+      const vip = ["vip", "vip30", "vip60"].includes(String(cosmetics.vip)) && Number(cosmetics.vip_until) > Date.now()
+        ? cosmetics.vip as VipTierId
+        : null;
+      return {
+        id: String(row.id),
+        userId: String(row.id).split(":")[0] || String(row.id),
+        name: String(row.name || "Treinador"),
+        x: Number(row.x) || WORLD_W / 2,
+        y: Number(row.y) || WORLD_H / 2,
+        dir: (["down", "left", "right", "up"].includes(row.dir) ? row.dir : "down") as Dir,
+        step: Number.isInteger(cosmetics.step) && cosmetics.step >= 0 && cosmetics.step <= 3 ? cosmetics.step : 0,
+        leaderSp: row.leader_species || undefined,
+        skinUrl: row.skin_url || undefined,
+        vipTier: vip,
+        vipUntil: Number(cosmetics.vip_until) || 0,
+        hasNevezinha: cosmetics.nevezinha === true,
+        mountActive: cosmetics.mount === true && Number(cosmetics.mount_until) > Date.now(),
+        mountUntil: Number(cosmetics.mount_until) || 0,
+        ts: new Date(row.updated_at || Date.now()).getTime(),
       };
+    };
+
+    const applyPresenceRows = (rows: unknown) => {
+      if (disposed || !Array.isArray(rows)) return;
+      setRemotePlayers((prev) => {
+        const byId = new Map(prev.filter((p) => p.id !== meId).map((p) => [p.id, p]));
+        for (const row of rows as any[]) {
+          const mapped = rowToRemotePlayer(row);
+          if (mapped) byId.set(mapped.id, mapped);
+        }
+        const cutoff = Date.now() - 30_000;
+        return Array.from(byId.values()).filter((p) => p.id !== meId && p.ts >= cutoff);
+      });
+    };
+
+    const buildSyncArgs = (payload: RemotePlayer) => ({
+      p_id: payload.id,
+      p_name: payload.name,
+      p_map: mapId,
+      p_x: Math.round(payload.x),
+      p_y: Math.round(payload.y),
+      p_dir: payload.dir,
+      p_leader_species: payload.leaderSp ?? null,
+      p_level: Math.max(1, Math.round(leaderLevelRef.current ?? 1)),
+      p_trainer_level: Math.max(1, Math.round(idleRef.current.trainerLevel ?? 1)),
+      p_craft_points: Math.max(0, Math.round(idleRef.current.craftPoints ?? 0)),
+      p_skin_url: payload.skinUrl ?? null,
+      p_cosmetics: cosmeticsFor(payload),
+      p_client_build: CLIENT_BUILD,
+    });
+
+    // Fallback único: só quando a migration ainda não está aplicada.
+    // Mantém o jogo funcionando durante o deploy, mas sem a cascata antiga.
+    const legacyPresence = async (payload: RemotePlayer) => {
+      const args = buildSyncArgs(payload);
       const row = {
-        id: payload.id,
-        name: payload.name,
-        map: mapId,
-        x: Math.round(payload.x),
-        y: Math.round(payload.y),
-        dir: payload.dir,
-        leader_species: payload.leaderSp ?? null,
+        id: args.p_id,
+        name: args.p_name,
+        map: args.p_map,
+        x: args.p_x,
+        y: args.p_y,
+        dir: args.p_dir,
+        leader_species: args.p_leader_species,
         leader_rarity: null,
-        level: leaderLevelRef.current,
-        trainer_level: idleRef.current.trainerLevel ?? 1,
-        craft_points: idleRef.current.craftPoints ?? 0,
+        level: args.p_level,
+        trainer_level: args.p_trainer_level,
+        craft_points: args.p_craft_points,
+        skin_url: args.p_skin_url,
+        cosmetics: args.p_cosmetics,
         updated_at: new Date().toISOString(),
       };
-      try {
-        await gameDb.from("players").upsert({ ...row, skin_url: payload.skinUrl ?? null, cosmetics }).throwOnError();
-      } catch {
-        try {
-          await gameDb.from("players").upsert({ ...row, cosmetics }).throwOnError();
-        } catch {
-          try {
-            await gameDb.from("players").upsert({ ...row, skin_url: payload.skinUrl ?? null }).throwOnError();
-          } catch {
-            try { await gameDb.from("players").upsert(row).throwOnError(); } catch { /* multiplayer via DB polling */ }
-          }
-        }
-      }
+      await gameDb.from("players").upsert(row).throwOnError();
+      const { data } = await gameDb
+        .from("players")
+        .select("id,name,map,x,y,dir,leader_species,skin_url,cosmetics,updated_at")
+        .eq("map", mapId)
+        .order("updated_at", { ascending: false })
+        .limit(50);
+      applyPresenceRows(data ?? []);
     };
-    const loadPresence = async () => {
-      try {
-        const since = new Date(Date.now() - 30_000).toISOString();
-        let data: any[] | null = null;
-        try {
-          const res = await gameDb
-            .from("players")
-            .select("id,name,map,x,y,dir,leader_species,skin_url,cosmetics,updated_at")
-            .eq("map", mapId)
-            .gte("updated_at", since).throwOnError();
-          data = res.data as any[] | null;
-        } catch {
-          try {
-            const res = await gameDb
-              .from("players")
-              .select("id,name,map,x,y,dir,leader_species,skin_url,updated_at")
-              .eq("map", mapId)
-              .gte("updated_at", since).throwOnError();
-            data = res.data as any[] | null;
-          } catch {
-            const res = await gameDb
-              .from("players")
-              .select("id,name,map,x,y,dir,leader_species,updated_at")
-              .eq("map", mapId)
-              .gte("updated_at", since).throwOnError();
-            data = res.data as any[] | null;
-          }
-        }
-        if (!data || disposed) return;
-        setRemotePlayers((prev) => {
-          const byId = new Map(prev.map((p) => [p.id, p]));
-          for (const row of data as any[]) {
-            if (!row?.id || row.id === meId) continue;
-            const cosmetics = row.cosmetics && typeof row.cosmetics === "object" ? row.cosmetics : {};
-            const vip = ["vip", "vip30", "vip60"].includes(String(cosmetics.vip)) && Number(cosmetics.vip_until) > Date.now()
-              ? cosmetics.vip as VipTierId
-              : null;
-            byId.set(row.id, {
-              id: String(row.id),
-              userId: String(row.id).split(":")[0] || String(row.id),
-              name: String(row.name || "Treinador"),
-              x: Number(row.x) || WORLD_W / 2,
-              y: Number(row.y) || WORLD_H / 2,
-              dir: (["down", "left", "right", "up"].includes(row.dir) ? row.dir : "down") as Dir,
-              step: Number.isInteger(cosmetics.step) && cosmetics.step >= 0 && cosmetics.step <= 3 ? cosmetics.step : 0,
-              leaderSp: row.leader_species || undefined,
-              skinUrl: (row as any).skin_url || undefined,
-              vipTier: vip,
-              vipUntil: Number(cosmetics.vip_until) || 0,
-              hasNevezinha: cosmetics.nevezinha === true,
-              mountActive: cosmetics.mount === true && Number(cosmetics.mount_until) > Date.now(),
-              mountUntil: Number(cosmetics.mount_until) || 0,
-              ts: new Date(row.updated_at || Date.now()).getTime(),
-            });
-          }
-          return Array.from(byId.values()).filter((p) => p.id !== meId && Date.now() - p.ts < 30_000);
-        });
-      } catch { /* ignore */ }
-    };
-    // Evita reescrever a linha de presença quando o jogador está parado. Um
-    // keepalive a cada 25s mantém a linha dentro da janela de 30s do polling.
-    let lastPresenceSignature = "";
-    let lastPresenceWriteAt = 0;
-    const presenceSignature = (payload: RemotePlayer) => [
-      Math.round(payload.x), Math.round(payload.y), payload.dir, payload.leaderSp ?? "",
-      payload.skinUrl ?? "", payload.vipTier ?? "", payload.hasNevezinha ? 1 : 0,
-      payload.mountActive ? 1 : 0, payload.step ?? 0,
-    ].join("|");
-    const syncPresence = () => {
+
+    let legacyMode = false;
+    let failures = 0;
+    let blockedUntil = 0;
+
+    const syncPresence = async () => {
+      if (disposed) return;
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (now < blockedUntil) return;
       const payload = payloadNow();
-      const signature = presenceSignature(payload);
-      const at = Date.now();
-      if (signature !== lastPresenceSignature || at - lastPresenceWriteAt >= 25_000) {
-        lastPresenceSignature = signature;
-        lastPresenceWriteAt = at;
-        void savePresence(payload);
+      try {
+        if (!legacyMode) {
+          const { data, error } = await dedupe("presence_sync", () =>
+            (gameDb as any).rpc("presence_sync", buildSyncArgs(payload)),
+          );
+          if (error) throw error;
+          const result = data as { ok?: unknown; reason?: unknown; players?: unknown } | null;
+          if (result?.ok === true) {
+            applyPresenceRows(result.players);
+            failures = 0;
+            return;
+          }
+          if (result?.reason === "client_outdated") {
+            // A atualização do cliente cuida disso; não insiste em 15 s.
+            blockedUntil = now + 60_000;
+            return;
+          }
+          // Resposta inesperada: cai no fallback uma vez.
+          legacyMode = true;
+        }
+        await legacyPresence(payload);
+        failures = 0;
+      } catch (error) {
+        const info = classifyError(error);
+        failures += 1;
+        if (info.kind === "permanent") {
+          // RPC/schema ausente: usa o fallback e não repete a chamada quebrada.
+          legacyMode = true;
+          try { await legacyPresence(payload); failures = 0; } catch { /* próximo tick */ }
+          return;
+        }
+        if (info.kind === "auth") {
+          void (supabase as any).auth.refreshSession().catch(() => {});
+        }
+        blockedUntil = now + backoffDelayMs(failures);
       }
-      void loadPresence();
     };
+
     void syncPresence();
-    // Sem Realtime: apenas DB polling (economia máxima de mensagens).
-    // 12s é suficiente para avatares e reduz writes/reads de posição.
-    const dbIv = setInterval(syncPresence, 12_000);
+    // 15 s: uma única chamada substitui o par UPSERT+SELECT (e o preflight mutável).
+    const dbIv = setInterval(() => void syncPresence(), 15_000);
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      blockedUntil = 0;
+      void syncPresence();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
     const prune = setInterval(() => {
       const cutoff = Date.now() - 30_000;
       setRemotePlayers((prev) => prev.filter((p) => p.ts >= cutoff));
@@ -11384,6 +11420,8 @@ const confirmName = () => {
       disposed = true;
       clearInterval(dbIv);
       clearInterval(prune);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
       void gameDb.from("players").delete().eq("id", meId);
       setRemotePlayers([]);
     };
@@ -11493,10 +11531,18 @@ const confirmName = () => {
   // Fora da janela de PvP o heartbeat é lento e o canal Realtime fica desligado.
   // team/collection mudam a cada tick de combate; usar refs evita reiniciar o
   // heartbeat (e disparar um RPC imediato) a cada alteração do time.
+  //
+  // O bundle novo usa pvp_heartbeat_v2:
+  // - o retorno da RPC já traz a linha completa (não há SELECT depois);
+  // - o servidor aplica build mínimo e rate limit de 5 s por conta;
+  // - erros transitórios usam backoff + circuit breaker local.
   useEffect(() => {
     if (!identity?.id) return;
     let cancelled = false;
+    let failures = 0;
+    let blockedUntil = 0;
     const sync = async () => {
+      if (cancelled || Date.now() < blockedUntil) return;
       const state = idleRef.current;
       const currentTeam = teamRef.current;
       const fallen = state.pvpFaintedLeader
@@ -11506,28 +11552,32 @@ const confirmName = () => {
       if (!presenceLeader) return;
       const pos = trainerPosRef.current;
       try {
-        const { data } = await (gameDb as any).rpc("pvp_heartbeat", {
-          p_map_id: String(state.currentMap), p_x: Math.round(pos.x), p_y: Math.round(pos.y),
-          p_leader_species: presenceLeader.species, p_leader_level: presenceLeader.level,
-          p_player_name: identity.name || "Treinador",
-        });
+        const { data, error } = await dedupe(`pvp_heartbeat:${state.currentMap}`, () =>
+          (gameDb as any).rpc("pvp_heartbeat_v2", {
+            p_map_id: String(state.currentMap),
+            p_x: Math.round(pos.x),
+            p_y: Math.round(pos.y),
+            p_leader_species: presenceLeader.species,
+            p_leader_level: presenceLeader.level,
+            p_player_name: identity.name || "Treinador",
+            p_client_build: CLIENT_BUILD,
+          }),
+        );
+        if (error) throw error;
         if (!cancelled && data && typeof data === "object" && !Array.isArray(data)) {
           const row = data as PvpPresence;
           if (row.user_id) {
             setPvpPresence((prev) => [...prev.filter((p) => p.user_id !== row.user_id), row]);
           }
         }
-      } catch { /* o select lento abaixo recupera o estado do próprio jogador */ }
-
-      // Durante a janela, o postgres_changes mantém os outros jogadores. Fora
-      // dela, este select lento atualiza o próprio HP (revive após 3 minutos)
-      // sem precisar manter um canal Realtime aberto.
-      if (!cancelled && !emeraldPvpActive) {
-        const since = new Date(Date.now() - 15_000).toISOString();
-        const { data } = await (gameDb as any).from("pvp_presence")
-          .select("user_id,player_name,map_id,x,y,leader_species,leader_level,trainer_level,hp,max_hp,last_hit_at,last_attacker_name,last_attacker_user_id,last_death_at,updated_at")
-          .eq("map_id", state.currentMap).gte("updated_at", since);
-        if (!cancelled && data) setPvpPresence(data as PvpPresence[]);
+        failures = 0;
+      } catch (error) {
+        const info = classifyError(error);
+        failures += 1;
+        if (info.kind === "auth") {
+          void dedupe("auth_refresh", () => (supabase as any).auth.refreshSession()).catch(() => {});
+        }
+        blockedUntil = Date.now() + (info.retryable ? backoffDelayMs(failures) : 60_000);
       }
     };
     let lastSyncAt = 0;
@@ -11545,35 +11595,102 @@ const confirmName = () => {
     return () => { cancelled = true; clearInterval(iv); };
   }, [identity?.id, identity?.name, idle.currentMap, emeraldPvpActive]);
 
-  // Realtime só durante a janela de PvP. Fora dela não há hit para animar e o
-  // canal ficaria recebendo heartbeats de todo mundo sem necessidade.
+  // Descoberta de adversários: uma consulta estável a cada 15 s, somente na
+  // janela de PvP. A URL não carrega timestamp mutável, então o preflight CORS
+  // é cacheado; o filtro de 30 s é feito no cliente.
   useEffect(() => {
     if (!identity?.id || !emeraldPvpActive) return;
     const mapId = String(idle.currentMap);
     let cancelled = false;
+    let lastAt = 0;
+    let failures = 0;
+    let blockedUntil = 0;
     const load = async () => {
-      const since = new Date(Date.now() - 15_000).toISOString();
-      const { data } = await (gameDb as any).from("pvp_presence")
-        .select("user_id,player_name,map_id,x,y,leader_species,leader_level,trainer_level,hp,max_hp,last_hit_at,last_attacker_name,last_attacker_user_id,last_death_at,updated_at")
-        .eq("map_id", mapId).gte("updated_at", since);
-      if (!cancelled && data) setPvpPresence(data as PvpPresence[]);
+      if (cancelled || Date.now() < blockedUntil) return;
+      if (document.visibilityState === "hidden") return;
+      if (Date.now() - lastAt < 10_000) return;
+      lastAt = Date.now();
+      try {
+        const { data, error } = await dedupe(`pvp_nearby:${mapId}`, () =>
+          (gameDb as any)
+            .from("pvp_presence")
+            .select("user_id,player_name,map_id,x,y,leader_species,leader_level,trainer_level,hp,max_hp,last_hit_at,last_attacker_name,last_attacker_user_id,last_death_at,updated_at")
+            .eq("map_id", mapId)
+            .order("updated_at", { ascending: false })
+            .limit(50),
+        );
+        if (error) throw error;
+        if (cancelled || !data) return;
+        const cutoff = Date.now() - 30_000;
+        const fresh = (data as PvpPresence[]).filter((p) => Date.parse(p.updated_at) >= cutoff);
+        setPvpPresence((prev) => {
+          const byId = new Map(prev.map((p) => [p.user_id, p]));
+          for (const p of fresh) byId.set(p.user_id, p);
+          return Array.from(byId.values()).filter((p) =>
+            p.user_id === identity.id
+            || p.user_id === pvpTargetUserId
+            || Date.now() - Date.parse(p.updated_at) < 60_000,
+          );
+        });
+        failures = 0;
+      } catch (error) {
+        const info = classifyError(error);
+        failures += 1;
+        if (info.kind === "auth") {
+          void dedupe("auth_refresh", () => (supabase as any).auth.refreshSession()).catch(() => {});
+        }
+        blockedUntil = Date.now() + (info.retryable ? backoffDelayMs(failures) : 60_000);
+      }
     };
     void load();
-    const channel = (gameDb as any)
-      .channel(`pvp-presence:${identity.id}:${mapId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "pvp_presence", filter: `map_id=eq.${mapId}` }, (payload: any) => {
-        const row = (payload.new ?? payload.old) as PvpPresence | undefined;
-        if (!row?.user_id) return;
-        setPvpPresence((prev) => {
-          if (payload.eventType === "DELETE" || row.map_id !== mapId) return prev.filter((p) => p.user_id !== row.user_id);
-          const next = prev.filter((p) => p.user_id !== row.user_id);
-          return [...next, row];
-        });
-      })
-      .subscribe();
-    return () => { cancelled = true; void (gameDb as any).removeChannel(channel); };
-  }, [identity?.id, idle.currentMap, emeraldPvpActive]);
+    const iv = window.setInterval(() => void load(), 15_000);
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      lastAt = 0;
+      blockedUntil = 0;
+      void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(iv);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
+    };
+  }, [identity?.id, idle.currentMap, emeraldPvpActive, pvpTargetUserId]);
 
+  // Realtime segmentado: somente a própria linha e o alvo atual.
+  // O alvo recebe hits instantâneos; o atacante vê o HP do alvo cair na hora.
+  // Nenhum jogador recebe o heartbeat de todo o mapa.
+  useEffect(() => {
+    if (!identity?.id || !emeraldPvpActive) return;
+    const me = identity.id;
+    const target = pvpTargetUserId && pvpTargetUserId !== me ? pvpTargetUserId : null;
+    const topic = `pvp-combat:${me}:${target ?? "self"}`;
+    let cancelled = false;
+    const apply = (payload: any) => {
+      if (cancelled) return;
+      const row = (payload.new ?? payload.old) as PvpPresence | undefined;
+      if (!row?.user_id || (row.user_id !== me && row.user_id !== target)) return;
+      setPvpPresence((prev) => {
+        if (payload.eventType === "DELETE") return prev.filter((p) => p.user_id !== row.user_id);
+        const next = prev.filter((p) => p.user_id !== row.user_id);
+        return [...next, row];
+      });
+    };
+    const channel = (gameDb as any)
+      .channel(topic)
+      .on("postgres_changes", { event: "*", schema: "public", table: "pvp_presence", filter: `user_id=eq.${me}` }, apply);
+    if (target) {
+      channel.on("postgres_changes", { event: "*", schema: "public", table: "pvp_presence", filter: `user_id=eq.${target}` }, apply);
+    }
+    channel.subscribe();
+    return () => {
+      cancelled = true;
+      void (gameDb as any).removeChannel(channel);
+    };
+  }, [identity?.id, emeraldPvpActive, pvpTargetUserId]);
   // A vítima vê o Pokémon do outro jogador avançando, usando a skill e
   // causando o dano no líder dela — além do flash e da mensagem.
   useEffect(() => {
@@ -19782,6 +19899,8 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
         prepareRestart={prepareRestart}
         persistLatest={persistBeforeRestart}
         cancelRestart={cancelPendingRestart} />
+      <ClientUpdateGate enabled={import.meta.env.PROD && !isOfflineTest() && !!identity?.id}
+        onRequestUpdate={setRestartSignal} />
       {globalRestartOpen && canUseMapEditor && <div role="presentation" style={{ position: "fixed", inset: 0, zIndex: 30000, display: "grid", placeItems: "center", padding: 20, background: "rgba(0,0,0,.78)" }} onClick={() => { if (!globalRestartBusy) setGlobalRestartOpen(false); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="global-restart-title" onClick={(event) => event.stopPropagation()} style={{ width: "min(470px, 100%)", padding: 24, border: "2px solid #b7d9c4", borderRadius: 20, background: "linear-gradient(160deg,#fffafd,#eff9f1)", color: "#345d48", boxShadow: "0 18px 50px #0008", textAlign: "center" }}>
           <h2 id="global-restart-title" style={{ color: "#8e5071", fontSize: 20, fontWeight: 900 }}>Reiniciar jogadores?</h2>
