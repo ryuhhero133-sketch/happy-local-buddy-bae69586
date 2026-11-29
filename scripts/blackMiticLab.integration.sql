@@ -27,8 +27,12 @@ begin
   execute 'set local role authenticated';
   response := public.black_mitic_lab_action('choose_egg',1,gen_random_uuid(),'charizard');
   if response->>'reason' is distinct from 'insufficient_tickets' then raise exception 'forged tickets: %',response; end if;
+  foreach sp in array array['dragonite_shiny','venusaur'] loop
+    response := public.black_mitic_lab_action('choose_egg',1,gen_random_uuid(),sp);
+    if response->>'reason' is distinct from 'invalid_species' then raise exception 'retired species still purchasable: %',response; end if;
+  end loop;
   execute 'reset role';
-  foreach sp in array array['charizard','charizard_shiny','raichu','dragonite','dragonite_shiny','lapras','gengar','venusaur','blastoise'] loop
+  foreach sp in array array['charizard','charizard_shiny','raichu','dragonite','lapras','gengar','blastoise'] loop
     select save_version into version from public.game_saves where user_id=u;
     request := gen_random_uuid();
     execute 'set local role authenticated';
@@ -61,10 +65,12 @@ begin
     execute 'reset role';
   end loop;
   select data into state from public.game_saves where user_id=u;
-  if (state #>> '{idle,items,cr_red}')::int<>3000
-    or (state #>> '{idle,items,ticket_black_mitic}')::int<>9
-    or jsonb_array_length(state #> '{idle,collection}')<>9 then raise exception 'final save mismatch'; end if;
+  if (state #>> '{idle,items,cr_red}')::int<>9000
+    or (state #>> '{idle,items,ticket_black_mitic}')::int<>7
+    or jsonb_array_length(state #> '{idle,collection}')<>7 then raise exception 'final save mismatch'; end if;
 
+  -- Deixa saldo para exatamente um pacote no cenário de coleção cheia.
+  update public.game_saves set data=jsonb_set(data,'{idle,items,cr_red}','3000') where user_id=u;
   -- Coleção cheia preserva o ovo e não cobra de novo.
   execute 'set local role authenticated';
   response := public.black_mitic_lab_action('buy_ticket',version,gen_random_uuid());
@@ -108,9 +114,18 @@ begin
   response := public.black_mitic_lab_action('activate_egg',1,gen_random_uuid(),null,egg);
   if response->>'reason' is distinct from 'egg_unavailable' then raise exception 'cross-account egg: %',response; end if;
   execute 'reset role';
+  -- Ovos já comprados de espécies retiradas continuam ativáveis.
+  insert into private.black_mitic_lab_eggs(user_id,species,traits)
+    values (other_user,'venusaur','["alpha","eterno","dourado","esquivo","sabio","guardiao","colosso"]'::jsonb)
+    returning id into egg;
+  execute 'set local role authenticated';
+  response := public.black_mitic_lab_action('activate_egg',1,gen_random_uuid(),null,egg);
+  if response->>'ok' is distinct from 'true' or response #>> '{entry,species}' is distinct from 'venusaur'
+    or jsonb_array_length(response #> '{entry,traits}')<>7 then raise exception 'legacy retired egg: %',response; end if;
+  execute 'reset role';
   if has_function_privilege('anon','public.black_mitic_lab_action(text,bigint,uuid,text,uuid)','EXECUTE')
     then raise exception 'anon can buy'; end if;
 end;
 $test$;
-select 'BLACK MITIC: 3000 buys two tickets, exact charge, inventory cap, nine species, traits, replay and ownership passed' as result;
+select 'BLACK MITIC: 3000 buys two tickets, exact charge, seven purchasable species, retired eggs preserved, traits, replay and ownership passed' as result;
 rollback;

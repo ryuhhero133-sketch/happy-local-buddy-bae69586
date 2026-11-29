@@ -17,11 +17,15 @@
 
 - **3.000 Diamantes Vermelhos (cr_red) → 2 Tickets Black Mitic**.
 - **1 ticket → 1 ovo da espécie escolhida**:
-  Charizard, Charizard Shiny, Raichu, Dragonite, Dragonite Shiny, Lapras,
-  Gengar, Venusaur e Blastoise.
+  Charizard, Charizard Shiny, Raichu, Dragonite, Lapras, Gengar e Blastoise.
+- Dragonite Shiny e Venusaur saíram das **novas compras**. Ovos já comprados
+  continuam visíveis e ativáveis; ninguém perde o que já adquiriu.
 - Ativar o ovo entrega o escolhido na Coleção, Nv. 100, com 7 traits distintos
   sorteados no servidor usando o pool Black Mitic existente.
 - Sem alimentação, stone ou espera. Coleção cheia não consome o ovo.
+- Ícones: ovo Black Mitic e `ball-ultra` em WebP com transparência; a loja usa
+  cards, moldura e arte de pacote próprios. O seletor `ball-ultra` foi copiado
+  do projeto (o caminho externo informado não existe nesta máquina).
 - Wallet, ovos e requests privados; preços/catálogo fixos no servidor; UUID
   de request, lock por conta e versão esperada protegem compras simultâneas.
 - Ovos da loja não usam a fila aleatória dos ovos comuns/PLUS e não consomem
@@ -33,10 +37,11 @@
 node --test scripts/offlineFarm.test.mjs scripts/blackMiticLab.test.mjs scripts/christmasBanner.test.mjs scripts/christmasRewardCode.test.mjs scripts/natalEggCodes.test.mjs
 ```
 
-38 verificações focadas passaram (recursos novos, códigos, incubadora, cash e
-coleção). Integração SQL da loja também executada em transação
-com ROLLBACK no projeto: nove espécies, preço, traits, replay, versão antiga,
-conta diferente, saldo insuficiente e coleção cheia.
+32 verificações focadas passaram (recursos novos, ícones, códigos, incubadora,
+cash e coleção). Integração SQL da loja também executada em transação
+com ROLLBACK no projeto: sete espécies compráveis, bloqueio de Dragonite Shiny
+e Venusaur em novas compras, ativação de ovo legado de Venusaur, preço, traits,
+replay, versão antiga, conta diferente, saldo insuficiente e coleção cheia.
 
 Integração local Postgres/WASM (PGlite 0.6.1, instalação temporária fora do repo):
 
@@ -62,5 +67,11 @@ tipos de espécies e outros trechos de idle.tsx); não foi normalizado o projeto
 A suíte geral registrou 282 passes, 25 falhas de assets/mapas/testes antigos e
 6 testes opcionais ignorados. Build de produção passou; primeiro ensaio precisou
 ser repetido após encerrar o servidor de desenvolvimento por falta de memória.
-No navegador, o componente real da loja foi conferido com props e callbacks de
-teste locais, sem comprar itens em conta real.
+No navegador, o componente real da loja foi conferido em fixture local
+(`scripts/previews/black-mitic.html`) com props e callbacks de teste, sem comprar
+itens em conta real. O layout desktop (3 colunas, última linha centralizada) e o
+compacto (2 colunas, última centralizada) foram inspecionados por screenshot.
+O `ball-ultra.png` informado não existe no caminho externo nesta máquina; foi
+usada a cópia já presente no projeto, convertida para WebP com transparência
+pelo script `scripts/prepareBlackMiticLabIcons.mjs` (Sharp instalado apenas em
+diretório temporário, fora das dependências do jogo).

@@ -6,18 +6,23 @@ export const BLACK_MITIC_LAB_CATALOG = [
   { species: "charizard_shiny", label: "Charizard Shiny" },
   { species: "raichu", label: "Raichu" },
   { species: "dragonite", label: "Dragonite" },
-  { species: "dragonite_shiny", label: "Dragonite Shiny" },
   { species: "lapras", label: "Lapras" },
   { species: "gengar", label: "Gengar" },
-  { species: "venusaur", label: "Venusaur" },
   { species: "blastoise", label: "Blastoise" },
 ] as const;
 
 export type BlackMiticLabSpecies = typeof BLACK_MITIC_LAB_CATALOG[number]["species"];
-export type BlackMiticLabEgg = { id: string; species: BlackMiticLabSpecies };
+/** Espécies retiradas não podem ser compradas, mas ovos antigos continuam válidos. */
+export type BlackMiticLabOwnedSpecies = BlackMiticLabSpecies | "dragonite_shiny" | "venusaur";
+export type BlackMiticLabEgg = { id: string; species: BlackMiticLabOwnedSpecies };
+export function blackMiticLabSpeciesLabel(species: BlackMiticLabOwnedSpecies): string {
+  const current = BLACK_MITIC_LAB_CATALOG.find((pokemon) => pokemon.species === species);
+  if (current) return current.label;
+  return species === "dragonite_shiny" ? "Dragonite Shiny" : "Venusaur";
+}
 export type BlackMiticLabAction = "buy_ticket" | "choose_egg" | "activate_egg";
 export type BlackMiticLabEntry = {
-  uid: string; species: BlackMiticLabSpecies; level: number; xp: number;
+  uid: string; species: BlackMiticLabOwnedSpecies; level: number; xp: number;
   rarity: "mythic_shiny"; traits: string[]; capturedAt: number; event: string;
 };
 export type BlackMiticLabResult = {

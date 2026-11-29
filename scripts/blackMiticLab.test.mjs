@@ -5,16 +5,23 @@ import ts from "typescript";
 const source = readFileSync(new URL("../src/game/blackMiticLab.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
 const { BLACK_MITIC_LAB_CATALOG: catalog, BLACK_MITIC_TICKET_PRICE: price,
-  BLACK_MITIC_TICKET_QUANTITY: quantity, patchBlackMiticLabSnapshot: patch } =
+  BLACK_MITIC_TICKET_QUANTITY: quantity, patchBlackMiticLabSnapshot: patch,
+  blackMiticLabSpeciesLabel: label } =
   await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
-test("catálogo mantém nove espécies e o pacote entrega 2 tickets por 3k", () => {
+test("catálogo tem sete espécies compráveis e o pacote entrega 2 tickets por 3k", () => {
   assert.equal(price, 3000);
   assert.equal(quantity, 2);
   assert.deepEqual(catalog.map((p) => p.species), [
-    "charizard","charizard_shiny","raichu","dragonite","dragonite_shiny",
-    "lapras","gengar","venusaur","blastoise",
+    "charizard","charizard_shiny","raichu","dragonite",
+    "lapras","gengar","blastoise",
   ]);
+});
+test("espécies retiradas não aparecem, mas ovos antigos continuam identificáveis", () => {
+  assert.equal(catalog.some((p) => p.species === "dragonite_shiny" || p.species === "venusaur"), false);
+  assert.equal(label("dragonite_shiny"), "Dragonite Shiny");
+  assert.equal(label("venusaur"), "Venusaur");
+  assert.equal(label("lapras"), "Lapras");
 });
 const makeSave = () => ({ team: [{ uid: "leader", xp: 100 }], restingBench: [],
   idle: { trainerXp: 50, currentMap: "emerald", items: { cr_red: 6000, ticket_ancestral: 4 },

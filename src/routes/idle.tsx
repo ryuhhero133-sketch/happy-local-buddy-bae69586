@@ -23099,6 +23099,7 @@ A sucata afundou com o casco.
               blackMiticLab={{
                 redCrystals: idle.items?.cr_red ?? 0,
                 tickets: blackMiticLabTickets, eggs: blackMiticLabEggs,
+                sheetMap: SPRITE_SHEET,
                 busy: blackMiticLabBusy, ready: blackMiticLabReady,
                 message: blackMiticLabMessage,
                 onBuyTicket: () => void transactBlackMiticLab("buy_ticket"),

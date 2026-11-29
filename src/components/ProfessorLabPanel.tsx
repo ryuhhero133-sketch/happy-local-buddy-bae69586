@@ -204,6 +204,7 @@ type Props = {
   blackMiticLab?: {
     redCrystals: number; tickets: number; eggs: BlackMiticLabEgg[];
     busy: boolean; ready: boolean; message?: string;
+    sheetMap?: Partial<Record<Species, string>>;
     onBuyTicket: () => void; onChoose: (species: BlackMiticLabSpecies) => void;
     onActivate: (id: string) => void;
   };

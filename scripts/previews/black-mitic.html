@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>BLACK MITIC — verificação visual local</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #080b12; color: #eee; font-family: system-ui, sans-serif; }
+    main { max-width: 1080px; margin: 0 auto; padding: 24px; display: grid; gap: 28px; }
+    #mobile-shell { width: 390px; max-width: 100%; margin: 0 auto; padding: 12px; border: 1px dashed #8f74ad66; border-radius: 14px; }
+    .preview-label { margin: 0 0 10px; color: #b8a8ca; font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <main>
+    <section>
+      <p class="preview-label">Desktop · 7 espécies · 2 ovos (inclui Venusaur legado)</p>
+      <div id="shop-full"></div>
+    </section>
+    <section>
+      <p class="preview-label">Compacto · 390px · sem ovos</p>
+      <div id="mobile-shell"><div id="shop-compact"></div></div>
+    </section>
+  </main>
+  <script type="module" src="./black-mitic.tsx"></script>
+</body>
+</html>
