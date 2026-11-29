@@ -11381,6 +11381,11 @@ const confirmName = () => {
             blockedUntil = now + 60_000;
             return;
           }
+          if (result?.reason === "unauthenticated" || result?.reason === "forbidden") {
+            // Sessão inválida/posse: não cai no upsert legado em loop.
+            blockedUntil = now + 60_000;
+            return;
+          }
           // Resposta inesperada: cai no fallback uma vez.
           legacyMode = true;
         }

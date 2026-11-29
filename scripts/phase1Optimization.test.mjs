@@ -17,6 +17,8 @@ const versionFile = JSON.parse(read("public/version.json"));
 const heartbeatMigration = read("supabase/migrations/20261129120000_phase1_pvp_heartbeat_v2.sql");
 const presenceMigration = read("supabase/migrations/20261129120100_phase1_presence_sync.sql");
 const checkpointMigration = read("supabase/migrations/20261129120200_phase1_checkpoint_cleanup.sql");
+const playersGuardMigration = read("supabase/migrations/20261129120400_phase1_players_presence_guard.sql");
+const legacyRateMigration = read("supabase/migrations/20261129120500_phase1_legacy_heartbeat_rate_limit.sql");
 
 const transpile = (source) => ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -98,21 +100,31 @@ test("dedupe compartilha a mesma promise e executa uma vez", async () => {
   assert.equal(b, 42);
 });
 
-test("legacy pvp_heartbeat fica somente leitura e v2 aplica build/rate limit", () => {
-  const legacyStart = heartbeatMigration.indexOf("create or replace function public.pvp_heartbeat(");
-  const legacyEnd = heartbeatMigration.indexOf("comment on function public.pvp_heartbeat");
-  assert.ok(legacyStart >= 0 && legacyEnd > legacyStart);
-  const legacy = heartbeatMigration.slice(legacyStart, legacyEnd);
-  assert.doesNotMatch(legacy, /insert into public\.pvp_presence/i);
-  assert.doesNotMatch(legacy, /update public\.pvp_presence/i);
-  assert.match(legacy, /select \* into result/);
-
+test("heartbeat v2 aplica build/rate limit e legado mantém escrita limitada", () => {
   assert.match(heartbeatMigration, /create or replace function public\.pvp_heartbeat_v2/);
   assert.match(heartbeatMigration, /p_client_build is null or p_client_build < 2026112901/);
   assert.match(heartbeatMigration, /result\.updated_at > v_now - interval '5 seconds'/);
   assert.match(heartbeatMigration, /security definer/);
   assert.match(heartbeatMigration, /grant execute on function public\.pvp_heartbeat_v2/);
   assert.match(heartbeatMigration, /last_death_at < v_now - interval '3 minutes'/);
+
+  // O legado precisa continuar escrevendo para o SELECT do cliente antigo
+  // não voltar vazio (isso causou uma cascata em produção), mas com rate limit.
+  assert.match(legacyRateMigration, /create or replace function public\.pvp_heartbeat\(/);
+  assert.match(legacyRateMigration, /result\.updated_at > v_now - interval '5 seconds'/);
+  assert.match(legacyRateMigration, /insert into public\.pvp_presence/);
+  assert.match(legacyRateMigration, /last_death_at < v_now - interval '3 minutes'/);
+});
+
+test("trigger de players limita posse e frequência sem alterar RLS", () => {
+  assert.match(playersGuardMigration, /create or replace function private\.players_presence_guard/);
+  assert.match(playersGuardMigration, /security invoker/);
+  assert.match(playersGuardMigration, /new\.id not like v_uid::text \|\| ':%'/);
+  assert.match(playersGuardMigration, /interval '10 seconds'/);
+  assert.match(playersGuardMigration, /return null/);
+  assert.match(playersGuardMigration, /before insert or update on public\.players/);
+  assert.doesNotMatch(playersGuardMigration, /disable row level security/i);
+  assert.doesNotMatch(playersGuardMigration, /drop policy/i);
 });
 
 test("presence_sync mantém RLS, valida posse e limita escrita por conta", () => {
@@ -176,6 +188,23 @@ test("gate de versão não usa banco e evita loop de reload", () => {
   assert.match(gate, /manualRequired/);
   assert.doesNotMatch(gate, /supabase/);
   assert.doesNotMatch(gate, /\.rpc\(/);
+});
+
+test("service worker força uma única migração para o bundle novo", () => {
+  const sw = read("public/sw.js");
+  assert.match(sw, /poke-emerald-shell-v3/);
+  assert.match(sw, /MIGRATION_FLAG/);
+  assert.match(sw, /caches\.has\(MIGRATION_FLAG\)/);
+  assert.match(sw, /client\.navigate\(client\.url\)/);
+});
+
+test("presença não cai no fallback legado em sessão inválida", () => {
+  const presence = idle.slice(
+    idle.indexOf("Presença visual: uma única RPC"),
+    idle.indexOf("const visibleMapPlayers"),
+  );
+  assert.match(presence, /reason === "unauthenticated" \|\| result\?\.reason === "forbidden"/);
+  assert.match(presence, /blockedUntil = now \+ 60_000/);
 });
 
 test("domínio de preview redireciona para o domínio oficial", () => {
