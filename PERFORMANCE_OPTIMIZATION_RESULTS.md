@@ -170,7 +170,8 @@ const { data, error } = await dedupe("presence_sync", () =>
 | `presence_sync`: primeira escrita, rate limit em 10 s, posse (`uid` alheio = forbidden), build antigo = `client_outdated` | **pass** |
 | `pvp_heartbeat_v2`: build antigo não escreve; rate limit de 5 s; revive após 3 min; posição só atualiza após reviver | **pass** |
 | `pvp_heartbeat` legado: com rate limit, mantém a linha fresca (compatibilidade) | **pass** |
-| `players_presence_guard`: primeira escrita ok; segunda sessão em <10 s bloqueada; id de outro usuário bloqueado; anon bloqueado | **pass** |
+| `presence_sync` + trigger `players_presence_guard`: primeira escrita ok, rate limit em 10 s, posse (`uid` alheio), anon | **pass** |
+| PostgREST resolve `presence_sync`/`pvp_heartbeat_v2` (anon recebe **42501 permission denied**, não 404) | **pass** |
 | `cleanup_idempotency_batch`: apaga chave >7 dias, preserva a nova | **pass** |
 | `checkpoint_save` sem `delete from idempotency_keys` | **verificado no `pg_get_functiondef`** |
 | Cron `cleanup-idempotency-batch` ativo | **verificado em `cron.job`** |
