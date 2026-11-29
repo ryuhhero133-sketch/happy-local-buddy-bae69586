@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import ts from "typescript";
+const source = readFileSync(new URL("../src/game/blackMiticLab.ts", import.meta.url), "utf8");
+const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+const { BLACK_MITIC_LAB_CATALOG: catalog, BLACK_MITIC_TICKET_PRICE: price, patchBlackMiticLabSnapshot: patch } =
+  await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+
+test("catálogo possui exatamente as nove espécies pedidas e ticket de 3k", () => {
+  assert.equal(price, 3000);
+  assert.deepEqual(catalog.map((p) => p.species), [
+    "charizard","charizard_shiny","raichu","dragonite","dragonite_shiny",
+    "lapras","gengar","venusaur","blastoise",
+  ]);
+});
+const makeSave = () => ({ team: [{ uid: "leader", xp: 100 }], restingBench: [],
+  idle: { trainerXp: 50, currentMap: "emerald", items: { cr_red: 6000, ticket_ancestral: 4 },
+    bank: { gold: 100 }, collection: [], seenSpecies: [], caughtSpecies: [], totals: { captured: 3 } } });
+test("cobrança preserva ganhos online, ancestrais e o restante do save", () => {
+  const base = makeSave();
+  const current = structuredClone(base);
+  current.idle.items.cr_red += 10;
+  current.idle.trainerXp += 30;
+  const result = patch(current, base, { red_crystals: 3000, tickets: 1, eggs: [] });
+  assert.equal(result.idle.items.cr_red, 3010);
+  assert.equal(result.idle.items.ticket_black_mitic, 1);
+  assert.equal(result.idle.items.ticket_ancestral, 4);
+  assert.equal(result.idle.trainerXp, 80);
+  assert.deepEqual(result.team, base.team);
+  assert.deepEqual(result.idle.bank, base.idle.bank);
+  assert.equal(base.idle.items.cr_red, 6000);
+});
+test("ativação usa o Pokémon confirmado pelo servidor, sem reroll nem duplicação", () => {
+  const base = makeSave();
+  const entry = { uid: "egg-id", species: "lapras", level: 100, rarity: "mythic_shiny",
+    traits: ["alpha","eterno","dourado","esquivo","sabio","guardiao","colosso"], event: "black_mitic_plus:water:lab" };
+  const response = { red_crystals: 3000, tickets: 0, eggs: [], entry };
+  const result = patch(base, base, response);
+  assert.deepEqual(result.idle.collection, [entry]);
+  assert.equal(result.idle.totals.captured, 4);
+  const repeated = patch(result, result, response);
+  assert.equal(repeated.idle.collection.length, 1);
+  assert.equal(repeated.idle.totals.captured, 4);
+  assert.deepEqual(repeated.idle.caughtSpecies, ["lapras"]);
+});

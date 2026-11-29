@@ -3,6 +3,18 @@ import { GameHud } from "@/components/hud/GameHud";
 import { GameRestartPrompt } from "@/components/GameRestartPrompt";
 import { ClientUpdateGate } from "@/components/ClientUpdateGate";
 import { ChristmasEventBanner } from "@/components/ChristmasEventBanner";
+import { OfflineFarmReport } from "@/components/OfflineFarmReport";
+import {
+  patchBlackMiticLabSnapshot,
+  type BlackMiticLabAction, type BlackMiticLabEgg, type BlackMiticLabResult,
+  type BlackMiticLabSpecies,
+} from "@/game/blackMiticLab";
+import {
+  OFFLINE_FARM_CAPS,
+  OFFLINE_FARM_DEFAULT_RATES,
+  type OfflineFarmReport as OfflineFarmReportData,
+  type OfflineFarmState,
+} from "@/game/offlineFarm";
 import { CLIENT_BUILD } from "@/lib/clientBuild";
 import { backoffDelayMs, classifyError, dedupe } from "@/lib/netGuard";
 import { APP_RELEASE_SHORT } from "@/lib/appRelease";
@@ -1014,7 +1026,6 @@ const ARV_CASINHA_EXIT_SPAWN = { x: 2800, y: 4550 };
 const ARV_CASINHA_EXIT_PROTECTION_MS = 3_500;
 const CLOUD_PRELOADED_KEY = "rubym.cloud.preloaded.v1";
 const MP_SESSION_KEY = "rubym.multiplayer.session.v1";
-const OFFLINE_CAP_MS = 8 * 60 * 60 * 1000;
 const idleArenaUrl = assetUrlFromJson(idleArenaAsset);
 const bulbasaurFlowerUrl = assetUrlFromJson(bulbasaurFlowerAsset);
 const bulbasaurOrangeUrl = assetUrlFromJson(bulbasaurOrangeAsset);
@@ -2529,6 +2540,8 @@ type IdleState = {
   sealedEgg?: SealedEgg | null;
   /** Último prêmio de 7 dias da patente resgatado (0/nulo = pode resgatar). */
   patentePrizeAt?: number;
+  /** Farm Offline VIP GOLD — ativo até 4h com o jogo fechado. */
+  offlineFarm?: OfflineFarmState;
   /** Timestamp até quando o bônus de boas-vindas (+100% ATK/DEF) está ativo. */
   welcomeBonusUntil?: number;
   // ===== Sistema de Recursos (fome/energia/arremessos — horário local real) =====
@@ -3155,6 +3168,18 @@ function IdlePage() {
     }
   }, [team]);
   const [idle, setIdle] = useState<IdleState>(() => loadIdle());
+  const [offlineFarmReport, setOfflineFarmReport] = useState<OfflineFarmReportData | null>(null);
+  const [offlineFarmLoadError, setOfflineFarmLoadError] = useState(false);
+  const [offlineFarmBusy, setOfflineFarmBusy] = useState(false);
+  const [blackMiticLabEggs, setBlackMiticLabEggs] = useState<BlackMiticLabEgg[]>([]);
+  const [blackMiticLabTickets, setBlackMiticLabTickets] = useState(0);
+  const [blackMiticLabReady, setBlackMiticLabReady] = useState(false);
+  const [blackMiticLabBusy, setBlackMiticLabBusy] = useState(false);
+  const [blackMiticLabMessage, setBlackMiticLabMessage] = useState("");
+  const [professorOpen, setProfessorOpen] = useState(false);
+  const blackMiticLabBusyRef = useRef(false);
+  const offlineFarmBusyRef = useRef(false);
+  const offlineFarmSampleRef = useRef({ since: Date.now(), kills: 0, gold: 0, petXp: 0, trainerXp: 0 });
   const [selectedMapInfo, setSelectedMapInfo] = useState<IdleMapId | null>(null);
   const [now, setNow] = useState(() => Date.now());
   // Celular: animacoes caras (blur/giro) ficam desligadas.
@@ -3534,6 +3559,7 @@ function IdlePage() {
   useEffect(() => {
     if (cloudBlobHydratedRef.current) return;
     let cancelled = false;
+    let offlineClaimResolved = isOfflineTest();
     (async () => {
       try {
         // Wait for session
@@ -3549,6 +3575,36 @@ function IdlePage() {
 
         const uid = session?.user?.id;
         if (!uid) return;
+        // Coletar ANTES de liberar autosaves: um checkpoint novo apagaria a
+        // âncora do período offline. Nunca salvar o progresso local primeiro.
+        if (!isOfflineTest()) {
+          const { data: farm, error } = await (supabase as any).rpc("claim_offline_farm");
+          if (error || !farm || typeof farm.ok !== "boolean") {
+            if (!cancelled) setOfflineFarmLoadError(true);
+            return;
+          }
+          if (farm.ok && (!farm.snapshot?.idle || !Array.isArray(farm.snapshot.team)
+            || !Array.isArray(farm.snapshot.restingBench)
+            || !Number.isSafeInteger(farm.server_version) || !farm.report)) {
+            if (!cancelled) setOfflineFarmLoadError(true);
+            return;
+          }
+          offlineClaimResolved = true;
+          if (!cancelled && !error && farm?.ok && farm.snapshot?.idle
+            && Number.isSafeInteger(farm.server_version) && farm.report) {
+            await adoptAuthoritativeCheckpoint(uid, farm.snapshot, farm.server_version, "before-offline-farm");
+            if (cancelled) return;
+            idleRef.current = farm.snapshot.idle;
+            setIdle(farm.snapshot.idle);
+            teamRef.current = farm.snapshot.team;
+            setTeam(farm.snapshot.team);
+            setRestingBench(farm.snapshot.restingBench);
+            saveIdleStamped(farm.snapshot.idle);
+            setOfflineFarmReport(farm.report);
+            cloudBlobHydratedRef.current = true;
+            return;
+          }
+        }
         // AuthGate já escolheu o snapshot local mais recente para esta conta.
         // Não substituir seu time pelo snapshot remoto mais antigo.
         if (localStorage.getItem("rubym.cloud.local_newer.v1") === uid) {
@@ -3607,9 +3663,10 @@ function IdlePage() {
           setRestingBench(blob.party.slice(5));
         }
       } catch (e) {
+        if (!cancelled && !offlineClaimResolved) setOfflineFarmLoadError(true);
         console.warn("[cloudBlob] hydrate failed", e);
       } finally {
-        if (!cancelled) setCloudBlobReady(true);
+        if (!cancelled && offlineClaimResolved) setCloudBlobReady(true);
       }
     })();
     return () => { cancelled = true; };
@@ -3622,6 +3679,90 @@ function IdlePage() {
     restingBench,
     savedAt: Date.now(),
   }), [restingBench]);
+  useEffect(() => {
+    if (!cloudBlobReady || !identity?.id || !professorOpen) return;
+    let cancelled = false;
+    setBlackMiticLabReady(false);
+    void (supabase as any).rpc("black_mitic_lab_status").then(({ data, error }: {
+      data: { tickets: number; eggs: BlackMiticLabEgg[] } | null; error: unknown;
+    }) => {
+      if (cancelled || error || !data || !Array.isArray(data.eggs)) return;
+      setBlackMiticLabTickets(data.tickets);
+      setBlackMiticLabEggs(data.eggs);
+      setBlackMiticLabReady(true);
+    }).catch(() => { /* Reabrir o painel tenta novamente sem gastar nada. */ });
+    return () => { cancelled = true; };
+  }, [cloudBlobReady, identity?.id, professorOpen]);
+  const transactBlackMiticLab = async (
+    action: BlackMiticLabAction, species?: BlackMiticLabSpecies, eggId?: string,
+  ) => {
+    if (!cloudBlobReady || !identity?.id || !blackMiticLabReady || blackMiticLabBusyRef.current) return;
+    blackMiticLabBusyRef.current = true;
+    setBlackMiticLabBusy(true);
+    setBlackMiticLabMessage("Confirmando no servidor…");
+    let confirmed: BlackMiticLabResult | null = null;
+    let checkpoint: unknown = null;
+    try {
+      const requestId = crypto.randomUUID();
+      const result = await runCheckpointMutation(buildFullBlob(), async (expectedVersion) => {
+        const { data, error } = await (supabase as any).rpc("black_mitic_lab_action", {
+          p_action: action, p_expected_version: expectedVersion, p_request_id: requestId,
+          p_species: species ?? null, p_egg_id: eggId ?? null,
+        });
+        if (error) throw error;
+        const response = data as BlackMiticLabResult;
+        if (!response?.ok) return { ok: false, reason: response?.reason ?? "unknown" };
+        if (response.server_version !== expectedVersion + 1
+          || !Number.isSafeInteger(response.tickets) || response.tickets < 0
+          || !Number.isSafeInteger(response.red_crystals) || response.red_crystals < 0
+          || !Array.isArray(response.eggs)
+          || (action === "activate_egg" && (!response.entry || response.entry.traits?.length !== 7))) {
+          throw new Error("invalid_lab_response");
+        }
+        confirmed = response;
+        return { ok: true, server_version: response.server_version, value: response.tickets };
+      }, (current, _value, base) => {
+        checkpoint = base;
+        return patchBlackMiticLabSnapshot(current, base, confirmed!);
+      });
+      const reward = confirmed as BlackMiticLabResult | null;
+      if (!result.ok || !reward || !checkpoint) {
+        const errors: Record<string, string> = {
+          insufficient_red_crystals: "Você precisa de 3.000 Cristais Vermelhos.",
+          insufficient_tickets: "Compre um Ticket Black Mitic antes de escolher o ovo.",
+          incubator_full: "Limite de 6 ovos. Ative/choque um antes de comprar outro.",
+          collection_full: "Coleção cheia. Libere espaço; seu ovo não foi consumido.",
+          egg_unavailable: "Este ovo já foi ativado ou não pertence à sua conta.",
+          stale: "Seu save mudou em outra aba. Recarregue antes de comprar.",
+          already_processed: "Esta operação já foi concluída. Reabra o Laboratório.",
+          save_failed: "Não foi possível salvar. Nada foi comprado.",
+          confirmation_unknown: "Confirmação pendente. Recarregue para consultar seu save oficial.",
+        };
+        throw new Error(errors[result.reason ?? ""] ?? "Não foi possível concluir. Reabra o Laboratório e tente novamente.");
+      }
+      setIdle((current) => {
+        const patched = patchBlackMiticLabSnapshot({ idle: current }, checkpoint, reward);
+        const next = patched.idle as unknown as IdleState;
+        idleRef.current = next;
+        saveIdleStamped(next);
+        return next;
+      });
+      setBlackMiticLabTickets(reward.tickets);
+      setBlackMiticLabEggs(reward.eggs);
+      const message = action === "buy_ticket" ? "🎫 Ticket Black Mitic comprado por 3.000 Cristais Vermelhos!"
+        : action === "choose_egg" ? "🥚 Ovo Black Mitic comprado! Ative no Laboratório para enviar à Coleção."
+          : `✦ ${reward.entry!.species.replace(/_/g, " ").toUpperCase()} BLACK MITIC na Coleção com 7 traits!`;
+      setBlackMiticLabMessage(message);
+      pushChat(message, "cap");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Não foi possível concluir a compra.";
+      setBlackMiticLabMessage(message);
+      pushChat(message, "info");
+    } finally {
+      blackMiticLabBusyRef.current = false;
+      setBlackMiticLabBusy(false);
+    }
+  };
   useEffect(() => {
     if (!cloudBlobReady || !identity?.id || isOfflineTest()) return;
     let disposed = false;
@@ -3904,9 +4045,64 @@ function IdlePage() {
     }
   };
 
+  // Liga/desliga o Farm Offline no perfil. Só VIP GOLD pode ativar; o servidor
+  // revalida o VIP e o tempo no claim_offline_farm.
+  const toggleOfflineFarm = async () => {
+    if (offlineFarmBusyRef.current) return;
+    offlineFarmBusyRef.current = true;
+    setOfflineFarmBusy(true);
+    try {
+      const current = idleRef.current;
+      const isActive = !!current.offlineFarm?.active;
+      const isGold = vipTierOf(current.buffs?.goldMult, current.buffs?.goldMultUntil).tier === "vip60";
+      if (!isActive && !isGold) {
+        pushChat("🌙 Farm Offline é exclusivo do VIP GOLD ativo. Ative o VIP para usar.", "info");
+        return;
+      }
+      if (!cloudBlobReady) {
+        pushChat("⏳ Aguarde o save da nuvem carregar para ativar o Farm Offline.", "info");
+        return;
+      }
+      const now = Date.now();
+      const nextFarm: OfflineFarmState = isActive
+        ? { ...current.offlineFarm!, active: false, activeAt: now }
+        : {
+            active: true,
+            startedAt: now,
+            activeAt: now,
+            map: current.currentMap,
+            leaderUid: teamRef.current[0]?.uid,
+            ...OFFLINE_FARM_DEFAULT_RATES,
+          };
+      const next: IdleState = { ...current, offlineFarm: nextFarm };
+      idleRef.current = next;
+      setIdle(next);
+      saveIdleStamped(next);
+      offlineFarmSampleRef.current = { since: now, kills: 0, gold: 0, petXp: 0, trainerXp: 0 };
+      const saved = await pushCloudSaveNow({ idle: next, team: teamRef.current, restingBench, savedAt: now });
+      pushChat(saved
+        ? (isActive ? "🌙 Farm Offline desativado."
+          : "🌙 Farm Offline ativado! Batalhe por 30 segundos para medir seu ritmo, salve e saia: até 4h de ouro, XP e itens.")
+        : "⚠️ A opção mudou neste aparelho, mas ainda não foi salva na nuvem. Salve antes de sair.",
+      saved && !isActive ? "cap" : "info");
+    } catch {
+      pushChat("⚠️ Não foi possível confirmar a opção na nuvem. Salve novamente antes de sair.", "info");
+    } finally {
+      offlineFarmBusyRef.current = false;
+      setOfflineFarmBusy(false);
+    }
+  };
+
   // Push imediato ao fechar aba / trocar aba (evita perder últimos segundos).
   useEffect(() => {
     const flush = () => {
+      // Heartbeat final do Farm Offline: o updated_at do servidor fecha o período.
+      if (idleRef.current.offlineFarm?.active) {
+        idleRef.current = {
+          ...idleRef.current,
+          offlineFarm: { ...idleRef.current.offlineFarm, activeAt: Date.now() },
+        };
+      }
       // Salva o idle local na hora (coleção/capturas) — o autosave por efeito pode não dar tempo no F5
       persistTrainerPosition();
       try { saveIdle(idleRef.current); } catch { /* ignore */ }
@@ -6294,6 +6490,60 @@ const confirmName = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Farm Offline: mede o ritmo real de farm e mantém o heartbeat activeAt.
+  // O servidor NUNCA confia no activeAt sozinho — ele usa o updated_at do save
+  // (gravado pelo banco) como âncora, então inventar um horário antigo não paga.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const farm = idleRef.current.offlineFarm;
+      const sample = offlineFarmSampleRef.current;
+      const now = Date.now();
+      if (!cloudBlobReady || document.visibilityState !== "visible") return;
+      if (!farm?.active) {
+        offlineFarmSampleRef.current = { since: now, kills: 0, gold: 0, petXp: 0, trainerXp: 0 };
+        return;
+      }
+      let rates = {
+        killsPerMin: farm.killsPerMin,
+        goldPerKill: farm.goldPerKill,
+        petXpPerKill: farm.petXpPerKill,
+        trainerXpPerKill: farm.trainerXpPerKill,
+      };
+      if (sample.kills > 0 && farm.map === idleRef.current.currentMap
+        && farm.leaderUid === teamRef.current[0]?.uid) {
+        const spanMin = Math.max(0.5, (now - sample.since) / 60000);
+        const petXpPerKill = Math.min(
+          OFFLINE_FARM_CAPS.petXpPerKill,
+          sample.petXp / sample.kills,
+        );
+        rates = {
+          killsPerMin: Math.min(OFFLINE_FARM_CAPS.killsPerMin, sample.kills / spanMin),
+          goldPerKill: Math.min(OFFLINE_FARM_CAPS.goldPerKill, sample.gold / sample.kills),
+          petXpPerKill,
+          trainerXpPerKill: Math.min(OFFLINE_FARM_CAPS.trainerXpPerKill, sample.trainerXp / sample.kills),
+        };
+        rates = {
+          killsPerMin: Math.round(rates.killsPerMin * 100) / 100,
+          goldPerKill: Math.round(rates.goldPerKill * 100) / 100,
+          petXpPerKill: Math.round(rates.petXpPerKill * 100) / 100,
+          trainerXpPerKill: Math.round(rates.trainerXpPerKill * 100) / 100,
+        };
+      } else {
+        rates = { ...OFFLINE_FARM_DEFAULT_RATES };
+      }
+      const nextFarm: OfflineFarmState = {
+        ...farm, ...rates, activeAt: now, map: idleRef.current.currentMap,
+        leaderUid: teamRef.current[0]?.uid,
+      };
+      const nextIdle = { ...idleRef.current, offlineFarm: nextFarm };
+      idleRef.current = nextIdle;
+      setIdle((current) => (current.offlineFarm?.active ? { ...current, offlineFarm: nextFarm } : current));
+      saveIdleStamped(nextIdle);
+      offlineFarmSampleRef.current = { since: now, kills: 0, gold: 0, petXp: 0, trainerXp: 0 };
+    }, 30000);
+    return () => window.clearInterval(id);
+  }, [cloudBlobReady]);
+
   // ==== ÁUDIO ====
   const [audioSettings, setAudioSettings] = useState(() => {
     if (typeof window === "undefined") return { music: true, sfx: true, musicVol: 0.20, sfxVol: 0.45 };
@@ -7901,8 +8151,6 @@ const confirmName = () => {
   const [sagaTab, setSagaTab] = useState<"fala" | "pedidos">("fala");
   const [sagaChoiceSel, setSagaChoiceSel] = useState<SagaNpcId[]>([]);
   const [pokemarktShopOpen, setPokemarktShopOpen] = useState(false);
-  /** Painel do Professor do Laboratório — Pokédex de estudo + 3 missões. */
-  const [professorOpen, setProfessorOpen] = useState(false);
   /** Aba inicial do painel do Professor (ovo selado → direto na ANCESTRAL). */
   const [profInitialTab, setProfInitialTab] = useState<
     "pesquisa" | "missoes" | "continentes" | "barcos" | "vip" | "perfil" | "incubadora" | "ancestral"
@@ -12294,26 +12542,8 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
 
   // ---- Offline catch-up (uma vez ao montar) ----
   useEffect(() => {
-    setIdle((prev) => {
-      const elapsed = Math.min(OFFLINE_CAP_MS, Date.now() - prev.lastTickAt);
-      const leader = team[0];
-      const lvFactor = 1 + ((leader?.level ?? 5) / 40);
-      const rate = IDLE_MAPS[prev.currentMap].rate * lvFactor;
-      const goldGain = (elapsed / 1000) * 0.8 * rate;
-      const rubyGain = (elapsed / 1000) * 0.02 * rate;
-      const crystalGain = 0; // Disabled drop from idle, crystals only from quests
-      const next: IdleState = {
-        ...prev,
-        lastTickAt: Date.now(),
-        pending: {
-          gold: prev.pending.gold + goldGain,
-          rubies: prev.pending.rubies + rubyGain,
-          crystals: prev.pending.crystals + crystalGain,
-        },
-      };
-      saveIdle(next);
-      return next;
-    });
+    // Ganhos offline são concedidos somente por claim_offline_farm.
+    // Não somar novamente o catch-up local antigo de 8h.
     if (starterChosenRef.current) {
       // Tenta restaurar cena de batalha (inimigos + timers de status) se o
       // jogador acabou de dar F5 no mesmo mapa. Impede abuso de reload
@@ -13767,6 +13997,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
   const lastWildSweepAtRef = useRef(0);
   const battleTickRef = useRef<() => void>(() => {});
   battleTickRef.current = () => {
+      if (!cloudBlobReady) return;
       const team = teamRef.current;
       const idle = idleRef.current;
       const leaderHp = leaderHpRef.current;
@@ -14524,6 +14755,12 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
           xpAccumRef.current.gold += gold;
           xpAccumRef.current.kills += 1;
           xpAccumRef.current.map = idle.currentMap;
+          // Amostra do Farm Offline (ritmo real de kills/ouro/XP).
+          if (idleRef.current.offlineFarm?.active) {
+            offlineFarmSampleRef.current.kills += 1;
+            offlineFarmSampleRef.current.gold += gold;
+            offlineFarmSampleRef.current.petXp += xp;
+          }
           // 📋 Loot do Mapa (resumo na Forja): ouro concedido neste abate
           setMapLoot((l) => ({ ...l, gold: l.gold + Math.floor(gold * (1 + getTrainerStats().goldBonus)) + partyGiantGoldBonus }));
           if (ancestralCrystal) {
@@ -15043,6 +15280,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
               * nevezinhaDollXpMult,
             ));
             const applied = applyTrainerXp(s, totalTrainerXp);
+            if (s.offlineFarm?.active) offlineFarmSampleRef.current.trainerXp += totalTrainerXp;
             if (applied.leveledTo != null) {
               // level up de treinador — chat + fx (fora do setState via microtask)
               queueMicrotask(() => {
@@ -16308,6 +16546,10 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       pushChat(`🥚 Use os ovos ancestrais na aba ANCESTRAL do Professor (Laboratório). Toque no card do ancestral e use SELAR no card de ovos.`, "info");
     } else if (id === "ticket_ancestral") {
       pushChat(`🎫 Ticket Ancestral — leve-o à aba INCUBADORA do Professor (Laboratório) e abra o BAÚ ANCESTRAL.`, "info");
+    } else if (id === "ticket_black_mitic" || id === "egg_black_mitic_lab") {
+      setProfInitialTab("incubadora");
+      setProfessorOpen(true);
+      pushChat("✦ Use a seção BLACK MITIC do Laboratório para escolher ou ativar seu ovo.", "info");
     } else if (id === "egg_sprigatito") {
       // Ovo da Carta: choca Sprigatito MÍTICO Nv 1 direto na coleção.
       const baby = { ...makePet("sprigatito" as Species, 1, "mythic" as Rarity), capturedAt: Date.now() } as CollectionEntry;
@@ -20058,6 +20300,19 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       <ClientUpdateGate enabled={import.meta.env.PROD && !isOfflineTest() && !!identity?.id}
         onRequestUpdate={setRestartSignal} />
       <ChristmasEventBanner enabled={import.meta.env.PROD && !isOfflineTest() && !!identity?.id && starterChosen} />
+      <OfflineFarmReport
+        report={offlineFarmReport}
+        petImg={offlineFarmReport?.petSpecies ? GIF[offlineFarmReport.petSpecies as Species] : undefined}
+        onClose={() => setOfflineFarmReport(null)}
+      />
+      {offlineFarmLoadError && <div role="dialog" aria-modal="true" aria-label="Sincronização pendente"
+        style={{ position: "fixed", inset: 0, zIndex: 34000, background: "#050914ee", display: "grid", placeItems: "center", padding: 20 }}>
+        <section style={{ maxWidth: 420, padding: 24, border: "1px solid #ffd94d", borderRadius: 12, background: "#101a2b", color: "#eef6ff", textAlign: "center" }}>
+          <h2>Sincronização pendente</h2>
+          <p style={{ margin: "12px 0" }}>Não foi possível confirmar sua coleta offline. O autosave está pausado para preservar seu progresso.</p>
+          <button type="button" onClick={() => window.location.reload()} style={{ background: "#ffd94d", color: "#241a05", padding: 10, borderRadius: 6, fontWeight: 900 }}>Tentar novamente</button>
+        </section>
+      </div>}
       {globalRestartOpen && canUseMapEditor && <div role="presentation" style={{ position: "fixed", inset: 0, zIndex: 30000, display: "grid", placeItems: "center", padding: 20, background: "rgba(0,0,0,.78)" }} onClick={() => { if (!globalRestartBusy) setGlobalRestartOpen(false); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="global-restart-title" onClick={(event) => event.stopPropagation()} style={{ width: "min(470px, 100%)", padding: 24, border: "2px solid #b7d9c4", borderRadius: 20, background: "linear-gradient(160deg,#fffafd,#eff9f1)", color: "#345d48", boxShadow: "0 18px 50px #0008", textAlign: "center" }}>
           <h2 id="global-restart-title" style={{ color: "#8e5071", fontSize: 20, fontWeight: 900 }}>Reiniciar jogadores?</h2>
@@ -22837,6 +23092,19 @@ A sucata afundou com o casco.
               gold={idle.bank?.gold ?? 0}
               crystals={idle.bank?.crystals ?? 0}
               onBuyVipBook={buyVipBookLab}
+              offlineFarm={idle.offlineFarm}
+              vipGoldActive={vipTierOf(idle.buffs?.goldMult, idle.buffs?.goldMultUntil).tier === "vip60"}
+              offlineFarmBusy={offlineFarmBusy}
+              onToggleOfflineFarm={() => { void toggleOfflineFarm(); }}
+              blackMiticLab={{
+                redCrystals: idle.items?.cr_red ?? 0,
+                tickets: blackMiticLabTickets, eggs: blackMiticLabEggs,
+                busy: blackMiticLabBusy, ready: blackMiticLabReady,
+                message: blackMiticLabMessage,
+                onBuyTicket: () => void transactBlackMiticLab("buy_ticket"),
+                onChoose: (species) => void transactBlackMiticLab("choose_egg", species),
+                onActivate: (id) => void transactBlackMiticLab("activate_egg", undefined, id),
+              }}
               pepitas={idle.items?.pepita ?? 0}
               oil={idle.items?.[OIL_ITEM] ?? 0}
               scrapPoints={scrapPoints}
@@ -32285,6 +32553,21 @@ onClick={(e) => {
                 <div style={{ fontSize: 11.5, color: "#c8d6f2", fontStyle: "italic", marginTop: 6, lineHeight: 1.4 }}>
                   "Cada batalha é um passo a mais para o seu sonho!"
                 </div>
+                <div style={{ marginTop: 12, padding: 10, border: "1px solid #bda24a", borderRadius: 8, color: "#ffe9a8" }}>
+                  <strong>🌙 Farm Offline · VIP GOLD</strong>
+                  <p style={{ fontSize: 11, margin: "6px 0", lineHeight: 1.5 }}>
+                    Até 4 horas com o jogo fechado. Batalhe por 30s para medir seu ritmo e salve antes de sair.
+                    Ao voltar, veja ouro, itens e XP do treinador e do líder.
+                  </p>
+                  <button type="button" disabled={offlineFarmBusy || (!idle.offlineFarm?.active && vipTierOf(idle.buffs?.goldMult, idle.buffs?.goldMultUntil).tier !== "vip60")}
+                    onClick={() => void toggleOfflineFarm()}
+                    style={{ padding: 8, borderRadius: 6, background: "#ffd94d", color: "#241a05", cursor: "pointer", fontWeight: 900 }}>
+                    {offlineFarmBusy ? "Salvando…" : idle.offlineFarm?.active ? "Desativar Farm Offline" : "Ativar Farm Offline"}
+                  </button>
+                  {idle.offlineFarm?.lastReport && <button type="button"
+                    onClick={() => setOfflineFarmReport(idle.offlineFarm!.lastReport!)}
+                    style={{ padding: 8, marginLeft: 6, color: "#c8d6f2", cursor: "pointer" }}>Última coleta</button>}
+                </div>
               </div>
             </div>
           </div>
@@ -33688,6 +33971,8 @@ function TabOverlay({
           premium_box: "Caixa Premium ✦ Evento",
           skin_ticket: "Ticket de Skin ✦",
           ticket_ancestral: "Ticket Ancestral 🎫",
+          ticket_black_mitic: "Ticket Black Mitic 🎫",
+          egg_black_mitic_lab: "Ovo Black Mitic · Laboratório",
           bau_esmeralda: "Baú de Esmeralda �x�",
           chave_ruby: "Chave Ruby 🔴",
           egg_common: "Ovo Comum", egg_rare: "Ovo Raro", egg_epic: "Ovo Épico", egg_mystic: "Ovo Místico",
@@ -33767,6 +34052,8 @@ function TabOverlay({
           chave_ruby: "Chave Ruby 🔴 · usada para conversão na Escala Ruby (loja exclusiva). Recompensa do Top 50 do Ranked Global — coletada uma única vez por conta. Top 1: 15 · Top 2: 13 · Top 3: 11 · Top 4: 7 · Top 5–50: 3.",
           skin_ticket: "Ticket de Skin ✦ · use na aba Início para desbloquear uma skin premium.",
           ticket_ancestral: "Ticket Ancestral 🎫 · usado para abrir o BAÚ ANCESTRAL na aba Incubadora do Professor (única fonte dos ovos PLUS/LUCK). Concedido pelo admin.",
+          ticket_black_mitic: "Troque por um ovo de Pokémon escolhido na seção BLACK MITIC do Laboratório. Custa 3.000 Cristais Vermelhos.",
+          egg_black_mitic_lab: "Ovo Black Mitic pronto. Ative na seção BLACK MITIC do Laboratório para enviar o Pokémon escolhido à Coleção com 7 traits.",
           egg_common: "Ovo Comum · chocado gera um pokémon aleatório de raridade baixa.",
           egg_rare: "Ovo Raro · chance de raridades altas ao chocar.",
           egg_epic: "Ovo Épico · alta chance de raridade Épica.",

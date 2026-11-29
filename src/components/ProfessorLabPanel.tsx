@@ -37,6 +37,9 @@ import {
   type VipBookId,
 } from "@/game/trainerProfile";
 import { HATCH_MS, FED_CAP } from "@/game/ancestralEggs";
+import { formatOfflineMinutes, type OfflineFarmState } from "@/game/offlineFarm";
+import { BlackMiticLabShop } from "@/components/BlackMiticLabShop";
+import type { BlackMiticLabEgg, BlackMiticLabSpecies } from "@/game/blackMiticLab";
 import eggSeladoUrl from "@/ambiente/Egg selado ancestral.webp";
 import eggPlusUrl from "@/ambiente/Egg Ancestral Plus.webp";
 import eggLuckUrl from "@/ambiente/Egg Ancestral Luck.webp";
@@ -193,6 +196,17 @@ type Props = {
   crystals?: number;
   /** Compra e ativa um Livro VIP na hora (deduz cristais; efeito igual ao item). */
   onBuyVipBook?: (id: VipBookId) => void;
+  /** Farm Offline VIP GOLD (até 4h com o jogo fechado). */
+  offlineFarm?: OfflineFarmState;
+  vipGoldActive?: boolean;
+  offlineFarmBusy?: boolean;
+  onToggleOfflineFarm?: () => void;
+  blackMiticLab?: {
+    redCrystals: number; tickets: number; eggs: BlackMiticLabEgg[];
+    busy: boolean; ready: boolean; message?: string;
+    onBuyTicket: () => void; onChoose: (species: BlackMiticLabSpecies) => void;
+    onActivate: (id: string) => void;
+  };
   onAcceptQuest: (id: ProfQuestId) => void;
   onClaimQuest: () => void;
   /** Viaja para um mapa do UPDATE (instantâneo; 10⚡ de energia após desbloquear). */
@@ -271,6 +285,7 @@ export function ProfessorLabPanel(props: Props) {
     tickets, onBuyAncChest, initialTab,
     patentePrizeAt, onClaimPatentePrize,
     crystals, onBuyVipBook,
+    offlineFarm, vipGoldActive, offlineFarmBusy, onToggleOfflineFarm,
   } = props;
   const scrapCarryPts = scrapPoints ?? 0;
   const scrapBankPts = scrapBank ?? 0;
@@ -3868,6 +3883,103 @@ export function ProfessorLabPanel(props: Props) {
                     {statTile("⏳", "DIAS", String(journeyDays), "#c98cff")}
                   </div>
                 </div>
+
+                {/* G — Farm Offline VIP GOLD */}
+                <div
+                  style={{
+                    ...cut(12),
+                    background: "linear-gradient(160deg, rgba(255,217,77,0.12), rgba(0,0,0,0.42))",
+                    border: "1px solid rgba(255,217,77,0.55)",
+                    boxShadow: "0 0 22px rgba(255,217,77,0.14)",
+                    padding: 14,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#ffd94d", fontSize: 10.5, fontWeight: 900, letterSpacing: 1.8, fontFamily: MONO }}>
+                      🌙 FARM OFFLINE
+                      <span style={{ padding: "2px 6px", borderRadius: 4, border: "1px solid rgba(255,217,77,.6)", background: "rgba(255,217,77,.10)", fontSize: 8.5 }}>
+                        VIP GOLD
+                      </span>
+                    </div>
+                    <span style={{ color: offlineFarm?.active ? "#7ef2a2" : "#8ba0b2", fontSize: 9.5, fontWeight: 900, letterSpacing: 1.2, fontFamily: MONO }}>
+                      {offlineFarm?.active ? "● ATIVO" : "○ INATIVO"}
+                    </span>
+                  </div>
+
+                  <div style={{ color: "#cfe4f2", fontSize: 10.5, lineHeight: 1.55, marginTop: 8 }}>
+                    Deixe o personagem batalhando, feche o jogo e volte depois. O farm continua por
+                    até <strong style={{ color: "#ffe38a" }}>4 horas</strong> e, ao entrar, mostra
+                    quanto ouro, XP de treinador, XP do Pokémon e itens você coletou.
+                  </div>
+
+                  {offlineFarm?.active && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 9 }}>
+                      <span style={{ ...cut(6), background: "rgba(0,0,0,.35)", border: "1px solid rgba(255,217,77,.28)", padding: "5px 8px", color: "#ffe8b0", fontSize: 9, fontFamily: MONO }}>
+                        ~{Math.max(0, Math.round((offlineFarm.killsPerMin ?? 0) * (offlineFarm.goldPerKill ?? 0))).toLocaleString("pt-BR")} ouro/min
+                      </span>
+                      <span style={{ ...cut(6), background: "rgba(0,0,0,.35)", border: "1px solid rgba(126,230,255,.28)", padding: "5px 8px", color: "#bff4ff", fontSize: 9, fontFamily: MONO }}>
+                        ~{Math.max(0, Math.round((offlineFarm.killsPerMin ?? 0) * (offlineFarm.petXpPerKill ?? 0))).toLocaleString("pt-BR")} XP/min
+                      </span>
+                      <span style={{ ...cut(6), background: "rgba(0,0,0,.35)", border: "1px solid rgba(255,255,255,.16)", padding: "5px 8px", color: "#9fb3c8", fontSize: 9, fontFamily: MONO }}>
+                        {Math.max(0, Math.round(offlineFarm.killsPerMin ?? 0))} abates/min
+                      </span>
+                    </div>
+                  )}
+
+                  {!vipGoldActive && !offlineFarm?.active && (
+                    <div style={{ marginTop: 9, padding: "7px 9px", borderRadius: 6, border: "1px solid rgba(255,255,255,.16)", background: "rgba(0,0,0,.32)", color: "#9fb3c8", fontSize: 9.5, lineHeight: 1.5 }}>
+                      🔒 Exclusivo para quem está com o <strong style={{ color: "#ffd94d" }}>VIP GOLD ativo</strong>.
+                      Compre/ative o VIP na aba VIP para liberar.
+                    </div>
+                  )}
+
+                  {offlineFarm?.active && !vipGoldActive && (
+                    <div style={{ marginTop: 9, padding: "7px 9px", borderRadius: 6, border: "1px solid rgba(255,138,138,.45)", background: "rgba(255,80,80,.08)", color: "#ffb3b3", fontSize: 9.5, lineHeight: 1.5 }}>
+                      ⚠️ O VIP GOLD expirou. O farm só rende pelo período em que o VIP estava válido.
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => onToggleOfflineFarm?.()}
+                    disabled={offlineFarmBusy || (!vipGoldActive && !offlineFarm?.active)}
+                    style={{
+                      width: "100%",
+                      marginTop: 10,
+                      padding: "9px 0",
+                      border: "none",
+                      borderRadius: 6,
+                      cursor: offlineFarmBusy || (!vipGoldActive && !offlineFarm?.active) ? "not-allowed" : "pointer",
+                      fontWeight: 900,
+                      fontSize: 10,
+                      letterSpacing: 1.6,
+                      fontFamily: MONO,
+                      color: offlineFarm?.active ? "#2a1305" : (!vipGoldActive ? "#6d8494" : "#2a1305"),
+                      background: offlineFarm?.active
+                        ? "linear-gradient(180deg, #ffb3b3, #ff7a7a)"
+                        : (!vipGoldActive ? "#22303a" : "linear-gradient(180deg, #ffe38a, #ffd94d)"),
+                      boxShadow: offlineFarm?.active ? "0 0 18px rgba(255,122,122,.28)" : (vipGoldActive ? "0 0 18px rgba(255,217,77,.28)" : "none"),
+                      opacity: offlineFarmBusy ? 0.65 : (!vipGoldActive && !offlineFarm?.active ? 0.7 : 1),
+                    }}
+                  >
+                    {offlineFarmBusy
+                      ? "PROCESSANDO..."
+                      : offlineFarm?.active
+                        ? "DESATIVAR FARM OFFLINE"
+                        : "ATIVAR FARM OFFLINE"}
+                  </button>
+
+                  {offlineFarm?.lastClaimAt ? (
+                    <div style={{ marginTop: 8, color: "#8ba0b2", fontSize: 8.5, lineHeight: 1.5, fontFamily: MONO }}>
+                      Última coleta: {new Date(offlineFarm.lastClaimAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                      {offlineFarm.lastReport ? ` · +${offlineFarm.lastReport.gold.toLocaleString("pt-BR")} ouro · ${formatOfflineMinutes(offlineFarm.lastReport.minutes)}` : ""}
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: 8, color: "#6d8494", fontSize: 8.5, lineHeight: 1.5 }}>
+                      O relógio começa a contar no último save antes de você sair. Máximo de 4h por período.
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -3965,6 +4077,7 @@ export function ProfessorLabPanel(props: Props) {
                     );
                   })}
                 </div>
+                {props.blackMiticLab && <BlackMiticLabShop {...props.blackMiticLab} gifMap={gifMap} />}
                 {/* ═══ ANCESTRAIS — ilustração dos ovos + BAÚ (única fonte Plus/Luck) ═══ */}
                 <div
                   style={{

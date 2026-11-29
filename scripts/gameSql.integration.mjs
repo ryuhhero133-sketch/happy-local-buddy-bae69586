@@ -1,0 +1,42 @@
+// Run with PGLITE_MODULE pointing to a temporary @electric-sql/pglite install.
+// No project dependency or remote player data is needed.
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const modulePath = process.env.PGLITE_MODULE;
+if (!modulePath) throw new Error("Set PGLITE_MODULE to @electric-sql/pglite/dist/index.js");
+const { PGlite } = await import(pathToFileURL(modulePath).href);
+const db = new PGlite();
+const sql = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+try {
+  await db.exec(`
+    create schema auth; create schema private;
+    create role anon; create role authenticated;
+    create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb, raw_app_meta_data jsonb);
+    create function auth.uid() returns uuid language sql stable as
+      $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+    grant usage on schema auth to authenticated;
+    create table public.game_saves(user_id uuid primary key references auth.users(id),
+      data jsonb not null, save_version bigint not null default 1, updated_at timestamptz not null default now());
+    grant select on public.game_saves to authenticated;
+    alter table public.game_saves enable row level security;
+    create policy owner on public.game_saves for select to authenticated using(user_id=auth.uid());
+    create function private.red_crystal_cash_nonnegative_int(v jsonb, cap bigint)
+      returns bigint language sql immutable as $$
+        select case when jsonb_typeof(v)='number' then least(cap,greatest(0,floor((v#>>'{}')::numeric)))::bigint else 0 end
+      $$;
+    create function private.test_updated_at() returns trigger language plpgsql as
+      $$begin new.updated_at:=now(); return new; end$$;
+    create trigger test_updated_at before update on public.game_saves for each row execute function private.test_updated_at();
+  `);
+  for (const file of [
+    "supabase/migrations/20261129114215_offline_farm_claim_guard.sql",
+    "supabase/migrations/20261129160000_offline_farm_gold.sql",
+    "supabase/migrations/20261129114218_black_mitic_lab_shop.sql",
+  ]) await db.exec(sql(file));
+  for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql"]) {
+    const result = await db.exec(sql(file));
+    console.log(file, result.flatMap((entry) => entry.rows).filter(Boolean));
+  }
+} finally {
+  await db.close();
+}

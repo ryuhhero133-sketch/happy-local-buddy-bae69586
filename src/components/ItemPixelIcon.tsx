@@ -19,6 +19,7 @@ import limaPng from "@/assets/comida/fruit_lime.png";
 import morangoMatPng from "@/assets/materials/morango.webp";
 import bananaLandPng from "@/lands/land01/bananas.png";
 import eggSprigatitoPng from "@/CHAR/kg/Drop card/CARD EGG.webp";
+import blackMiticEggImage from "@/assets/black-mitic-egg.webp";
 
 // Overrides que renderizam uma imagem bitmap ao invés do glyph SVG.
 const BITMAP_OVERRIDES: Record<string, string> = {
@@ -39,6 +40,7 @@ const BITMAP_OVERRIDES: Record<string, string> = {
   banana: bananaLandPng,
   certificado: assetUrlFromJson(cartaGovernanteAsset),
   egg_sprigatito: eggSprigatitoPng,
+  egg_black_mitic_lab: blackMiticEggImage,
 };
 
 type Cell = [number, number, string]; // x, y, color
@@ -497,7 +499,7 @@ export function ItemPixelIcon({ id, size = 48, color = "#c9a24b" }: ItemPixelIco
       </div>
     );
   }
-  const drawer = ICONS[id];
+  const drawer = ICONS[id === "ticket_black_mitic" ? "skin_ticket" : id];
   const cells = drawer ? drawer() : drawGeneric(color);
   // classe de animação por categoria
   const animClass =
