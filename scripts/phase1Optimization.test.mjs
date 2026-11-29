@@ -28,6 +28,12 @@ const legacyRateMigration = read(
 const idempotencyBatchMigration = read(
   "supabase/migrations/20261129120600_phase1_idempotency_batch_250.sql",
 );
+const playersRlsMigration = read(
+  "supabase/migrations/20261129130000_phase1_players_rls.sql",
+);
+const clientBuildMigration = read(
+  "supabase/migrations/20261129130100_phase1_adoption_client_build.sql",
+);
 
 const transpile = (source) =>
   ts.transpileModule(source, {
@@ -157,6 +163,37 @@ test("presence_sync mantém RLS, valida posse e limita escrita por conta", () =>
   assert.match(presenceMigration, /updated_at = now\(\)/);
   assert.doesNotMatch(presenceMigration, /disable row level security/i);
   assert.doesNotMatch(presenceMigration, /drop policy/i);
+});
+
+test("RLS de players restringe escrita/exclusão à própria sessão", () => {
+  assert.match(playersRlsMigration, /create policy players_authenticated_read/);
+  assert.match(playersRlsMigration, /create policy players_own_insert/);
+  assert.match(playersRlsMigration, /create policy players_own_update/);
+  assert.match(playersRlsMigration, /create policy players_own_delete/);
+  assert.match(
+    playersRlsMigration,
+    /split_part\(id, ':', 1\) = \(select auth\.uid\(\)\)::text/,
+  );
+  assert.match(playersRlsMigration, /for delete\s+to authenticated/);
+  assert.match(playersRlsMigration, /revoke all on public\.players from anon/);
+  assert.match(
+    playersRlsMigration,
+    /grant select, insert, update, delete on public\.players to authenticated/,
+  );
+  assert.doesNotMatch(playersRlsMigration, /to public/i);
+  assert.doesNotMatch(playersRlsMigration, /disable row level security/i);
+});
+
+test("client_build identifica a versão sem criar escrita nova", () => {
+  assert.match(
+    clientBuildMigration,
+    /add column if not exists client_build integer not null default 0/,
+  );
+  assert.match(clientBuildMigration, /client_build = excluded\.client_build/);
+  assert.match(clientBuildMigration, /client_build = 0/);
+  assert.match(clientBuildMigration, /p_client_build/);
+  assert.match(clientBuildMigration, /pvp_heartbeat_v2/);
+  assert.match(clientBuildMigration, /pvp_heartbeat\(/);
 });
 
 test("checkpoint_save não limpa idempotência no caminho quente e cron usa lotes", () => {
