@@ -84,7 +84,7 @@ import { MarketplacePanel } from "@/components/marketplace/MarketplacePanel";
 import { initialPokemonUid, pokemonSaleError, type MarketPet, type MarketplaceData, type MarketplaceListing, type MarketCurrency } from "@/components/marketplace/marketplaceModel";
 import { isShinyCapture, shinyCaptureMessage } from "@/game/shinyAnnouncement";
 import trainerLevelUpAnimation from "@/lands/UPEI.webp";
-import mapLoadingImage from "@/game/maps/01.webp";
+import mapLoadingImage from "@/ambiente/Login e reload/loading.jpg";
 import { CollectionPanel } from "@/components/collection/CollectionPanel";
 import { collectionProgress, pokemonName, pokemonNumber, type PokemonRecord } from "@/components/collection/collectionModel";
 import { inventoryCategory, inventoryRarity, type InventoryItem } from "@/components/inventory/inventoryModel";

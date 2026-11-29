@@ -19,14 +19,14 @@ import { canUseOfflineTest, enterOfflineTest, exitOfflineTest, isOfflineTest } f
 import type { Session } from "@supabase/supabase-js";
 import { checkMaintenanceMode, isAdmin as checkIsAdmin } from "@/lib/maintenance.functions";
 import { updateActiveSession, getActiveSessionToken, clearActiveSession } from "@/lib/session.functions";
-import pokeEmeraldLoginPng from "@/ambiente/POKE EMERALD.webp";
+import loginSplashImage from "@/ambiente/Login e reload/login.jpg";
 import introMapMusicMp3 from "@/ambiente/Mapa random.mp3";
 
 
 const loginBgAsset = { url: "/login-bg.webp" };
 // Arte oficial da entrada. Importada pelo Vite para não depender de arquivo
 // público ausente e para receber URL versionada no deploy.
-const loginSplashUrl = pokeEmeraldLoginPng;
+const loginSplashUrl = loginSplashImage;
 
 export const IDENTITY_KEY = "rubym.identity.v1";
 
