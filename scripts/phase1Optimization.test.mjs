@@ -34,6 +34,9 @@ const playersRlsMigration = read(
 const clientBuildMigration = read(
   "supabase/migrations/20261129130100_phase1_adoption_client_build.sql",
 );
+const presenceLegacyBuildHotfix = read(
+  "supabase/migrations/20261129171615_phase1_presence_allow_legacy_build.sql",
+);
 
 const transpile = (source) =>
   ts.transpileModule(source, {
@@ -57,6 +60,18 @@ test("build do cliente, version.json e servidor usam o mesmo número", () => {
   ];
   assert.ok(gates.length >= 2);
   for (const gateMatch of gates) assert.equal(Number(gateMatch[1]), local);
+});
+
+test("presença continua em segundo plano e builds antigos não ficam invisíveis", () => {
+  const start = idle.indexOf("const syncPresence = async");
+  const end = idle.indexOf("void syncPresence();", start);
+  assert.ok(start >= 0 && end > start);
+  const presenceBlock = idle.slice(start, end);
+  assert.doesNotMatch(presenceBlock, /document\.visibilityState === "hidden"/);
+  assert.match(presenceBlock, /aba em segundo plano/);
+  assert.match(presenceLegacyBuildHotfix, /presence_sync/);
+  assert.match(presenceLegacyBuildHotfix, /pvp_heartbeat_v2/);
+  assert.match(presenceLegacyBuildHotfix, /replace\(v_def, v_gate, ''\)/);
 });
 
 test("netGuard classifica 522/503/504/429, auth e erros permanentes", () => {

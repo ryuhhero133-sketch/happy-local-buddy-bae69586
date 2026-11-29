@@ -11767,7 +11767,9 @@ const confirmName = () => {
 
     const syncPresence = async () => {
       if (disposed) return;
-      if (document.visibilityState === "hidden") return;
+      // A presença visual precisa continuar com a aba em segundo plano:
+      // os outros jogadores devem ver o personagem enquanto o jogo está aberto.
+      // O RPC tem rate limit de 10s e o intervalo é 15s — não é polling agressivo.
       const now = Date.now();
       if (now < blockedUntil) return;
       const payload = payloadNow();
