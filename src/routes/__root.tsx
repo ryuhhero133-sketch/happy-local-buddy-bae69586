@@ -145,10 +145,18 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 import { Toaster } from "@/components/ui/sonner";
 import { AuthGate } from "@/components/AuthGate";
+import { officialUrlFor } from "@/lib/clientBuild";
 import { useState, useEffect } from "react";
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    // O domínio de preview da Lovable não deve continuar servindo o jogo.
+    // Preserva path/query/hash e só redireciona no bundle novo.
+    if (typeof window === "undefined") return;
+    const canonical = officialUrlFor(window.location.href);
+    if (canonical) window.location.replace(canonical);
+  }, []);
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     // O servidor Vite local pode reiniciar; um SW de produção não deve transformar
