@@ -35,3 +35,10 @@ Teste remoto em transação com rollback:
 
 Clientes antigos que estavam em espera de 60s voltam a gravar no próximo
 intervalo de presença (até ~1 minuto). Recarregar a aba também acelera.
+
+## Atualização forçada do cliente
+
+Como os clientes ativos ainda estavam em bundles antigos, o `CLIENT_BUILD` e o
+`public/version.json` foram para **2026113001**. O `ClientUpdateGate` salva o
+progresso e recarrega uma única vez os clientes anteriores; depois eles usam o
+bundle com presença em segundo plano e presença visual sem gate.

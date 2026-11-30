@@ -49,7 +49,7 @@ function loadNetGuard() {
   return mod.exports;
 }
 
-test("build do cliente, version.json e servidor usam o mesmo número", () => {
+test("version.json usa o build atual e o cliente não fica atrás dos gates", () => {
   const local = Number(clientBuild.match(/CLIENT_BUILD = (\d+)/)?.[1]);
   assert.ok(Number.isSafeInteger(local) && local > 0);
   assert.equal(versionFile.minBuild, local);
@@ -59,7 +59,9 @@ test("build do cliente, version.json e servidor usam o mesmo número", () => {
     ...presenceMigration.matchAll(/p_client_build < (\d+)/g),
   ];
   assert.ok(gates.length >= 2);
-  for (const gateMatch of gates) assert.equal(Number(gateMatch[1]), local);
+  // Os gates são mínimos históricos; o build atual pode ser mais novo.
+  // A presença usa um hotfix próprio que removeu o gate das RPCs de mapa.
+  for (const gateMatch of gates) assert.ok(local >= Number(gateMatch[1]));
 });
 
 test("presença continua em segundo plano e builds antigos não ficam invisíveis", () => {

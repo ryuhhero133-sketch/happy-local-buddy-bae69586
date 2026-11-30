@@ -13,9 +13,9 @@
 // números permanecem iguais.
 // ============================================================
 
-export const CLIENT_BUILD = 2026112901;
+export const CLIENT_BUILD = 2026113001;
 
-export const CLIENT_BUILD_LABEL = "2026.11.29.1";
+export const CLIENT_BUILD_LABEL = "2026.11.30.1";
 
 /** Domínio oficial de produção. O host de preview da Lovable redireciona. */
 export const OFFICIAL_ORIGIN = "https://pokeemerald.app";
