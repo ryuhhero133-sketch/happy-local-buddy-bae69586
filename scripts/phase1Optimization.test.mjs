@@ -275,6 +275,8 @@ test("presença usa sessões ativas como fallback sem revelar dados privados", (
   assert.match(presenceActiveFallback, /grant execute on function public\.presence_sync[\s\S]*to authenticated/);
   assert.doesNotMatch(presenceActiveFallback, /session_id/);
   assert.doesNotMatch(presenceActiveFallback, /disable row level security/i);
+  assert.match(idle, /realUserIds/);
+  assert.match(idle, /endsWith\(":active"\)/);
 });
 
 test("gate de versão não usa banco e evita loop de reload", () => {

@@ -11778,10 +11778,18 @@ const confirmName = () => {
       if (disposed || !Array.isArray(rows)) return;
       setRemotePlayers((prev) => {
         const byId = new Map(prev.filter((p) => p.id !== meId).map((p) => [p.id, p]));
-        for (const row of rows as any[]) {
-          const mapped = rowToRemotePlayer(row);
-          if (mapped) byId.set(mapped.id, mapped);
+        const incoming = (rows as any[])
+          .map(rowToRemotePlayer)
+          .filter((p): p is RemotePlayer => p !== null);
+        // Se o jogador voltou a gravar presença de verdade, remove o avatar
+        // sintético da mesma conta para não duplicar o personagem.
+        const realUserIds = new Set(
+          incoming.filter((p) => !p.id.endsWith(":active")).map((p) => p.userId),
+        );
+        for (const [id, player] of byId) {
+          if (id.endsWith(":active") && realUserIds.has(player.userId)) byId.delete(id);
         }
+        for (const player of incoming) byId.set(player.id, player);
         // TTL alinhado ao servidor (90s): abas em segundo plano podem ter o
         // timer limitado pelo navegador e ainda assim continuam visíveis.
         const cutoff = Date.now() - 90_000;
