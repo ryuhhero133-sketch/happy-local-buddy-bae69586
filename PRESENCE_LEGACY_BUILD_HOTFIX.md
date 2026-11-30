@@ -42,3 +42,24 @@ Como os clientes ativos ainda estavam em bundles antigos, o `CLIENT_BUILD` e o
 `public/version.json` foram para **2026113001**. O `ClientUpdateGate` salva o
 progresso e recarrega uma única vez os clientes anteriores; depois eles usam o
 bundle com presença em segundo plano e presença visual sem gate.
+
+## Fallback por sessão ativa
+
+Mesmo com o bundle novo, clientes que já estavam com o jogo aberto há dias não
+tinham código de presença algum. Para não depender só do reload, a migration
+`20261130174808_presence_active_fallback.sql` passou a completar a lista com
+jogadores que têm `active_sessions.last_seen_at` recente e ainda não gravaram
+posição nos últimos 90s:
+
+- usa o mapa atual do save e a última posição conhecida em `players`;
+- se não houver posição no mapa, usa a última posição de `pvp_presence` ou o
+  centro do mapa;
+- remove o próprio jogador da lista e não expõe `session_id` nem dados privados;
+- devolve `updated_at = now()` para o cliente não descartar o avatar;
+- a função virou `security definer` com `search_path = ''` porque
+  `active_sessions`, `game_saves` e `profiles` têm RLS somente do dono.
+
+O TTL do cliente também foi alinhado para **90s**, tolerando o timer reduzido
+de abas em segundo plano. O reinício global (`game_client_refresh`) migra os
+clientes que já têm o mecanismo; abas anteriores a 26/11 precisam de um reload
+manual (F5) uma única vez.
