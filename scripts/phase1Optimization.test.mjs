@@ -37,6 +37,9 @@ const clientBuildMigration = read(
 const presenceLegacyBuildHotfix = read(
   "supabase/migrations/20261129171615_phase1_presence_allow_legacy_build.sql",
 );
+const presenceActiveFallback = read(
+  "supabase/migrations/20261130174808_presence_active_fallback.sql",
+);
 
 const transpile = (source) =>
   ts.transpileModule(source, {
@@ -253,8 +256,25 @@ test("presença visual usa presença_sync e fallback único", () => {
   assert.match(presence, /p_client_build: CLIENT_BUILD/);
   assert.match(presence, /setInterval\(\(\) => void syncPresence\(\), 15_000\)/);
   assert.doesNotMatch(presence, /lastPresenceWriteAt/);
+  assert.equal([...presence.matchAll(/Date\.now\(\) - 90_000/g)].length, 2, "TTL de 90s no servidor e no cliente");
   const upserts = [...presence.matchAll(/from\("players"\)\.upsert/g)];
   assert.equal(upserts.length, 1, "só o fallback legado pode fazer upsert");
+});
+
+test("presença usa sessões ativas como fallback sem revelar dados privados", () => {
+  assert.match(presenceActiveFallback, /security definer/);
+  assert.match(presenceActiveFallback, /set search_path = ''/);
+  assert.match(presenceActiveFallback, /public\.active_sessions/);
+  assert.match(presenceActiveFallback, /a\.last_seen_at > now\(\) - interval '2 minutes'/);
+  assert.match(presenceActiveFallback, /p\.updated_at > now\(\) - interval '90 seconds'/);
+  assert.match(presenceActiveFallback, /user_id::text \|\| ':active'/);
+  assert.match(presenceActiveFallback, /a\.user_id <> v_uid/);
+  assert.match(presenceActiveFallback, /split_part\(p\.id, ':', 1\) <> v_uid::text/);
+  assert.match(presenceActiveFallback, /limit 50/);
+  assert.match(presenceActiveFallback, /revoke all on function public\.presence_sync/);
+  assert.match(presenceActiveFallback, /grant execute on function public\.presence_sync[\s\S]*to authenticated/);
+  assert.doesNotMatch(presenceActiveFallback, /session_id/);
+  assert.doesNotMatch(presenceActiveFallback, /disable row level security/i);
 });
 
 test("gate de versão não usa banco e evita loop de reload", () => {

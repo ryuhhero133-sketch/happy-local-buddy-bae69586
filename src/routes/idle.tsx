@@ -11782,7 +11782,9 @@ const confirmName = () => {
           const mapped = rowToRemotePlayer(row);
           if (mapped) byId.set(mapped.id, mapped);
         }
-        const cutoff = Date.now() - 30_000;
+        // TTL alinhado ao servidor (90s): abas em segundo plano podem ter o
+        // timer limitado pelo navegador e ainda assim continuam visíveis.
+        const cutoff = Date.now() - 90_000;
         return Array.from(byId.values()).filter((p) => p.id !== meId && p.ts >= cutoff);
       });
     };
@@ -11899,7 +11901,7 @@ const confirmName = () => {
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onVisible);
     const prune = setInterval(() => {
-      const cutoff = Date.now() - 30_000;
+      const cutoff = Date.now() - 90_000;
       setRemotePlayers((prev) => prev.filter((p) => p.ts >= cutoff));
     }, 4_000);
     return () => {
