@@ -78,7 +78,7 @@ export default function QuestJournalPreview(props: Props) {
     root.current?.querySelector(".mq-journal__scroll")?.scrollTo({ top: 0 });
   };
   return <div className="mq-backdrop" onClick={event => { if (event.target === event.currentTarget) props.onClose(); }}>
-    <section ref={root} className="mq-journal" role="dialog" aria-modal="true" aria-labelledby={`${prefix}-title`}
+    <section ref={root} className={`mq-journal${tab === "main" ? " mq-journal--main" : ""}`} role="dialog" aria-modal="true" aria-labelledby={`${prefix}-title`}
       onKeyDown={event => { if (!event.ctrlKey && !event.metaKey && !event.altKey) event.stopPropagation(); }}
       onKeyUp={event => { if (!event.ctrlKey && !event.metaKey && !event.altKey) event.stopPropagation(); }}>
       <div className="mq-journal__frame" aria-hidden="true" />

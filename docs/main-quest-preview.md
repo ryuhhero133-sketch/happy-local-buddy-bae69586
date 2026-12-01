@@ -16,6 +16,12 @@ Continuar/Entregar apenas encaminha à localização do NPC. A escolha final abr
 
 Não há alterações de banco, RLS, economia, farm, requisitos, recompensas ou progressão.
 
+## Card sem rolagem
+
+A Main Quest usa um card horizontal compacto: banner/título no topo, etapas e recompensas lado a lado e ação sempre à vista. No celular, os blocos se reorganizam e os sprites ficam menores, sem cortar objetivos ou prêmios. A lista independente de **Capturas 20** continua rolável.
+
+Os testes verificam a altura real do card e a visibilidade de todos os slots e da ação, inclusive em 1366×634 (área útil de navegador semelhante à captura enviada), 1280×600, 320×568 e paisagem. Não é apenas uma barra de scroll escondida.
+
 ## Assets
 
 `src/assets/main-quest/` contém seis banners WebP transparentes derivados das artes fornecidas, ornamento separado, fonte Pixelify Sans local (licença `OFL.txt`) e ícones individuais.
@@ -33,6 +39,6 @@ node --test scripts/mainQuest.test.mjs scripts/captureQuests.test.mjs scripts/ev
 node node_modules/vite/bin/vite.js --config scripts/previews/vite.config.ts
 ```
 
-O teste opcional `scripts/mainQuest-browser.test.mjs` usa `PLAYWRIGHT_MODULE`, `CHROME_EXECUTABLE` e `MAIN_QUEST_ARTIFACT_DIR`. Cobre os seis temas, 320–1366 px, paisagem, movimento reduzido, foco/teclado, conta pública, conclusão, escolha final, capturas, recibo e resgate único dos baús.
+O teste opcional `scripts/mainQuest-browser.test.mjs` usa `PLAYWRIGHT_MODULE`, `CHROME_EXECUTABLE` e `MAIN_QUEST_ARTIFACT_DIR`. Cobre card sem scroll, textos longos, quatro slots, os seis temas, 320–1366 px, paisagem, movimento reduzido, foco/teclado, conta pública, conclusão, escolha final, capturas, recibo e resgate único dos baús.
 
 APK/WebView foi considerado no CSS (rolagem, safe areas e fallback de `vh`), mas não houve execução em aparelho Android físico.

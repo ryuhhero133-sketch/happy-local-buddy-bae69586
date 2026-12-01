@@ -18,7 +18,7 @@ const artifacts = process.env.MAIN_QUEST_ARTIFACT_DIR ?? join(tmpdir(), "main-qu
 if (enabled) await mkdir(artifacts, { recursive: true });
 
 async function open(options = {}, query = "") {
-  const context = await browser.newContext({ viewport: { width: 1366, height: 1320 }, reducedMotion: "reduce", ...options });
+  const context = await browser.newContext({ viewport: { width: 1366, height: 634 }, reducedMotion: "reduce", ...options });
   const externalRequests = [];
   await context.route("**/*", async route => {
     const requestUrl = new URL(route.request().url());
@@ -46,7 +46,22 @@ async function assertNoOverflow(page) {
       frame: journal.left < 0 || journal.right > innerWidth || journal.top < 0 || journal.bottom > innerHeight,
     };
   });
-  assert.deepEqual(overflow, { content: false, page: false, frame: false });
+  assert.deepEqual(overflow, { content: false, page: false, frame: false }, `${page.url()} @ ${JSON.stringify(page.viewportSize())}`);
+}
+
+async function assertMainQuestFits(page) {
+  await assertNoOverflow(page);
+  const layout = await page.evaluate(() => {
+    const scroll = document.querySelector(".mq-journal__scroll");
+    const journal = document.querySelector(".mq-journal").getBoundingClientRect();
+    const hidden = [...document.querySelectorAll(".mq-banner > img, .mq-title-ribbon, .mq-stage, .mq-reward, .mq-main__footer .mq-continue, .mq-theme-picker")]
+      .filter(element => {
+        const rect = element.getBoundingClientRect();
+        return rect.width === 0 || rect.height === 0 || rect.top < journal.top || rect.bottom > journal.bottom || rect.top < 0 || rect.bottom > innerHeight;
+      }).map(element => element.className);
+    return { verticalScroll: scroll.scrollHeight > scroll.clientHeight + 1, scrollTop: scroll.scrollTop, hidden };
+  });
+  assert.deepEqual(layout, { verticalScroll: false, scrollTop: 0, hidden: [] });
 }
 
 test("desktop: três etapas reais, quarta acessível, recompensa original e continuar sem resgate", { skip: !enabled }, async () => {
@@ -59,7 +74,7 @@ test("desktop: três etapas reais, quarta acessível, recompensa original e cont
   assert.equal(await page.locator(".mq-reward").count(), 3);
   assert.equal(await page.locator(".mq-reward.is-selected").getAttribute("aria-label"), "Etapa II: Pokébola, quantidade 8");
   await page.locator(".mq-banner > img").evaluate(image => image.decode());
-  await assertNoOverflow(page);
+  await assertMainQuestFits(page);
   await page.screenshot({ path: join(artifacts, "main-quest-desktop.png") });
   await page.getByRole("button", { name: "Próximas etapas", exact: true }).click();
   assert.equal(await page.locator(".mq-stage").count(), 1);
@@ -160,7 +175,7 @@ test("seis temas reutilizáveis mantêm proporção sem esticar ou cortar o bann
       native: element.naturalWidth / element.naturalHeight,
     }));
     assert.ok(Math.abs(ratio.rendered - ratio.native) < .03);
-    await assertNoOverflow(page);
+    await assertMainQuestFits(page);
     if (["forest", "ruby"].includes(theme)) {
       await page.locator(".mq-journal__scroll").evaluate(element => { element.scrollTop = 0; });
       await page.screenshot({ path: join(artifacts, `main-quest-${theme}.png`) });
@@ -171,14 +186,13 @@ test("seis temas reutilizáveis mantêm proporção sem esticar ou cortar o bann
   await context.close();
 });
 
-test("mobile, telas pequenas e paisagem: rolagem e ações acessíveis sem overflow", { skip: !enabled }, async () => {
-  for (const [width, height] of [[320, 568], [360, 740], [390, 844], [667, 375], [844, 390], [1366, 768]]) {
+test("card inteiro sem scroll em desktop, mobile e paisagem; capturas continuam acessíveis", { skip: !enabled }, async () => {
+  for (const [width, height] of [[320, 568], [360, 740], [390, 844], [667, 375], [844, 390], [1024, 600], [1280, 600], [1366, 634], [1366, 768]]) {
     const { context, page, errors } = await open({
       viewport: { width, height }, hasTouch: width < 1000, isMobile: width < 1000,
     });
-    await assertNoOverflow(page);
+    await assertMainQuestFits(page);
     await page.screenshot({ path: join(artifacts, `main-quest-${width}x${height}.png`) });
-    await page.locator(".mq-continue").scrollIntoViewIfNeeded();
     const action = await page.locator(".mq-continue").boundingBox();
     assert.ok(action.y >= 0 && action.y + action.height <= height);
     await page.getByRole("tab", { name: /Capturas 20/ }).click();
@@ -189,6 +203,28 @@ test("mobile, telas pequenas e paisagem: rolagem e ações acessíveis sem overf
     await page.locator(".mq-chest:enabled").click();
     await page.locator(".mq-receipt .mq-continue").click();
     assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "1");
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test("textos longos, quatro slots e conclusão cabem inteiros sem rolagem", { skip: !enabled }, async () => {
+  for (const [width, height, stages] of [
+    [1366, 634, [0, 2, 5, 8, 12, 16, 17, 20, 21]],
+    [320, 568, [8, 17]],
+  ]) {
+    const { context, page, errors } = await open({ viewport: { width, height } }, `?stage=${stages[0]}`);
+    for (const stage of stages) {
+      if (stage !== stages[0]) {
+        await page.goto(`${url}?stage=${stage}`);
+        await page.locator(".capture-quest-orb").click();
+        await page.locator(".mq-main").waitFor();
+        await page.evaluate(() => document.fonts.ready);
+      }
+      await assertMainQuestFits(page);
+      if (stage === 17) assert.equal(await page.locator(".mq-reward").count(), 4);
+      if (stage === 17 && width === 1366) await page.screenshot({ path: join(artifacts, "main-quest-four-rewards.png") });
+    }
     assert.deepEqual(errors, []);
     await context.close();
   }

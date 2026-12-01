@@ -89,7 +89,7 @@ function RewardSlot({ itemId, quantity, image, entry, selected, onSelect }: {
             : <QuestPixelIcon kind="gift" />}
       </span>
       <strong>{name}</strong>
-      <span className="mq-reward__note">{claimed ? "✓ Recebido" : locked ? "Bloqueado" : "Recompensa da etapa"}</span>
+      <span className="mq-reward__note">{claimed ? "✓ Recebido" : locked ? "Bloqueado" : "Etapa atual"}</span>
     </span>
     <span className="mq-reward__tooltip" role="tooltip" id={tooltipId}>
       <strong>{name} ×{number(quantity)}</strong>
@@ -135,20 +135,24 @@ export function MainQuestPanel({ progress, currentMap, items, itemImages, onCont
         <span>{MAIN_QUEST_ROMANS[index]}</span>{SAGA_NPCS[entry.npc].name}
       </button>)}
     </div>
-    <div className="mq-banner">
-      <img key={themeId} src={theme.banner} width={1536} height={theme.bannerHeight} alt={`Banner ${theme.title}`} draggable={false} />
-      <span className="mq-banner__spark mq-banner__spark--one" aria-hidden="true">✦</span>
-      <span className="mq-banner__spark mq-banner__spark--two" aria-hidden="true">✧</span>
-    </div>
-    <div className="mq-title-ribbon">
-      <span aria-hidden="true">❧</span>
-      <h2>{theme.title}</h2>
-      <span aria-hidden="true">❧</span>
-    </div>
-    <p className="mq-narrative"><span aria-hidden="true">✦</span>{theme.subtitle}<span aria-hidden="true">✦</span></p>
-    <div className="mq-saga-caption">
-      <span>AS MEMÓRIAS APAGADAS</span>
-      <span>{claimedCount}/{SAGA_STAGES.length} etapas concluídas</span>
+    <div className="mq-hero">
+      <div className="mq-banner">
+        <img key={themeId} src={theme.banner} width={1536} height={theme.bannerHeight} alt={`Banner ${theme.title}`} draggable={false} />
+        <span className="mq-banner__spark mq-banner__spark--one" aria-hidden="true">✦</span>
+        <span className="mq-banner__spark mq-banner__spark--two" aria-hidden="true">✧</span>
+      </div>
+      <div className="mq-hero__copy">
+        <div className="mq-title-ribbon">
+          <span aria-hidden="true">❧</span>
+          <h2>{theme.title}</h2>
+          <span aria-hidden="true">❧</span>
+        </div>
+        <p className="mq-narrative"><span aria-hidden="true">✦</span>{theme.subtitle}<span aria-hidden="true">✦</span></p>
+        <div className="mq-saga-caption">
+          <span>AS MEMÓRIAS APAGADAS</span>
+          <span>{claimedCount}/{SAGA_STAGES.length} etapas concluídas</span>
+        </div>
+      </div>
     </div>
 
     <section className="mq-progress" aria-labelledby="mq-progress-title">
@@ -180,7 +184,7 @@ export function MainQuestPanel({ progress, currentMap, items, itemImages, onCont
       <p className="mq-next-step">
         {progress?.finished ? "Suas escolhas e recompensas continuam preservadas."
           : action.target === "choice" ? "Cinco começaram. Dois continuarão. Faça sua escolha no diálogo original."
-            : selected ? <>{selected.stage.objectiveLabel} · fale com <b>{SAGA_NPCS[selected.stage.npc].name}</b> em {publicMapName(SAGA_NPCS[selected.stage.npc].map)}.</> : null}
+            : selected ? <><span className="mq-next-step__objective">{selected.stage.objectiveLabel} · </span>Fale com <b>{SAGA_NPCS[selected.stage.npc].name}</b> em {publicMapName(SAGA_NPCS[selected.stage.npc].map)}.</> : null}
       </p>
       <button type="button" className="mq-continue" disabled={action.disabled}
         onClick={() => { if (!action.disabled && action.target) onContinue(action.target); }}>
