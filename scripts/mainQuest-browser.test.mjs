@@ -1,0 +1,215 @@
+// Optional isolated browser tests; no real account, save or backend is used.
+// Start: node node_modules/vite/bin/vite.js --config scripts/previews/vite.config.ts
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+
+const enabled = Boolean(process.env.PLAYWRIGHT_MODULE);
+const { chromium } = enabled ? await import(process.env.PLAYWRIGHT_MODULE) : {};
+const browser = enabled ? await chromium.launch({
+  headless: true, chromiumSandbox: true,
+  ...(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {}),
+}) : null;
+after(() => browser?.close());
+const url = process.env.MAIN_QUEST_PREVIEW_URL ?? "http://127.0.0.1:5176/main-quest.html";
+const artifacts = process.env.MAIN_QUEST_ARTIFACT_DIR ?? join(tmpdir(), "main-quest-regression");
+if (enabled) await mkdir(artifacts, { recursive: true });
+
+async function open(options = {}, query = "") {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 1320 }, reducedMotion: "reduce", ...options });
+  const externalRequests = [];
+  await context.route("**/*", async route => {
+    const requestUrl = new URL(route.request().url());
+    if (requestUrl.origin !== new URL(url).origin) {
+      externalRequests.push(requestUrl.origin);
+      await route.abort();
+    } else await route.continue();
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto(`${url}${query}`);
+  await page.locator(".capture-quest-orb").click();
+  await page.locator(query.includes("public") ? ".capture-quests-modal__box" : query.includes("event") ? ".evento-desembarque__box" : ".mq-journal").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  return { context, page, errors, externalRequests };
+}
+async function assertNoOverflow(page) {
+  const overflow = await page.evaluate(() => {
+    const scroll = document.querySelector(".mq-journal__scroll");
+    const journal = document.querySelector(".mq-journal").getBoundingClientRect();
+    return {
+      content: scroll.scrollWidth > scroll.clientWidth + 1,
+      page: document.documentElement.scrollWidth > innerWidth,
+      frame: journal.left < 0 || journal.right > innerWidth || journal.top < 0 || journal.bottom > innerHeight,
+    };
+  });
+  assert.deepEqual(overflow, { content: false, page: false, frame: false });
+}
+
+test("desktop: três etapas reais, quarta acessível, recompensa original e continuar sem resgate", { skip: !enabled }, async () => {
+  const { context, page, errors, externalRequests } = await open();
+  assert.equal(await page.locator(".mq-stage").count(), 3);
+  assert.equal(await page.locator(".mq-stage.is-complete").count(), 1);
+  assert.equal(await page.locator(".mq-stage.is-active").count(), 1);
+  assert.equal(await page.locator(".mq-stage.is-locked").count(), 1);
+  assert.equal(await page.getByRole("progressbar", { name: "Progresso: Uma Pokébola a menos" }).getAttribute("aria-valuenow"), "3");
+  assert.equal(await page.locator(".mq-reward").count(), 3);
+  assert.equal(await page.locator(".mq-reward.is-selected").getAttribute("aria-label"), "Etapa II: Pokébola, quantidade 8");
+  await page.locator(".mq-banner > img").evaluate(image => image.decode());
+  await assertNoOverflow(page);
+  await page.screenshot({ path: join(artifacts, "main-quest-desktop.png") });
+  await page.getByRole("button", { name: "Próximas etapas", exact: true }).click();
+  assert.equal(await page.locator(".mq-stage").count(), 1);
+  assert.match(await page.locator(".mq-stage").innerText(), /IV — Eu conheço você/);
+  assert.equal(await page.locator(".mq-continue").isDisabled(), true);
+  await page.getByRole("button", { name: "Etapas anteriores", exact: true }).click();
+  await page.locator(".mq-continue").click();
+  await page.locator(".mq-journal").waitFor({ state: "detached" });
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-action"), "boby");
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "0");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(externalRequests, []);
+  await context.close();
+});
+
+test("conta pública: modal anterior, sem aba ou download da nova interface", { skip: !enabled }, async () => {
+  const { context, page, errors } = await open({}, "?public=1");
+  assert.equal(await page.locator(".mq-journal").count(), 0);
+  assert.equal(await page.getByRole("tab").count(), 0);
+  assert.equal(await page.locator(".capture-quests-modal__row").count(), 20);
+  assert.equal(await page.locator(".capture-chest").count(), 4);
+  const newAssets = await page.evaluate(() => performance.getEntriesByType("resource")
+    .filter(entry => /main-quest\/(banner|QuestJournalPreview|main-quest\.css)/.test(entry.name)).length);
+  assert.equal(newAssets, 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("20 capturas e 4 baús: resgate único, recibo, Escape e foco preservados", { skip: !enabled }, async () => {
+  const { context, page, errors } = await open();
+  await page.getByRole("tab", { name: /Capturas 20/ }).click();
+  assert.equal(await page.locator(".mq-capture").count(), 20);
+  assert.equal(await page.locator(".mq-chest").count(), 4);
+  assert.equal(await page.locator(".mq-chest:enabled").count(), 1);
+  await page.locator(".mq-chest:enabled").click();
+  await page.locator("[data-mq-reward-dialog]").waitFor();
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "1");
+  assert.match(await page.locator(".mq-receipt").innerText(), /50 Poções/);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("[data-mq-reward-dialog]").count(), 0);
+  assert.equal(await page.locator(".mq-chest:enabled").count(), 0);
+  assert.equal(await page.getByRole("tab", { name: /Capturas 20/ }).evaluate(element => element === document.activeElement), true);
+  await page.screenshot({ path: join(artifacts, "main-quest-captures.png") });
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".mq-journal").count(), 0);
+  assert.equal(await page.locator(".capture-quest-orb").evaluate(element => element === document.activeElement), true);
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "1");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("diálogo, objetivo pronto, escolha final e conclusão nunca concedem prêmios no painel", { skip: !enabled }, async () => {
+  for (const [query, label, action, disabled] of [
+    ["?stage=0", "CONTINUAR JORNADA", "boby", false],
+    ["?stage=1&count=5", "ENTREGAR A BOBY", "boby", false],
+    ["?stage=20", "FAZER A ESCOLHA FINAL", "choice", false],
+    ["?stage=21", "JORNADA CONCLUÍDA", "nenhuma", true],
+  ]) {
+    const { context, page, errors } = await open({}, query);
+    const button = page.locator(".mq-continue");
+    assert.match(await button.innerText(), new RegExp(label));
+    assert.equal(await button.isDisabled(), disabled);
+    if (!disabled) await button.click();
+    assert.equal(await page.locator("#fixture-actions").getAttribute("data-action"), action);
+    assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "0");
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test("teclado: tabs com setas, foco contido e atalhos do jogo bloqueados", { skip: !enabled }, async () => {
+  const { context, page, errors } = await open();
+  const close = page.getByRole("button", { name: "Fechar diário de missões", exact: true });
+  assert.equal(await close.evaluate(element => element === document.activeElement), true);
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await page.getByLabel("Tema visual da Main Quest", { exact: true }).evaluate(element => element === document.activeElement), true);
+  await page.keyboard.press("Tab");
+  assert.equal(await close.evaluate(element => element === document.activeElement), true);
+  await page.getByRole("tab", { name: /Main Quest/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.getByRole("tab", { name: /Capturas 20/ }).getAttribute("aria-selected"), "true");
+  await page.keyboard.press("Home");
+  assert.equal(await page.getByRole("tab", { name: /Main Quest/ }).getAttribute("aria-selected"), "true");
+  await page.keyboard.press(" ");
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-game-keys"), "0");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("seis temas reutilizáveis mantêm proporção sem esticar ou cortar o banner", { skip: !enabled }, async () => {
+  const { context, page, errors, externalRequests } = await open({}, "?stage=5&count=3");
+  for (const theme of ["sunset", "forest", "guardian", "safari", "ancestral", "ruby"]) {
+    await page.getByLabel("Tema visual da Main Quest", { exact: true }).selectOption(theme);
+    const image = page.locator(".mq-banner > img");
+    await image.evaluate(element => element.decode());
+    const ratio = await image.evaluate(element => ({
+      rendered: element.clientWidth / element.clientHeight,
+      native: element.naturalWidth / element.naturalHeight,
+    }));
+    assert.ok(Math.abs(ratio.rendered - ratio.native) < .03);
+    await assertNoOverflow(page);
+    if (["forest", "ruby"].includes(theme)) {
+      await page.locator(".mq-journal__scroll").evaluate(element => { element.scrollTop = 0; });
+      await page.screenshot({ path: join(artifacts, `main-quest-${theme}.png`) });
+    }
+  }
+  assert.deepEqual(errors, []);
+  assert.deepEqual(externalRequests, []);
+  await context.close();
+});
+
+test("mobile, telas pequenas e paisagem: rolagem e ações acessíveis sem overflow", { skip: !enabled }, async () => {
+  for (const [width, height] of [[320, 568], [360, 740], [390, 844], [667, 375], [844, 390], [1366, 768]]) {
+    const { context, page, errors } = await open({
+      viewport: { width, height }, hasTouch: width < 1000, isMobile: width < 1000,
+    });
+    await assertNoOverflow(page);
+    await page.screenshot({ path: join(artifacts, `main-quest-${width}x${height}.png`) });
+    await page.locator(".mq-continue").scrollIntoViewIfNeeded();
+    const action = await page.locator(".mq-continue").boundingBox();
+    assert.ok(action.y >= 0 && action.y + action.height <= height);
+    await page.getByRole("tab", { name: /Capturas 20/ }).click();
+    await assertNoOverflow(page);
+    await page.locator(".mq-capture").last().scrollIntoViewIfNeeded();
+    assert.match(await page.locator(".mq-capture").last().innerText(), /O Último Dragão/);
+    await page.locator(".mq-chest:enabled").scrollIntoViewIfNeeded();
+    await page.locator(".mq-chest:enabled").click();
+    await page.locator(".mq-receipt .mq-continue").click();
+    assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "1");
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test("movimento reduzido desliga loops e transições do painel", { skip: !enabled }, async () => {
+  const { context, page } = await open({ reducedMotion: "reduce" });
+  const animated = await page.locator(".mq-journal *").evaluateAll(elements => elements.filter(element => {
+    const style = getComputedStyle(element);
+    return style.animationName !== "none" || style.transitionDuration.split(",").some(duration => parseFloat(duration) > 0);
+  }).map(element => element.className));
+  assert.deepEqual(animated, []);
+  await context.close();
+});
+
+test("aviso Desembarque ainda antecede o diário quando devido", { skip: !enabled }, async () => {
+  const { context, page, errors } = await open({}, "?event=1");
+  assert.equal(await page.locator(".mq-journal").count(), 0);
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  await page.locator(".capture-quest-orb").click();
+  await page.locator(".mq-journal").waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+});

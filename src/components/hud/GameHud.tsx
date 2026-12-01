@@ -4,6 +4,7 @@ import { ChatHud, type HudMessage } from "./ChatHud";
 import { QuestTracker, type HudQuest } from "./QuestTracker";
 import { CaptureQuestHud, type CaptureQuestView } from "./CaptureQuestHud";
 import type { CaptureChestReward, CaptureChestView } from "@/game/captureQuests";
+import type { MainQuestPanelData } from "@/components/main-quest/MainQuestPanel";
 import { TeamHud, type HudTeamMember } from "./TeamHud";
 import { TargetHud, type HudTarget } from "./TargetHud";
 import { getHudScale, type HudMapBounds } from "./hudLayout";
@@ -68,6 +69,7 @@ export type GameHudProps = {
   captureQuestSheets?: Record<string, string>;
   captureQuestChests?: CaptureChestView[];
   onOpenCaptureChest?: (chestId: string) => CaptureChestReward | null;
+  mainQuest?: MainQuestPanelData;
 };
 
 function IconButton({ label, children, onClick, active = false, badge = false, className = "", guideTarget }: {
@@ -215,6 +217,8 @@ export function GameHud(hud: GameHudProps) {
               pokemonSheets={hud.captureQuestSheets}
               chests={hud.captureQuestChests}
               onOpenChest={hud.onOpenCaptureChest}
+              accountId={hud.layoutAccountId}
+              mainQuest={hud.mainQuest}
             />
           : <QuestTracker quests={hud.quests} region={hud.region} resetIn={hud.questReset} vip={hud.vip} onClaim={hud.onClaimQuest} onOpen={hud.onQuests} />}
       </div>

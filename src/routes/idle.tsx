@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { GameHud } from "@/components/hud/GameHud";
+import { canPreviewMainQuest } from "@/components/main-quest/mainQuestPresentation";
 import { GameRestartPrompt } from "@/components/GameRestartPrompt";
 import { ClientUpdateGate } from "@/components/ClientUpdateGate";
 import { ChristmasEventBanner } from "@/components/ChristmasEventBanner";
@@ -18575,6 +18576,19 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
     });
   }, [idle.currentMap, idle.sideQuests?.accepted.join(",")]);
 
+  /** Localização compartilhada pelo livro atual e pela prévia visual. */
+  const locateSagaNpc = (n: SagaNpcId) => {
+    // Same navigation as the quest book: never skip the NPC interaction.
+    const npcMap = SAGA_NPCS[n].map;
+    const mapName = publicMapName(npcMap);
+    if (idle.currentMap === npcMap) {
+      pushChat(`📍 ${SAGA_NPCS[n].name} está aqui em ${mapName}! Procure por ele no mapa e clique para conversar.`, "info");
+    } else {
+      pushChat(`📍 ${SAGA_NPCS[n].name} está em ${mapName} — viaje até lá e fale com ele pessoalmente!`, "info");
+      setMapTeleportOpen(true);
+    }
+  };
+
   /** Objetivo da etapa cumprido? (talk/choice = ao fim do diálogo) */
   const sagaObjectiveDone = (stageId: string): boolean => {
     const sg = getSaga();
@@ -21092,6 +21106,21 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
         )}
         captureQuestChests={captureQuestChests(idle.captureQuests)}
         onOpenCaptureChest={openCaptureChest}
+        mainQuest={canPreviewMainQuest(identity?.id) ? {
+          progress: idle.saga,
+          currentMap: idle.currentMap,
+          items: idle.items,
+          itemImages: ITEM_IMG,
+          onContinue: (npc) => {
+            if (npc === "choice") {
+              const progress = getSaga();
+              if (progress.finished || progress.stage < SAGA_STAGES.length) return;
+              setSagaTalk("choice");
+              setSagaPage(0);
+              setSagaChoiceSel([]);
+            } else locateSagaNpc(npc);
+          },
+        } : undefined}
         messages={chat}
         team={team.map((pet, index) => ({
           uid: pet.uid, name: pet.species.replace(/_/g, " "), image: GIF[pet.species],
@@ -27240,18 +27269,7 @@ A sucata afundou com o casco.
               onClaimSideQuest={claimSideQuest}
               onSagaClaim={claimSagaReward}
               onSagaTalk={(n) => { setSagaTalk(n); setSagaPage(0); setSagaTab("fala"); }}
-              onSagaLocate={(n) => {
-                // FALAR na quest NÒO abre diálogo: mostra onde o NPC está e
-                // abre o teleporte — o jogador precisa ir até ele e clicar.
-                const npcMap = SAGA_NPCS[n].map;
-                const mapName = publicMapName(npcMap);
-                if (idle.currentMap === npcMap) {
-                  pushChat(`📍 ${SAGA_NPCS[n].name} está aqui em ${mapName}! Procure por ele no mapa e clique para conversar.`, "info");
-                } else {
-                  pushChat(`📍 ${SAGA_NPCS[n].name} está em ${mapName} — viaje até lá e fale com ele pessoalmente!`, "info");
-                  setMapTeleportOpen(true);
-                }
-              }}
+              onSagaLocate={locateSagaNpc}
               onOpenColecaoDetail={(uid) => setColecaoDetailUid(uid)}
               onExchange={exchange}
               onSellItem={sellItem}

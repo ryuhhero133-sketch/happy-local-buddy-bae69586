@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { CAPTURE_QUEST_MILESTONES, type CaptureChestReward, type CaptureChestView } from "@/game/captureQuests";
@@ -12,8 +12,12 @@ import ballIcon from "@/assets/items/icon-pokeball.webp";
 import eventoDesembarqueImg from "@/assets/evento-desembarque.webp";
 import chestGreenImg from "@/ambiente/map/bb/bau_verde.webp";
 import chestEpicImg from "@/ambiente/map/bb/bau_epic.webp";
+import { canPreviewMainQuest } from "@/components/main-quest/mainQuestPresentation";
+import type { MainQuestPanelData } from "@/components/main-quest/MainQuestPanel";
 import "./capture-quests.css";
 import "./event-notice.css";
+
+const QuestJournalPreview = lazy(() => import("@/components/main-quest/QuestJournalPreview"));
 
 export type CaptureQuestView = {
   id: string;
@@ -35,7 +39,7 @@ const getBrowserStorage = () => {
   }
 };
 
-export function CaptureQuestHud({ quests, milestones, pokemonImages, pokemonSheets, chests, onOpenChest }: {
+export function CaptureQuestHud({ quests, milestones, pokemonImages, pokemonSheets, chests, onOpenChest, accountId, mainQuest }: {
   quests: CaptureQuestView[];
   milestones: number[];
   pokemonImages?: Record<string, string>;
@@ -43,6 +47,9 @@ export function CaptureQuestHud({ quests, milestones, pokemonImages, pokemonShee
   pokemonSheets?: Record<string, string>;
   chests?: CaptureChestView[];
   onOpenChest?: (chestId: string) => CaptureChestReward | null;
+  accountId?: string;
+  /** Personal UI preview only; never used to authorize a reward. */
+  mainQuest?: MainQuestPanelData;
 }) {
   const [open, setOpen] = useState(false);
   const [reward, setReward] = useState<CaptureChestReward | null>(null);
@@ -55,6 +62,12 @@ export function CaptureQuestHud({ quests, milestones, pokemonImages, pokemonShee
   const readyChests = (chests ?? []).filter((chest) => chest.ready).length;
   const notice = eventClock > 0 ? eventNoticeStatus(eventClock, lastOpenedAt) : null;
   const eventDue = !!notice?.due;
+  const preview = canPreviewMainQuest(accountId) && !!mainQuest;
+
+  useEffect(() => {
+    setOpen(false);
+    setReward(null);
+  }, [accountId]);
 
   useEffect(() => {
     const tick = () => setEventClock(Date.now());
@@ -130,7 +143,21 @@ export function CaptureQuestHud({ quests, milestones, pokemonImages, pokemonShee
       {readyChests > 0 && <span className="capture-quest-orb__gift" aria-hidden="true">🎁</span>}
     </button>
 
-    {open && typeof document !== "undefined" && createPortal(
+    {open && preview && mainQuest && typeof document !== "undefined" && createPortal(
+      <Suspense fallback={
+        <div className="capture-quests-modal"><section className="capture-quests-modal__box" role="dialog" aria-modal="true" aria-label="Abrindo diário">
+          <header><div><h2>Abrindo seu diário…</h2></div><button type="button" className="capture-quests-modal__close" onClick={() => setOpen(false)} aria-label="Fechar missões"><X size={18} /></button></header>
+        </section></div>
+      }>
+        <QuestJournalPreview mainQuest={mainQuest} quests={quests} milestones={milestones}
+          pokemonImages={pokemonImages} pokemonSheets={pokemonSheets} chests={chests}
+          onOpenChest={openChest} reward={reward} onDismissReward={() => setReward(null)}
+          onClose={() => setOpen(false)} />
+      </Suspense>,
+      document.body,
+    )}
+
+    {open && !preview && typeof document !== "undefined" && createPortal(
       <div className="capture-quests-modal" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
         <section className="capture-quests-modal__box" role="dialog" aria-modal="true" aria-label="As 20 missões de captura">
           <header>
