@@ -8,7 +8,7 @@ import iconPokemon from "@/ambiente/aba/men ic/Quest.webp";
 import iconMochila from "@/ambiente/aba/men ic/Mochila.webp";
 import iconColecao from "@/ambiente/aba/men ic/Reward.webp";
 import iconPokedex from "@/ambiente/aba/men ic/Pokedex.webp";
-import iconStatus from "@/ambiente/aba/men ic/Perfil.webp";
+import iconStatus from "@/assets/icons/status-crest.svg";
 import iconGuilda from "@/ambiente/aba/men ic/Guilda.webp";
 import iconMapa from "@/ambiente/aba/men ic/Mapa.webp";
 import iconLoja from "@/ambiente/aba/men ic/Loja.webp";

@@ -11,7 +11,7 @@ test("o menu oferece Status e não tem mais o atalho de Party", () => {
   assert.match(menu, /label: "Status", icon: iconStatus/);
   assert.match(menu, /label: "Status".*hud\.onProfile/);
   assert.doesNotMatch(menu, /label: "Party"/);
-  assert.match(menu, /import iconStatus from "@\/ambiente\/aba\/men ic\/Perfil\.webp"/);
+  assert.match(menu, /import iconStatus from "@\/assets\/icons\/status-crest\.svg"/);
 });
 
 test("a aba de livros mostra ataque, defesa, EXP, quantidade e ativação", () => {

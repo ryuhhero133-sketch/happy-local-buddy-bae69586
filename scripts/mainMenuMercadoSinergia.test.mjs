@@ -30,7 +30,7 @@ test("Mercado e Sinergia saem da lista de extras para não duplicar", () => {
 test("o menu usa os novos ícones de Mercado e Sinergia", () => {
   assert.match(menu, /import iconMercado from "@\/ambiente\/aba\/men ic\/Mercado\.webp"/);
   assert.match(menu, /import iconSinergia from "@\/ambiente\/aba\/men ic\/Sinergia\.webp"/);
-  assert.match(menu, /import iconStatus from "@\/ambiente\/aba\/men ic\/Perfil\.webp"/);
+  assert.match(menu, /import iconStatus from "@\/assets\/icons\/status-crest\.svg"/);
   assert.doesNotMatch(menu, /Opções\.webp|Markt\.webp/);
 
   for (const file of ["src/ambiente/aba/men ic/Mercado.webp", "src/ambiente/aba/men ic/Sinergia.webp"]) {
