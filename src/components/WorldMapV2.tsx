@@ -78,6 +78,42 @@ const REWARDS = [
 ];
 const TABS = ["Campanha", "Ginásios", "Temporada", "Recompensas"] as const;
 
+type SeasonMode = "hunters" | "tower";
+type SeasonMap = { name: string; image: string; level: string; tag: string };
+const SEASON_MODES: Record<SeasonMode, {
+  label: string;
+  kicker: string;
+  desc: string;
+  count: string;
+  art: string;
+  maps: SeasonMap[];
+}> = {
+  hunters: {
+    label: "HUNTERS",
+    kicker: "Caçadas da temporada",
+    desc: "Mapas abertos com rastros, emboscadas e criaturas velozes.",
+    count: "3 mapas",
+    art: meadowImg,
+    maps: [
+      { name: "Bosque dos Caçadores", image: meadowImg, level: "Nv. 15 – 20", tag: "Caçada" },
+      { name: "Vale Florido", image: blossomImg, level: "Nv. 22 – 28", tag: "Caçada" },
+      { name: "Ruínas Ancestrais", image: ruinsImg, level: "Nv. 30 – 36", tag: "Caçada" },
+    ],
+  },
+  tower: {
+    label: "TORRE",
+    kicker: "Andares da temporada",
+    desc: "Subidas curtas com guardiões de cristal e um chefe no topo.",
+    count: "3 andares",
+    art: iceImg,
+    maps: [
+      { name: "Torre de Gelo", image: iceImg, level: "Andar 1 · Nv. 25 – 30", tag: "Torre" },
+      { name: "Caverna de Cristal", image: caveImg, level: "Andar 2 · Nv. 32 – 38", tag: "Torre" },
+      { name: "Colmeia Prismática", image: hiveImg, level: "Andar 3 · Nv. 40 – 48", tag: "Torre" },
+    ],
+  },
+};
+
 export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
   onClose: () => void;
   onTravel: () => void;
@@ -87,6 +123,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
 }) {
   const [selectedId, setSelectedId] = useState("kanto");
   const [tab, setTab] = useState<(typeof TABS)[number]>("Campanha");
+  const [seasonMode, setSeasonMode] = useState<SeasonMode>("hunters");
   const [notice, setNotice] = useState<string | null>(null);
   // Painel lateral sempre visível (fecha só se o jogador quiser ver o mapa inteiro).
   const [panelOpen, setPanelOpen] = useState(true);
@@ -94,10 +131,14 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
   const visibleRegions = canSeePrivateMaps ? [...REGIONS, NISSAN_KLOW_REGION] : REGIONS;
   const selected = visibleRegions.find((region) => region.id === selectedId) ?? visibleRegions[0];
 
+  const flashNotice = (text: string) => {
+    setNotice(text);
+    window.setTimeout(() => setNotice(null), 2200);
+  };
+
   const pick = (region: Region) => {
     if (region.locked) {
-      setNotice(`🔒 ${region.name} — ${region.sub}`);
-      window.setTimeout(() => setNotice(null), 2200);
+      flashNotice(`🔒 ${region.name} — ${region.sub}`);
       return;
     }
     setSelectedId(region.id);
@@ -141,13 +182,13 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
         {notice && <div className="wm2-toast">{notice}</div>}
 
         {!panelOpen && <button type="button" className="wm2-openpanel" onClick={() => setPanelOpen(true)}><Menu aria-hidden="true" /> Regiões</button>}
-        {panelOpen && <aside className="wm2-panel">
+        {panelOpen && <aside className={`wm2-panel${tab === "Temporada" ? " wm2-panel--season" : ""}`}>
           <header className="wm2-panel__head">
             <span className="wm2-panel__ball" />
             <strong>Região de {selected.name}</strong>
             <button type="button" className="wm2-panel__x" onClick={() => setPanelOpen(false)} aria-label="Fechar detalhes"><X aria-hidden="true" /></button>
           </header>
-          <p className="wm2-panel__tag">{selected.id === "nissan_klow" ? "Arquivo privado" : "A Jornada das Insígnias"}</p>
+          <p className="wm2-panel__tag">{selected.id === "nissan_klow" ? "Arquivo privado" : tab === "Temporada" ? "Hunters · Torre · 30 minutos" : "A Jornada das Insígnias"}</p>
 
           <div className="wm2-hero">
             <img
@@ -235,7 +276,65 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
                 {REWARDS.map((reward) => <span key={reward.label} title={reward.label}><img src={reward.image} alt={reward.label} draggable={false} /></span>)}
               </div>
             </div>
-          </> : <p className="wm2-soon">{tab} — em breve.</p>}
+          </> : tab === "Temporada" ? <div className="wm2-season-tab">
+            <div className="wm2-season-modes" role="group" aria-label="Escolha a temporada">
+              {(Object.keys(SEASON_MODES) as SeasonMode[]).map((mode) => {
+                const data = SEASON_MODES[mode];
+                return <button
+                  type="button"
+                  key={mode}
+                  className={`wm2-season-mode${seasonMode === mode ? " is-on" : ""}`}
+                  aria-pressed={seasonMode === mode}
+                  onClick={() => setSeasonMode(mode)}
+                >
+                  <span className="wm2-season-mode__art"><img src={data.art} alt="" draggable={false} /></span>
+                  <span className="wm2-season-mode__copy">
+                    <b>{data.label}</b>
+                    <small>{data.kicker}</small>
+                  </span>
+                  <em>{data.count}</em>
+                </button>;
+              })}
+            </div>
+
+            <div className="wm2-season-brief">
+              <span><Clock aria-hidden="true" /> 30 min de acesso</span>
+              <span><Zap aria-hidden="true" /> 20 de energia</span>
+              <span><LockKeyhole aria-hidden="true" /> Entrada em breve</span>
+            </div>
+
+            <p className="wm2-season-desc">{SEASON_MODES[seasonMode].desc}</p>
+
+            <div className="wm2-season-maps">
+              {SEASON_MODES[seasonMode].maps.map((map) => (
+                <button
+                  type="button"
+                  key={map.name}
+                  className="wm2-season-map"
+                  onClick={() => flashNotice(`🔒 ${map.name} — a entrada será liberada em breve.`)}
+                  title={`${map.name} · entrada em breve`}
+                >
+                  <span className="wm2-season-map__thumb"><img src={map.image} alt="" loading="lazy" draggable={false} /></span>
+                  <span className="wm2-season-map__copy">
+                    <strong>{map.name}</strong>
+                    <small>{map.tag} · {map.level}</small>
+                  </span>
+                  <span className="wm2-season-map__lock"><LockKeyhole aria-hidden="true" /></span>
+                </button>
+              ))}
+            </div>
+
+            <div className="wm2-season-exchange">
+              <span className="wm2-season-exchange__gem"><img src={crystalImg} alt="" draggable={false} /></span>
+              <div>
+                <strong>1 Cristal <i>→</i> 800 Ouro</strong>
+                <small>Câmbio do Banco · prévia da Temporada</small>
+              </div>
+              <button type="button" disabled onClick={() => flashNotice("Conversão de cristais em ouro — em breve.")}>EM BREVE</button>
+            </div>
+
+            <p className="wm2-soon">Prévia visual: escolha Hunters ou Torre para ver os mapas. O acesso de 30 minutos por 20 de energia será liberado em breve.</p>
+          </div> : <p className="wm2-soon">{tab} — em breve.</p>}
 
           {selected.id === "nissan_klow" ? (
             <button
@@ -244,6 +343,10 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
               onClick={() => { const first = NISSAN_KLOW_MAPS[0]; if (first) onTravelTo?.(first.id); }}
             >
               <Swords aria-hidden="true" /> Entrar em Nissan Klow
+            </button>
+          ) : tab === "Temporada" ? (
+            <button type="button" className="wm2-go" disabled title="Entrada da temporada em breve">
+              <LockKeyhole aria-hidden="true" /> Temporada · em breve
             </button>
           ) : (
             <button type="button" className="wm2-go" onClick={() => (onTravelTo ? onTravelTo("rota1") : onTravel())}><Swords aria-hidden="true" /> Ir para o Mapa</button>
@@ -267,7 +370,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
             <div>
               <strong>Temporada 01</strong>
               <em>Liga de Kanto</em>
-              <small><Clock aria-hidden="true" /> Duração: 30 dias</small>
+              <small><Clock aria-hidden="true" /> {tab === "Temporada" ? "Acesso: 30 min por 20 de energia" : "Duração: 30 dias"}</small>
             </div>
           </div>
         )}

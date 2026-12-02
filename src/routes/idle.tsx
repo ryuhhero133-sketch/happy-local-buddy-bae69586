@@ -322,7 +322,7 @@ import { SynergyStatusScreen } from "@/components/SynergyStatusScreen";
 import { ElementalSynergyScreen } from "@/components/ElementalSynergyScreen";
 import { CRYSTAL_MAX_LEVEL, CRYSTAL_NODES, CRYSTAL_TIER_NODES, crystalBonuses, crystalCost, crystalTierBonuses, crystalTierCost, type CrystalElement, type CrystalNetwork, type CrystalTier, type CrystalTiers } from "@/game/elementalNetwork";
 import synergyDockIcon from "@/assets/synergy2/c-core.webp";
-import { GuildPanel } from "@/components/GuildPanel";
+import { GuildPanel, type GuildSubTab } from "@/components/GuildPanel";
 import { QuestBookPanel } from "@/components/QuestBookPanel";
 import type { Guild, GuildElement } from "@/game/guild";
 import { guildImageFor } from "@/game/guild";
@@ -4917,6 +4917,8 @@ const confirmName = () => {
   const [guildInvites, setGuildInvites] = useState<GuildInvite[]>([]);
   const [friends, setFriends] = useState<FriendEntry[]>(() => { try { return loadFriends(); } catch { return []; } });
   const [party, setParty] = useState<PartyState | null>(null);
+  const [guildInitialSub, setGuildInitialSub] = useState<GuildSubTab>("missoes");
+  const [guildPanelNonce, setGuildPanelNonce] = useState(0);
   const [partyInvites, setPartyInvites] = useState<PartyInviteRow[]>([]);
   const partyMemberIds = useMemo(
     () => new Set((party?.members ?? []).map((member) => member.player_id)),
@@ -21355,7 +21357,8 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
         onCapture={() => { playClick(); setIdle((state) => ({ ...state, autoBattle: { ...(state.autoBattle ?? { enabled: true, preferredBall: "auto", captureHpPct: 1 }), useBall: !(state.autoBattle?.useBall ?? true) } })); }}
         targetsOpen={hudTargetsOpen} onTargets={() => setHudTargetsOpen((open) => !open)}
         onForge={() => { playClick(); setStoneForgeOpen(true); setForgeWindowOpen(false); setForgeMinimized(true); setForgeShowOrbit(false); }}
-        onSave={() => { void tryManualCloudSave(); }} onShop={() => { playClick(); setCashShopOpen(true); }} onGuild={() => setTab("guilda")}
+        onSave={() => { void tryManualCloudSave(); }} onShop={() => { playClick(); setCashShopOpen(true); }} onGuild={() => { playClick(); setGuildInitialSub("missoes"); setGuildPanelNonce((value) => value + 1); setTab("guilda"); }}
+        onParty={() => { playClick(); setGuildInitialSub("party"); setGuildPanelNonce((value) => value + 1); setTab("guilda"); }}
         onCode={() => { setCodeOpen(true); setCodeMsg(null); }}
         mountActive={(idle.mountUntil ?? 0) > now}
         mountOn={!!idle.mountOn && (idle.mountUntil ?? 0) > now}
@@ -27435,6 +27438,29 @@ A sucata afundou com o casco.
                 onLeaveParty: handleLeaveParty,
                 onLeaveGuild: handleLeaveGuild, onKickMember: handleKickMember,
                 onRefresh: () => { void refreshGuild(); void refreshParty(); },
+                initialSub: guildInitialSub,
+                openNonce: guildPanelNonce,
+                profilePhotos: (() => {
+                  const photos: Record<string, string> = {};
+                  const selfPhoto = skinPhotoOf(skinId) ?? trainerSheet;
+                  if (myId) photos[myId] = selfPhoto;
+                  if (myName) photos[myName.toLowerCase()] = selfPhoto;
+                  for (const player of remotePlayers) {
+                    if (!player.skinUrl) continue;
+                    photos[player.userId] = player.skinUrl;
+                    photos[player.name.toLowerCase()] = player.skinUrl;
+                  }
+                  for (const member of [...(party?.members ?? []), ...(guild?.members ?? [])]) {
+                    const id = "player_id" in member ? member.player_id : member.id;
+                    const name = "player_name" in member ? member.player_name : member.name;
+                    const photo = id === myId ? selfPhoto : (photos[id] ?? remotePlayers.find((player) => player.userId === id)?.skinUrl);
+                    if (photo) {
+                      photos[id] = photo;
+                      photos[name.toLowerCase()] = photo;
+                    }
+                  }
+                  return photos;
+                })(),
               }}
 
 
@@ -34267,7 +34293,7 @@ function TabOverlay({
       {tab === "guilda" && (
         <div className="revo-service-window revo-service-window--guild">
           <button className="revo-service-close" onClick={onClose} aria-label="Fechar guilda">×</button>
-          <div className="revo-service-content"><GuildPanel {...guildPanelProps} portraits={gifMap} /></div>
+          <div className="revo-service-content"><GuildPanel key={`${guildPanelProps.initialSub ?? "default"}-${guildPanelProps.openNonce ?? 0}`} {...guildPanelProps} portraits={gifMap} /></div>
         </div>
       )}
 

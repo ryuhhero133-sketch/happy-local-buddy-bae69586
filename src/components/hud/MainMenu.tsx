@@ -8,7 +8,7 @@ import iconPokemon from "@/ambiente/aba/men ic/Quest.webp";
 import iconMochila from "@/ambiente/aba/men ic/Mochila.webp";
 import iconColecao from "@/ambiente/aba/men ic/Reward.webp";
 import iconPokedex from "@/ambiente/aba/men ic/Pokedex.webp";
-import iconMissoes from "@/ambiente/aba/men ic/Main Quest.webp";
+import iconParty from "@/ambiente/aba/men ic/nhuni/10_Icones/icone_espada.png";
 import iconGuilda from "@/ambiente/aba/men ic/Guilda.webp";
 import iconMapa from "@/ambiente/aba/men ic/Mapa.webp";
 import iconLoja from "@/ambiente/aba/men ic/Loja.webp";
@@ -39,7 +39,7 @@ export function MainMenu({ hud, open, onOpenChange, onResetLayout }: { hud: Game
     { label: "Mochila", icon: iconMochila, color: "#eaa946", x: 50, y: 37.5, action: () => navigate("mochila") },
     { label: "Coleção", icon: iconColecao, color: "#6bbaf5", x: 77.5, y: 37.5, action: () => navigate("colecao") },
     { label: "Pokédex", icon: iconPokedex, color: "#f47b64", x: 22.7, y: 51.5, action: () => navigate("pokedex") },
-    { label: "Missões", icon: iconMissoes, color: "#e9c86a", x: 50, y: 51.5, action: () => act(hud.onQuests) },
+    { label: "Party", icon: iconParty, color: "#e9c86a", x: 50, y: 51.5, action: () => act(hud.onParty ?? hud.onGuild) },
     { label: "Guilda", icon: iconGuilda, color: "#ed8661", x: 77.5, y: 51.5, action: () => act(hud.onGuild) },
     { label: "Mapa", icon: iconMapa, color: "#87d7a2", x: 22.7, y: 65.5, action: () => act(hud.onMap) },
     { label: "Loja", icon: iconLoja, color: "#efb768", x: 50, y: 65.5, action: () => act(hud.onShop) },

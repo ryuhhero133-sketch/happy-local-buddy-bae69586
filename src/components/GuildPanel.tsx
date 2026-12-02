@@ -1,5 +1,6 @@
-// HUD da Guilda & Amigos — abas: MISSÕES (captura) | MEMBROS | AMIGOS | CASAR (bloqueado).
-// Guilda e party usam RPCs Supabase; a lista de amigos continua local.
+// Livro social — Guilda, Party, Amigos e Salas de Dungeon.
+// Os dados continuam vindo por props/RPCs; esta tela só apresenta e chama os
+// mesmos callbacks existentes. Salas e entrada em dungeon ainda são prévia.
 import { useState } from "react";
 import type { Guild, GuildElement } from "@/game/guild";
 import { GUILD_ELEMENTS, bonusesFor } from "@/game/guild";
@@ -8,6 +9,13 @@ import type { GuildInvite } from "@/lib/guildApi";
 import type { FriendEntry } from "@/game/guildMissions";
 import type { PartyRow, PartyMemberRow, PartyInviteRow } from "@/game/party";
 import { PARTY_MAX } from "@/game/party";
+import { publicMapName } from "@/game/mapLabels";
+import meadowImg from "@/assets/worldmap-meadow.webp";
+import iceImg from "@/assets/worldmap-ice.webp";
+import ruinsImg from "@/assets/worldmap-ruins.webp";
+import "./guild-panel.css";
+
+export type GuildSubTab = "missoes" | "membros" | "party" | "salas" | "amigos";
 
 type Props = {
   guild: Guild | null;
@@ -16,7 +24,6 @@ type Props = {
   friends: FriendEntry[];
   party: { party: PartyRow; members: PartyMemberRow[] } | null;
   partyInvites: PartyInviteRow[];
-  /** Convites enviados pela própria party; o servidor só devolve ao líder. */
   partyOutgoingInvites: PartyInviteRow[];
   partyOnlineMemberCount: number;
   partyRewardMultiplier: number;
@@ -28,6 +35,11 @@ type Props = {
   myGold: number;
   mySpecies: string | null;
   portraits?: Partial<Record<string, string>>;
+  /** Foto do treinador por player_id; usa a skin real quando disponível. */
+  profilePhotos?: Record<string, string>;
+  initialSub?: GuildSubTab;
+  /** Muda a cada abertura para o painel voltar à aba inicial. */
+  openNonce?: number;
   onCreateGuild: (name: string, element: GuildElement) => void;
   onInviteUsername: (username: string) => void;
   onAcceptInvite: (inv: GuildInvite) => void;
@@ -46,329 +58,265 @@ type Props = {
   onRefresh: () => void;
 };
 
-// Safe array accessors
-const safeMembers = (g: Guild | null) => g?.members ?? [];
-const safeFriends = (f: FriendEntry[] | undefined) => f ?? [];
-const safePartyMembers = (p: { party: PartyRow; members: PartyMemberRow[] } | null) => p?.members ?? [];
-const safePartyInvites = (inv: PartyInviteRow[] | undefined) => inv ?? [];
-const safeGuildInvites = (inv: GuildInvite[] | undefined) => inv ?? [];
-
-const isInParty = (party: { party: PartyRow; members: PartyMemberRow[] } | null, name: string) =>
-  party?.members.some((m) => m.player_name.toLowerCase() === name.toLowerCase()) ?? false;
-
-type SubTab = "missoes" | "membros" | "amigos" | "casar";
-
 const ROLE_LABEL: Record<string, string> = { leader: "LÍDER", vice: "VICE", member: "MEMBRO" };
 const ROLE_COLOR: Record<string, string> = { leader: "#f5cf6b", vice: "#c084fc", member: "#8fb8dd" };
+const safeFriends = (friends: FriendEntry[] | undefined) => friends ?? [];
+const safePartyInvites = (partyInvites: PartyInviteRow[] | undefined) => partyInvites ?? [];
+const safeGuildInvites = (invites: GuildInvite[] | undefined) => invites ?? [];
+const isInParty = (party: Props["party"], name: string) =>
+  party?.members.some((member) => member.player_name.toLowerCase() === name.toLowerCase()) ?? false;
+
+const ROOMS = [
+  {
+    id: "hunters",
+    tag: "HUNTERS",
+    name: "Caçada dos Hunters",
+    image: meadowImg,
+    desc: "Selva de caçadores, rastros brilhantes e criaturas velozes.",
+    reward: "Cristais · Ouro · XP",
+  },
+  {
+    id: "tower",
+    tag: "TORRE",
+    name: "Torre de Cristal",
+    image: iceImg,
+    desc: "Andares gelados com guardiões de cristal e um chefe no topo.",
+    reward: "Cristais · Pedras · Ouro",
+  },
+  {
+    id: "ruins",
+    tag: "HUNTERS",
+    name: "Ruínas Ancestrais",
+    image: ruinsImg,
+    desc: "Salas esquecidas onde cada porta guarda uma memória.",
+    reward: "Relíquias · Ouro · XP",
+  },
+];
+
+function Portrait({ name, image, size = 48, online, ring = "#f5cf6b" }: {
+  name: string; image?: string | null; size?: number; online?: boolean; ring?: string;
+}) {
+  return <span className="guild-avatar" style={{ "--guild-avatar-size": `${size}px`, "--guild-avatar-ring": ring } as React.CSSProperties}
+    aria-label={`Foto de ${name}`}>
+    {image ? <img src={image} alt="" loading="lazy" draggable={false} /> : <b>{name.slice(0, 1).toUpperCase()}</b>}
+    {online != null && <i className={online ? "is-online" : ""} aria-label={online ? "Online" : "Ausente"} />}
+  </span>;
+}
 
 export function GuildPanel(p: Props) {
-  const [sub, setSub] = useState<SubTab>("missoes");
+  const [sub, setSub] = useState<GuildSubTab>(p.initialSub ?? "missoes");
   const [newGuildName, setNewGuildName] = useState("");
   const [newGuildEl, setNewGuildEl] = useState<GuildElement>("grass");
   const [inviteName, setInviteName] = useState("");
   const [friendName, setFriendName] = useState("");
+  const [dungeonNotice, setDungeonNotice] = useState("");
   const g = p.guild;
   const isLeader = !!g && g.founderId === p.myId;
   const isPartyLeader = p.party?.party.leader_id === p.myId;
   const bonus = g ? bonusesFor(g.level) : null;
+  const partyOnline = p.party ? p.partyOnlineMemberCount : 0;
+  const memberPhoto = (member: { id: string; name: string; leaderSpecies?: string | null }) =>
+    p.profilePhotos?.[member.id] ?? p.profilePhotos?.[member.name.toLowerCase()]
+    ?? (member.leaderSpecies ? p.portraits?.[member.leaderSpecies] : null) ?? null;
+  const partyPhoto = (member: PartyMemberRow) =>
+    p.profilePhotos?.[member.player_id] ?? p.profilePhotos?.[member.player_name.toLowerCase()] ?? null;
 
-  const btn = (bg: string, fg = "#1a0f2a"): React.CSSProperties => ({
-    padding: "6px 10px", fontSize: 9, fontWeight: 900, borderRadius: 6, cursor: "pointer",
-    background: bg, color: fg, border: "2px solid #1a0f2a", letterSpacing: 0.5,
-  });
-  const inputStyle: React.CSSProperties = {
-    flex: 1, minWidth: 0, padding: "6px 8px", fontSize: 10, borderRadius: 6,
-    background: "#0a1830", color: "#fff", border: "2px solid #3a6a9a",
-    fontFamily: "inherit",
+  const inviteDungeon = (room: typeof ROOMS[number]) => {
+    if (!p.party) { setDungeonNotice("Entre em uma party primeiro para convidar seus amigos."); return; }
+    setDungeonNotice(`Convite para ${room.name} registrado para ${p.party.members.length} membro(s). A entrada será liberada em breve.`);
   };
 
   const friendActions = (name: string, isFriend: boolean) => (
-    <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 4 }}>
-      <button
-        style={btn("#7dd87d")}
-        title="Convidar para a guilda"
-        onClick={() => p.onInviteUsername(name)}
-      >CONVIDAR</button>
-      {isInParty(p.party, name) ? (
-        (() => {
-          const member = p.party?.members.find((entry) => entry.player_name.toLowerCase() === name.toLowerCase());
-          return isPartyLeader && member && member.player_id !== p.myId ? (
-            <button style={btn("#9a9a9a", "#fff")} onClick={() => p.onPartyRemove(member.player_id)}>REMOVER PARTY</button>
-          ) : <span style={{ fontSize: 8, color: "#7dc4ff", fontWeight: 900, alignSelf: "center" }}>⚔️ NA PARTY</span>;
-        })()
-      ) : (
-        <button style={btn("#7dc4ff")} title="Clique no personagem do jogador no mapa para convidar" onClick={() => p.onPartyAdd({ id: "", name })}>PARTY NO MAPA</button>
-      )}
-      <button
-        style={{ ...btn("#3a3a5a", "#8a8aa8"), cursor: "not-allowed", opacity: 0.7 }}
-        title="Trade bloqueado por enquanto"
-        onClick={() => {}}
-      >🔒 TROCA</button>
-      {isFriend ? (
-        <button style={btn("#c46a6a", "#fff")} onClick={() => p.onRemoveFriend(name)}>- AMIGO</button>
-      ) : (
-        <button style={btn("#f5cf6b")} onClick={() => p.onAddFriend(name)}>+ AMIGO</button>
-      )}
+    <div className="guild-actions">
+      <button type="button" className="guild-btn guild-btn--green" onClick={() => p.onInviteUsername(name)}>+ GUILDA</button>
+      {isInParty(p.party, name)
+        ? <span className="guild-pill guild-pill--blue">⚔️ NA PARTY</span>
+        : <button type="button" className="guild-btn guild-btn--blue" title="Clique no personagem do jogador no mapa para convidar" onClick={() => p.onPartyAdd({ id: "", name })}>+ PARTY</button>}
+      <button type="button" className="guild-btn guild-btn--muted" disabled title="Troca em breve">🔒 TROCA</button>
+      {isFriend
+        ? <button type="button" className="guild-btn guild-btn--rose" onClick={() => p.onRemoveFriend(name)}>− AMIGO</button>
+        : <button type="button" className="guild-btn guild-btn--gold" onClick={() => p.onAddFriend(name)}>+ AMIGO</button>}
     </div>
   );
 
-  return (
-    <div className="guild-panel" style={{
-      background: "linear-gradient(160deg, #38255c, #211339 65%, #192a38)",
-      border: "1px solid #d7ac74", borderRadius: 16, padding: 12,
-      width: "100%", margin: "0 auto",
-      fontFamily: '"Pixelify Sans", ui-monospace, monospace',
-    }}>
-      {/* Cabeçalho da guilda */}
-      {!g ? (
-        <div className="guild-create" style={{ background: "rgba(0,0,0,0.35)", border: "2px solid #3a6a9a", borderRadius: 10, padding: 10 }}>
-          <div style={{ color: "#ffe9a8", fontWeight: 900, fontSize: 13, letterSpacing: 1, marginBottom: 4 }}>🏰 CRIAR GUILDA <span style={{ fontSize: 9, color: "#9ab8d8" }}>(5000 ouro)</span></div>
-          <div className="guild-create__name" style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-            <input value={newGuildName} onChange={(e) => setNewGuildName(e.target.value)} placeholder="Nome da guilda" maxLength={18} style={inputStyle} />
-          </div>
-          <div className="guild-create__elements" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-            {GUILD_ELEMENTS.map((el) => (
-              <button
-                key={el.id}
-                onClick={() => setNewGuildEl(el.id)}
-                title={el.label}
-                style={{
-                  width: 40, height: 40, borderRadius: 8, cursor: "pointer", overflow: "hidden",
-                  border: newGuildEl === el.id ? "2px solid #f5cf6b" : "2px solid #3a6a9a",
-                  boxShadow: newGuildEl === el.id ? "0 0 10px rgba(245,207,107,0.7)" : "none",
-                  background: "#0a1830", padding: 0,
-                }}
-              ><img src={el.image} alt={el.label} width={36} height={36} style={{ imageRendering: "pixelated" }} /></button>
-            ))}
-          </div>
-          <button className="guild-create__submit"
-            style={{ ...btn("linear-gradient(180deg, #7dd87d, #3a9a4a)"), width: "100%" }}
-            onClick={() => { if (newGuildName.trim()) p.onCreateGuild(newGuildName.trim(), newGuildEl); }}
-          >FUNDAR GUILDA</button>
-          <div className="guild-create__hint" style={{ fontSize: 9, color: "#8fb8dd", marginTop: 6, fontStyle: "italic" }}>
-            Sem guilda? As missões abaixo contam do mesmo jeito — o XP de guilda entra quando você entrar numa.
-          </div>
-        </div>
-      ) : (
-        <div style={{ background: "rgba(0,0,0,0.35)", border: "2px solid #f5cf6b", borderRadius: 10, padding: 8, display: "flex", gap: 8, alignItems: "center" }}>
-          <img src={GUILD_ELEMENTS.find((e) => e.id === g.element)?.image} alt="" width={44} height={44} style={{ imageRendering: "pixelated", flexShrink: 0 }} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ color: "#ffe9a8", fontWeight: 900, fontSize: 13, letterSpacing: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {g.name} <span style={{ fontSize: 9, color: "#f5cf6b" }}>Nv.{g.level}</span>
-            </div>
-            <div style={{ height: 8, borderRadius: 999, background: "rgba(0,0,0,0.5)", border: "1px solid #f5cf6b88", overflow: "hidden", marginTop: 3 }}>
-              <div style={{ width: `${Math.min(100, (g.xp / Math.max(1, 50 * Math.pow(1.55, g.level - 1))) * 100)}%`, height: "100%", background: "linear-gradient(90deg,#f5cf6b,#ff9d2e)" }} />
-            </div>
-            {bonus && (
-              <div style={{ fontSize: 8.5, color: "#8fd08f", marginTop: 3 }}>
-                +{Math.round(bonus.xp * 100)}% XP · +{Math.round(bonus.gold * 100)}% Ouro · +{Math.round(bonus.capture * 100)}% Captura · {g.members.length} membros
-              </div>
-            )}
-          </div>
-          <button style={btn("#1a2f4d", "#cfe6ff")} onClick={p.onRefresh} title="Recarregar">↻</button>
-        </div>
-      )}
-      {p.guildLoading && <div style={{ fontSize: 9, color: "#8fb8dd", marginTop: 4 }}>Carregando guilda...</div>}
+  const tabs: { id: GuildSubTab; label: string; icon: string; badge?: string }[] = [
+    { id: "missoes", label: "Missões", icon: "📜", badge: `${GUILD_MISSIONS.length}` },
+    { id: "membros", label: "Membros", icon: "🌿", badge: g ? `${g.members.length}` : "0" },
+    { id: "party", label: "Party", icon: "⚔️", badge: p.party ? `${p.party.members.length}/${PARTY_MAX}` : "—" },
+    { id: "salas", label: "Salas", icon: "🗝️", badge: "3" },
+    { id: "amigos", label: "Amigos", icon: "💚", badge: `${p.friends.length}` },
+  ];
 
-      {/* Sub-abas */}
-      <div style={{ display: "flex", gap: 4, marginTop: 8 }}>
-        {(["missoes", "membros", "amigos", "casar"] as SubTab[]).map((k) => (
-          <button
-            key={k}
-            onClick={() => setSub(k)}
-            style={{
-              flex: 1, padding: "6px 0", fontSize: 9, fontWeight: 900, borderRadius: 8, cursor: "pointer",
-              background: sub === k ? "linear-gradient(180deg, #2a7ad0, #1a4a8a)" : "rgba(255,255,255,0.06)",
-              color: sub === k ? "#fff" : "#8fb8dd", border: "2px solid #060d18",
-            }}
-          >{k === "missoes" ? "📋 MISSÕES" : k === "membros" ? `👥 MEMBROS${g ? ` ${g.members.length}` : ""}` : k === "amigos" ? `💚 AMIGOS${p.friends.length ? ` ${p.friends.length}` : ""}` : "💍 CASAR 🔒"}</button>
-        ))}
+  return <div className="guild-book">
+    <header className={`guild-hero${g ? " has-guild" : ""}`}>
+      <div className="guild-hero__crest">
+        {g ? <img src={GUILD_ELEMENTS.find((element) => element.id === g.element)?.image} alt="" />
+          : <span aria-hidden="true">✦</span>}
       </div>
-
-      {/* MISSÕES */}
-      {sub === "missoes" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
-          {GUILD_MISSIONS.map((m) => {
-            const cur = Math.min(m.target, p.missionProgress[m.id] ?? 0);
-            const done = cur >= m.target;
-            const claimed = p.claimedMissions.includes(m.id);
-            return (
-              <div key={m.id} style={{ background: "#f5f0dc", borderRadius: 8, padding: "6px 8px", display: "flex", gap: 8, alignItems: "center" }}>
-                <span style={{ fontSize: 22, flexShrink: 0 }}>{m.icon}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 11, fontWeight: 900, color: "#1e3a5e" }}>{m.title}</div>
-                  <div style={{ fontSize: 9.5, color: "#5a7a9a" }}>{m.desc}</div>
-                  <div style={{ height: 7, borderRadius: 999, background: "rgba(30,58,94,0.2)", overflow: "hidden", marginTop: 3 }}>
-                    <div style={{ width: `${(cur / m.target) * 100}%`, height: "100%", background: done ? "#3a9a4a" : "#2a7ad0" }} />
-                  </div>
-                  <div style={{ fontSize: 8.5, color: "#5a7a9a", marginTop: 2 }}>
-                    {cur}/{m.target} · +{m.rewardGold} ouro{m.rewardCrystals ? ` +${m.rewardCrystals}💎` : ""} · +{m.rewardGuildXp} XP guilda
-                  </div>
-                </div>
-                {claimed ? (
-                  <span style={{ fontSize: 9, fontWeight: 900, color: "#3a9a4a" }}>✓ RESGATADO</span>
-                ) : (
-                  <button
-                    style={{ ...btn(done ? "#7dd87d" : "#9a9a9a", done ? "#0b2010" : "#3a3a3a"), opacity: done ? 1 : 0.6, cursor: done ? "pointer" : "not-allowed" }}
-                    disabled={!done}
-                    onClick={() => p.onClaimMission(m)}
-                  >RESGATAR</button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* MEMBROS */}
-      {sub === "membros" && (
-        <div style={{ marginTop: 8 }}>
-          {safePartyInvites(p.partyInvites).length > 0 && (
-            <div style={{ background: "rgba(245,207,107,0.1)", border: "1px solid #f5cf6b", borderRadius: 8, padding: 6, marginBottom: 6 }}>
-              <div style={{ fontSize: 9, fontWeight: 900, color: "#f5cf6b", marginBottom: 4 }}>✉️ CONVITES DE PARTY RECEBIDOS</div>
-              {safePartyInvites(p.partyInvites).map((inv) => (
-                <div key={inv.id} style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
-                  <span style={{ flex: 1, fontSize: 10, color: "#fff" }}><b>{inv.party_name}</b> <span style={{ color: "#9ab8d8" }}>de {inv.from_name}</span></span>
-                  <button style={btn("#7dd87d")} onClick={() => p.onAcceptPartyInvite(inv)}>ACEITAR</button>
-                  <button style={btn("#9a9a9a", "#fff")} onClick={() => p.onDeclinePartyInvite(inv.id)}>X</button>
-                </div>
-              ))}
-            </div>
-          )}
-          {!g ? (
-            <div style={{ fontSize: 10, color: "#8fb8dd", fontStyle: "italic", textAlign: "center", padding: 12 }}>
-              Você ainda não tem guilda. Crie uma acima ou aceite um convite.
-            </div>
-          ) : (
-            <>
-              <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-                <input value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="Username para convidar" style={inputStyle} />
-                <button style={btn("#7dd87d")} onClick={() => { if (inviteName.trim()) { p.onInviteUsername(inviteName.trim()); setInviteName(""); } }}>CONVIDAR</button>
-              </div>
-              {safeMembers(g).map((m) => {
-                const isMe = m.id === p.myId;
-                const isFriend = safeFriends(p.friends).some((f) => f.name.toLowerCase() === m.name.toLowerCase());
-                return (
-                  <div key={m.id} style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(140,200,255,0.3)", borderRadius: 8, padding: 6, marginBottom: 4 }}>
-                    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                      <span className="guild-member-avatar" aria-label={`Retrato de ${m.name}`}>
-                        {m.leaderSpecies && p.portraits?.[m.leaderSpecies] ? <img src={p.portraits[m.leaderSpecies]} alt="" /> : m.name.slice(0, 1).toUpperCase()}
-                      </span>
-                      <span style={{ flex: 1, fontSize: 10, fontWeight: 900, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {m.name} <span style={{ color: "#9ab8d8" }}>Lv.{m.level}</span>
-                      </span>
-                      <span style={{ fontSize: 8, fontWeight: 900, color: ROLE_COLOR[m.role ?? "member"], border: `1px solid ${ROLE_COLOR[m.role ?? "member"]}`, borderRadius: 4, padding: "1px 5px" }}>
-                        {ROLE_LABEL[m.role ?? "member"]}
-                      </span>
-                      {isLeader && !isMe && (
-                        <button style={btn("#c46a6a", "#fff")} onClick={() => p.onKickMember(m.id)}>EXPULSAR</button>
-                      )}
-                    </div>
-                    {!isMe && friendActions(m.name, isFriend)}
-                  </div>
-                );
-              })}
-              <button style={{ ...btn("#3a3a5a", "#c9c1ff"), width: "100%", marginTop: 4 }} onClick={p.onLeaveGuild}>SAIR DA GUILDA</button>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* AMIGOS */}
-      {sub === "amigos" && (
-        <div style={{ marginTop: 8 }}>
-          {safePartyMembers(p.party).length > 0 && (
-            <div style={{ background: "rgba(125,196,255,0.1)", border: "1px solid #7dc4ff", borderRadius: 8, padding: 6, marginBottom: 6 }}>
-              <div style={{ display: "flex", gap: 5, alignItems: "center", marginBottom: 4 }}>
-                <div style={{ flex: 1, minWidth: 0, fontSize: 9, fontWeight: 900, color: "#7dc4ff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  ⚔️ {p.party?.party.name ?? "MINHA PARTY"} ({safePartyMembers(p.party).length}/{PARTY_MAX})
-                </div>
-                <span style={{ fontSize: 8, color: p.partyOnlineMemberCount >= 2 ? "#7dd87d" : "#9ab8d8", fontWeight: 900 }}>
-                  ● {p.partyOnlineMemberCount} online
-                </span>
-              </div>
-              <div style={{
-                marginBottom: 5, padding: "4px 6px", borderRadius: 5,
-                background: p.partyRewardMultiplier > 1 ? "rgba(91,203,124,0.16)" : "rgba(8,20,40,0.5)",
-                color: p.partyRewardMultiplier > 1 ? "#b9f5c2" : "#9ab8d8", fontSize: 8.5, fontWeight: 900,
-              }}>
-                {p.partyRewardMultiplier > 1
-                  ? `✦ BÔNUS ATIVO: ×${p.partyRewardMultiplier.toFixed(1).replace(".", ",")} Ouro e EXP`
-                  : "Aguardando 2 membros online para ativar ×1,5 Ouro e EXP"}
-              </div>
-              {safePartyMembers(p.party).map((m) => {
-                const online = Math.abs(Date.now() - new Date(m.last_seen).getTime()) < 90_000;
-                return (
-                  <div key={m.player_id} style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 3 }}>
-                    <span style={{ flex: 1, minWidth: 0, fontSize: 10, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {m.player_id === p.party?.party.leader_id ? "👑 " : ""}{m.player_name} <span style={{ color: "#9ab8d8" }}>Lv.{m.level}</span>
-                    </span>
-                    <span title={online ? "Online" : "Ausente"} style={{ fontSize: 8, color: online ? "#7dd87d" : "#8b99ad" }}>●</span>
-                    {isPartyLeader && m.player_id !== p.myId && (
-                      <button style={btn("#9a9a9a", "#fff")} onClick={() => p.onPartyRemove(m.player_id)}>TIRAR</button>
-                    )}
-                  </div>
-                );
-              })}
-              {isPartyLeader && safePartyInvites(p.partyOutgoingInvites).length > 0 && (
-                <div style={{ background: "rgba(245,207,107,0.08)", border: "1px solid #f5cf6b", borderRadius: 8, padding: 6, marginTop: 4 }}>
-                  <div style={{ fontSize: 9, fontWeight: 900, color: "#f5cf6b", marginBottom: 4 }}>
-                    ✉️ CONVITES ENVIADOS · {safePartyInvites(p.partyOutgoingInvites).length}
-                  </div>
-                  {safePartyInvites(p.partyOutgoingInvites).map((inv) => (
-                    <div key={inv.id} style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 3 }}>
-                      <span style={{ flex: 1, minWidth: 0, fontSize: 10, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {inv.target_name}
-                      </span>
-                      <button style={btn("#c46a6a", "#fff")} onClick={() => p.onCancelPartyInvite(inv.id)}>CANCELAR</button>
-                    </div>
-                  ))}
-                  <div style={{ fontSize: 8, color: "#9ab8d8", marginTop: 2 }}>
-                    Cada convite pendente reserva uma das 5 vagas.
-                  </div>
-                </div>
-              )}
-              <button style={{ ...btn("#3a3a5a", "#e6ecff"), width: "100%", marginTop: 3 }} onClick={p.onLeaveParty}>SAIR DA PARTY</button>
-            </div>
-          )}
-          {!p.party && (
-            <div style={{ background: "rgba(125,196,255,0.08)", border: "1px solid rgba(125,196,255,0.45)", borderRadius: 8, padding: 7, marginBottom: 6, fontSize: 9, color: "#b9dfff" }}>
-              ⚔️ Party online: clique em outro jogador no mapa e escolha <b>JUNTAR À PARTY</b>. Com 2 jogadores online: ×1,5 Ouro e EXP; VIP: ×2,5.
-            </div>
-          )}
-          <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-            <input value={friendName} onChange={(e) => setFriendName(e.target.value)} placeholder="Username do amigo" style={inputStyle} />
-            <button style={btn("#f5cf6b")} onClick={() => { if (friendName.trim()) { p.onAddFriend(friendName.trim()); setFriendName(""); } }}>+ AMIGO</button>
+      <div className="guild-hero__copy">
+        <span className="guild-eyebrow">✦ CÍRCULO DE TREINADORES ✦</span>
+        <h2>{g ? g.name : "Sua guilda começa aqui"}</h2>
+        {g ? <>
+          <div className="guild-hero__meta"><span>Nível {g.level}</span><span>{g.members.length} membros</span><span>{p.party ? `Party ${p.party.members.length}/${PARTY_MAX}` : "Sem party"}</span></div>
+          <div className="guild-xp"><i style={{ width: `${Math.min(100, (g.xp / Math.max(1, 50 * Math.pow(1.55, g.level - 1))) * 100)}%` }} /></div>
+          <div className="guild-bonuses">
+            {bonus && <><span>+{Math.round(bonus.xp * 100)}% XP</span><span>+{Math.round(bonus.gold * 100)}% Ouro</span><span>+{Math.round(bonus.capture * 100)}% Captura</span></>}
           </div>
-          {safeFriends(p.friends).length === 0 ? (
-            <div style={{ fontSize: 10, color: "#8fb8dd", fontStyle: "italic", textAlign: "center", padding: 12 }}>
-              Nenhum amigo ainda. Adicione pelo username — depois clique nele para convidar, chamar pra party ou (em breve) trocar.
-            </div>
-          ) : (
-            safeFriends(p.friends).map((f) => {
-              const inParty = isInParty(p.party, f.name);
-              return (
-                <div key={f.name.toLowerCase()} style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(140,200,255,0.3)", borderRadius: 8, padding: 6, marginBottom: 4 }}>
-                  <div style={{ fontSize: 10, fontWeight: 900, color: "#fff" }}>
-                    💚 {f.name}
-                    {inParty && <span style={{ marginLeft: 6, fontSize: 8, color: "#7dc4ff" }}>⚔️ NA PARTY</span>}
-                  </div>
-                  {friendActions(f.name, true)}
-                </div>
-              );
-            })
-          )}
+        </> : <p>Crie uma guilda, convide amigos e desbloqueie bônus para todo o grupo.</p>}
+      </div>
+      {p.party && <div className="guild-hero__squad" aria-label={`Party ativa com ${p.party.members.length} membros`}>
+        <span className="guild-hero__squad-label">PARTY ATIVA</span>
+        <div className="guild-hero__squad-faces">
+          {p.party.members.slice(0, 3).map((member) => <Portrait key={member.player_id} name={member.player_name} image={partyPhoto(member)} size={30} ring={member.player_id === p.party?.party.leader_id ? "#f5cf6b" : "#7dc4ff"} />)}
+          {p.party.members.length > 3 && <b className="guild-hero__squad-more">+{p.party.members.length - 3}</b>}
         </div>
+        <strong className={p.partyRewardMultiplier > 1 ? "is-on" : ""}>
+          {p.partyRewardMultiplier > 1 ? `×${p.partyRewardMultiplier.toFixed(1).replace(".", ",")} Ouro e EXP` : "Bônus ao ficar online"}
+        </strong>
+      </div>}
+      <button type="button" className="guild-refresh" onClick={p.onRefresh} title="Atualizar guilda e party" aria-label="Atualizar guilda e party">↻</button>
+    </header>
+
+    <nav className="guild-tabs" aria-label="Seções da guilda">
+      {tabs.map((tab) => <button type="button" key={tab.id} className={sub === tab.id ? "is-on" : ""}
+        aria-pressed={sub === tab.id} onClick={() => { setSub(tab.id); setDungeonNotice(""); }}>
+        <span>{tab.icon}</span>{tab.label}<b>{tab.badge}</b>
+      </button>)}
+    </nav>
+
+    <div className="guild-body">
+      {!g && sub === "missoes" && (
+        <section className="guild-found">
+          <div className="guild-section-title"><span>🏰</span><h3>Fundar uma guilda</h3><small>5000 ouro</small></div>
+          <input value={newGuildName} onChange={(event) => setNewGuildName(event.target.value)} placeholder="Nome da guilda" maxLength={18} />
+          <div className="guild-elements">{GUILD_ELEMENTS.map((element) => <button type="button" key={element.id}
+            className={newGuildEl === element.id ? "is-on" : ""} onClick={() => setNewGuildEl(element.id)} title={element.label}>
+            <img src={element.image} alt={element.label} /></button>)}</div>
+          <button type="button" className="guild-btn guild-btn--green guild-btn--wide"
+            disabled={!newGuildName.trim()} onClick={() => { if (newGuildName.trim()) p.onCreateGuild(newGuildName.trim(), newGuildEl); }}>FUNDAR GUILDA</button>
+          <p className="guild-note">Sem guilda? As missões contam do mesmo jeito — o XP de guilda entra quando você entrar em uma.</p>
+        </section>
       )}
 
-      {/* CASAR (bloqueado) */}
-      {sub === "casar" && (
-        <div style={{ marginTop: 8, textAlign: "center", padding: 24, background: "rgba(0,0,0,0.35)", borderRadius: 10, border: "2px dashed rgba(150,150,255,0.35)" }}>
-          <div style={{ fontSize: 34 }}>💍</div>
-          <div style={{ fontSize: 12, fontWeight: 900, color: "#c9c1ff", marginTop: 6 }}>CASAMENTO EM BREVE</div>
-          <div style={{ fontSize: 9, color: "#8fb8dd", marginTop: 4 }}>Cerimônia, alianças e bônus de casal chegam na próxima fase. 🔒</div>
+      {sub === "missoes" && <>
+        <div className="guild-section-title"><span>📋</span><h3>Missões da guilda</h3><small>{p.claimedMissions.length}/{GUILD_MISSIONS.length} resgatadas</small></div>
+        <div className="guild-missions">{GUILD_MISSIONS.map((mission) => {
+          const current = Math.min(mission.target, p.missionProgress[mission.id] ?? 0);
+          const done = current >= mission.target;
+          const claimed = p.claimedMissions.includes(mission.id);
+          return <article key={mission.id} className={`guild-mission${done ? " is-done" : ""}`}>
+            <span className="guild-mission__icon">{mission.icon}</span>
+            <div className="guild-mission__copy"><strong>{mission.title}</strong><small>{mission.desc}</small>
+              <div className="guild-meter"><i style={{ width: `${(current / mission.target) * 100}%` }} /></div>
+              <span>{current}/{mission.target} · +{mission.rewardGold} ouro{mission.rewardCrystals ? ` · +${mission.rewardCrystals} 💎` : ""} · +{mission.rewardGuildXp} XP</span>
+            </div>
+            <button type="button" className="guild-btn guild-btn--green" disabled={!done || claimed} onClick={() => p.onClaimMission(mission)}>
+              {claimed ? "✓ RESGATADO" : done ? "RESGATAR" : "EM CURSO"}
+            </button>
+          </article>;
+        })}</div>
+      </>}
+
+      {sub === "membros" && <>
+        {safeGuildInvites(p.invites).length > 0 && <section className="guild-invite-box">
+          <div className="guild-section-title"><span>🏰</span><h3>Convites de guilda</h3><small>{safeGuildInvites(p.invites).length}</small></div>
+          {safeGuildInvites(p.invites).map((invite) => <div className="guild-invite-row" key={invite.id}>
+            <span><b>{invite.guild_name}</b> <small>de {invite.from_username}</small></span>
+            <button type="button" className="guild-btn guild-btn--green" onClick={() => p.onAcceptInvite(invite)}>ENTRAR</button>
+            <button type="button" className="guild-btn guild-btn--muted" onClick={() => p.onDeclineInvite(invite.id)}>X</button>
+          </div>)}
+        </section>}
+        {safePartyInvites(p.partyInvites).length > 0 && <section className="guild-invite-box">
+          <div className="guild-section-title"><span>✉️</span><h3>Convites de party</h3></div>
+          {safePartyInvites(p.partyInvites).map((invite) => <div className="guild-invite-row" key={invite.id}>
+            <span><b>{invite.party_name}</b> <small>de {invite.from_name}</small></span>
+            <button type="button" className="guild-btn guild-btn--green" onClick={() => p.onAcceptPartyInvite(invite)}>ACEITAR</button>
+            <button type="button" className="guild-btn guild-btn--muted" onClick={() => p.onDeclinePartyInvite(invite.id)}>X</button>
+          </div>)}
+        </section>}
+        {!g ? <div className="guild-empty">
+          <span aria-hidden="true">🏰</span><strong>Sua guilda ainda não existe.</strong>
+          <p>Crie uma guilda ou aceite um convite acima.</p>
+          <button type="button" className="guild-btn guild-btn--green" onClick={() => setSub("missoes")}>CRIAR GUILDA</button>
+        </div> : <>
+          <div className="guild-input-row"><input value={inviteName} onChange={(event) => setInviteName(event.target.value)} placeholder="Username para convidar" />
+            <button type="button" className="guild-btn guild-btn--green" onClick={() => { if (inviteName.trim()) { p.onInviteUsername(inviteName.trim()); setInviteName(""); } }}>CONVIDAR</button></div>
+          <div className="guild-members">{g.members.map((member) => {
+            const isMe = member.id === p.myId;
+            const isFriend = safeFriends(p.friends).some((friend) => friend.name.toLowerCase() === member.name.toLowerCase());
+            return <article key={member.id} className="guild-member">
+              <Portrait name={member.name} image={memberPhoto(member)} size={52} ring={ROLE_COLOR[member.role ?? "member"]} />
+              <div className="guild-member__copy"><strong>{member.name} {isMe && <small>(você)</small>}</strong>
+                <span>Nv. {member.level} <i className="guild-role" style={{ color: ROLE_COLOR[member.role ?? "member"] }}>{ROLE_LABEL[member.role ?? "member"]}</i></span>
+                {!isMe && friendActions(member.name, isFriend)}
+              </div>
+              {isLeader && !isMe && <button type="button" className="guild-btn guild-btn--rose" onClick={() => p.onKickMember(member.id)}>EXPULSAR</button>}
+            </article>;
+          })}</div>
+          <button type="button" className="guild-btn guild-btn--muted guild-btn--wide" onClick={p.onLeaveGuild}>SAIR DA GUILDA</button>
+        </>}
+      </>}
+
+      {sub === "party" && <section className="guild-party">
+        <div className="guild-section-title"><span>⚔️</span><h3>{p.party?.party.name ?? "Sua party"}</h3><small>{p.party ? `${partyOnline}/${p.party.members.length} online` : "Até 5 treinadores"}</small></div>
+        <div className={`guild-party-bonus${p.partyRewardMultiplier > 1 ? " is-on" : ""}`}>
+          <span className="guild-party-bonus__icon">✦</span>
+          <div><strong>{p.partyRewardMultiplier > 1 ? `Bônus ativo ×${p.partyRewardMultiplier.toFixed(1).replace(".", ",")}` : "Bônus de party"}</strong>
+            <small>{p.partyRewardMultiplier > 1 ? "Ouro e EXP para todos os membros online." : "Com 2 membros online: ×1,5 Ouro e EXP. Com VIP: ×2,5."}</small></div>
         </div>
-      )}
+        {!p.party ? <div className="guild-empty">
+          <span aria-hidden="true">🫧</span><strong>Sua party está esperando.</strong>
+          <p>Clique em outro jogador no mapa e escolha <b>JUNTAR À PARTY</b>. Até 5 amigos podem entrar.</p>
+        </div> : <>
+          <div className="guild-party-list">{p.party.members.map((member) => {
+            const online = Math.abs(Date.now() - new Date(member.last_seen).getTime()) < 90_000;
+            const leader = member.player_id === p.party?.party.leader_id;
+            return <article key={member.player_id} className="guild-party-member">
+              <Portrait name={member.player_name} image={partyPhoto(member)} size={48} online={online} ring={leader ? "#f5cf6b" : "#7dc4ff"} />
+              <div className="guild-party-member__copy"><strong>{leader ? "👑 " : ""}{member.player_name}{member.player_id === p.myId && <small> (você)</small>} <small>Nv. {member.level}</small></strong>
+                <span>{online ? "● online" : "● ausente"}{member.map_id ? ` · ${publicMapName(member.map_id)}` : ""}</span></div>
+              {isPartyLeader && member.player_id !== p.myId && <button type="button" className="guild-btn guild-btn--muted" onClick={() => p.onPartyRemove(member.player_id)}>TIRAR</button>}
+            </article>;
+          })}</div>
+          {isPartyLeader && safePartyInvites(p.partyOutgoingInvites).length > 0 && <div className="guild-invite-box">
+            <div className="guild-section-title"><span>✉️</span><h3>CONVITES ENVIADOS</h3><small>{safePartyInvites(p.partyOutgoingInvites).length}</small></div>
+            {safePartyInvites(p.partyOutgoingInvites).map((invite) => <div className="guild-invite-row" key={invite.id}>
+              <span>{invite.target_name}</span><button type="button" className="guild-btn guild-btn--rose" onClick={() => p.onCancelPartyInvite(invite.id)}>CANCELAR</button>
+            </div>)}
+            <p className="guild-note">Cada convite pendente reserva uma das 5 vagas.</p>
+          </div>}
+          <button type="button" className="guild-btn guild-btn--muted guild-btn--wide" onClick={p.onLeaveParty}>{isPartyLeader ? "DISSOLVER PARTY" : "SAIR DA PARTY"}</button>
+        </>}
+      </section>}
+
+      {sub === "salas" && <section className="guild-dungeons">
+        <div className="guild-section-title"><span>🗝️</span><h3>Salas da dungeon</h3><small>Mapa Mundi · em breve</small></div>
+        <p className="guild-note">As salas farão parte do Mapa Mundi. Você já pode montar o convite da party; a entrada ainda está bloqueada.</p>
+        <div className="guild-room-grid">{ROOMS.map((room) => <article className="guild-room" key={room.id}>
+          <div className="guild-room__art"><img src={room.image} alt="" draggable={false} /><span>{room.tag}</span></div>
+          <div className="guild-room__copy"><strong>{room.name}</strong><p>{room.desc}</p>
+            <div className="guild-room__meta"><span>⏱ 30 min</span><span>⚡ 20 energia</span><span>✦ {room.reward}</span></div>
+          </div>
+          <div className="guild-room__actions">
+            <button type="button" className="guild-btn guild-btn--blue" disabled={!p.party} onClick={() => inviteDungeon(room)}>CONVIDAR PARTY</button>
+            <button type="button" className="guild-btn guild-btn--muted" disabled title="Entrada em breve">ENTRAR · EM BREVE</button>
+          </div>
+        </article>)}</div>
+        {dungeonNotice && <p className="guild-dungeon-notice" role="status">✦ {dungeonNotice}</p>}
+      </section>}
+
+      {sub === "amigos" && <section className="guild-friends">
+        <div className="guild-section-title"><span>💚</span><h3>Amigos</h3><small>{p.friends.length}</small></div>
+        <div className="guild-input-row"><input value={friendName} onChange={(event) => setFriendName(event.target.value)} placeholder="Username do amigo" />
+          <button type="button" className="guild-btn guild-btn--gold" onClick={() => { if (friendName.trim()) { p.onAddFriend(friendName.trim()); setFriendName(""); } }}>+ AMIGO</button></div>
+        {safeFriends(p.friends).length === 0 ? <div className="guild-empty">Nenhum amigo ainda. Adicione pelo username e depois convide para a guilda ou party.</div>
+          : <div className="guild-friends-list">{safeFriends(p.friends).map((friend) => <article key={friend.name.toLowerCase()} className="guild-friend">
+            <Portrait name={friend.name} image={p.profilePhotos?.[friend.name.toLowerCase()]} size={42} ring={isInParty(p.party, friend.name) ? "#7dc4ff" : "#7dd87d"} />
+            <div className="guild-friend__copy"><strong>💚 {friend.name}</strong>{isInParty(p.party, friend.name) && <small>⚔️ na party</small>}</div>
+            {friendActions(friend.name, true)}
+          </article>)}</div>}
+      </section>}
     </div>
-  );
+    <footer className="guild-footer"><span>✦ {p.myName} · Nv. {p.myLevel}</span><span>{g ? `${g.name} · ${g.members.length} membros` : "Sem guilda"} · {p.party ? "Party ativa" : "Sem party"}</span></footer>
+  </div>;
 }
