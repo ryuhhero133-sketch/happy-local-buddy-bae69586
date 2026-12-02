@@ -50,7 +50,7 @@ Cada etapa mostra o ícone do **Cristal Vermelho** e o valor projetado: **+200**
 ## Forja de Stones e mercado
 
 - **Mercado:** a moeda Safira foi substituída por **Cristal Vermelho** (`redcrystal`); a oferta antiga em Safira foi devolvida ao vendedor. Ouro e Cristal azul continuam.
-- **Forja de Stones:** 10 stones iguais + 5 Cristais Vermelhos + 1 Cristal Roxo, com 60% de sucesso. O resultado é outra Stone elemental aleatória; falha também consome os materiais. A aba **Fusão** fica no livro de missões.
+- **Forja de Stones:** 10 stones iguais + 5 Cristais Vermelhos + 1 Cristal Roxo, com 60% de sucesso. O resultado é outra Stone elemental aleatória; falha também consome os materiais. O botão **Forja** do menu abre a tela; a aba **Fusão** do livro continua como atalho.
 
 ## Os mapas das 20 capturas antigas
 

@@ -14,7 +14,7 @@ Na conta de prévia, a Main Quest agora mostra **Caçadores do Brilho**: 20 capt
 
 Cada missão concluída libera um Baú Verde (Épico a cada quarta missão) e credita 200 Cristais Vermelhos com VIP ativo, ou 25 sem VIP. O sorteio do baú acontece no servidor, com Master Ball a 3%. O primeiro objetivo de cada mapa exige o **Selo do mato** (2% por abate, item existente e próprio do mapa). [Alvos, selos, chances e limites](shiny-main-quest.md).
 
-O ícone do Cristal Vermelho aparece nas etapas e no resumo de recompensas. A aba **Fusão** do livro de missões usa 10 stones + 5 Cristais Vermelhos + 1 Cristal Roxo para tentar outra Stone (60%). O Mercado passou a usar Cristal Vermelho no lugar de Safira.
+O ícone do Cristal Vermelho aparece nas etapas e no resumo de recompensas. O botão **Forja** do menu (e a aba **Fusão** do livro) usa 10 stones + 5 Cristais Vermelhos + 1 Cristal Roxo para tentar outra Stone (60%). O Mercado passou a usar Cristal Vermelho no lugar de Safira.
 
 A saga original, seus diálogos/recompensas, as 20 capturas antigas e os quatro baús antigos continuam intactos. O adapter anterior permanece para regressão. A única alteração global de balanceamento é o teto de captura de mítico para shinies nos mapas GBA, nos modos manual e automático; spawn, farm, capturas normais e Master Ball garantida não mudam.
 

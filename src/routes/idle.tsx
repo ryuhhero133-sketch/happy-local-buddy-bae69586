@@ -7,6 +7,7 @@ import {
   type ShinyQuestResult, type ShinyQuestState, type ShinyQuestStatus, type ShinyQuestReceipt,
 } from "@/game/shinyMainQuest";
 import { attemptStoneFusion, STONE_FUSION_META, type StoneFusionId, type StoneFusionResult } from "@/game/stoneFusion";
+import { StoneFusionForge } from "@/components/quests/StoneFusionForge";
 import { MAIN_QUEST_SEAL_DROP_CHANCE, MAIN_QUEST_SEALS, canDropMainQuestSeal, mainQuestSealForMap } from "@/game/mainQuestSeals";
 import { GameRestartPrompt } from "@/components/GameRestartPrompt";
 import { ClientUpdateGate } from "@/components/ClientUpdateGate";
@@ -5365,6 +5366,18 @@ const confirmName = () => {
   const [emeraldEggHudOpen, setEmeraldEggHudOpen] = useState(false);
 
   // --- RPG MODULAR WINDOWS ---
+  const [stoneForgeOpen, setStoneForgeOpen] = useState(false);
+  useEffect(() => {
+    if (!stoneForgeOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setStoneForgeOpen(false); };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [stoneForgeOpen]);
   const [forgeWindowOpen, setForgeWindowOpen] = useState(() => {
     if (typeof window === "undefined") return true;
     const saved = localStorage.getItem("rubym.forge.open");
@@ -21341,7 +21354,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
         }}
         onCapture={() => { playClick(); setIdle((state) => ({ ...state, autoBattle: { ...(state.autoBattle ?? { enabled: true, preferredBall: "auto", captureHpPct: 1 }), useBall: !(state.autoBattle?.useBall ?? true) } })); }}
         targetsOpen={hudTargetsOpen} onTargets={() => setHudTargetsOpen((open) => !open)}
-        onForge={() => { playClick(); setForgeWindowOpen(true); setForgeMinimized(false); setForgeShowOrbit(false); }}
+        onForge={() => { playClick(); setStoneForgeOpen(true); setForgeWindowOpen(false); setForgeMinimized(true); setForgeShowOrbit(false); }}
         onSave={() => { void tryManualCloudSave(); }} onShop={() => { playClick(); setCashShopOpen(true); }} onGuild={() => setTab("guilda")}
         onCode={() => { setCodeOpen(true); setCodeMsg(null); }}
         mountActive={(idle.mountUntil ?? 0) > now}
@@ -29533,6 +29546,17 @@ onClick={(e) => {
           </span>
         </button>
       )}
+      {stoneForgeOpen && createPortal(
+        <div className="sf-modal-backdrop" role="presentation"
+          onClick={(event) => { if (event.target === event.currentTarget) setStoneForgeOpen(false); }}>
+          <div className="sf-modal" role="dialog" aria-modal="true" aria-label="Forja de Stones">
+            <button type="button" className="sf-modal__close" aria-label="Fechar Forja de Stones"
+              onClick={() => setStoneForgeOpen(false)}>×</button>
+            <StoneFusionForge items={idle.items} onFuse={fuseStones} />
+          </div>
+        </div>,
+        document.body,
+      )}
       <div
         className={forgeMinimized ? "revo-legacy-forge-orb" : "revo-forge-window"}
         onMouseDown={(e) => {
@@ -29569,7 +29593,7 @@ onClick={(e) => {
           zIndex: 4000,
           cursor: "grab",
           transition: "none",
-          display: "block",
+          display: "none",
         }}
       >
         {forgeMinimized ? (

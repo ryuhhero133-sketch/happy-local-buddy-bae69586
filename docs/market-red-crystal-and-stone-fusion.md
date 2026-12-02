@@ -14,7 +14,7 @@ Migração: `supabase/migrations/20261202112635_market_red_crystal_currency.sql`
 
 ## Forja de Stones
 
-Aba **Fusão** do livro de missões (`QuestBookPanel`).
+O botão **Forja** do menu agora abre esta forja; a aba **Fusão** do livro de missões (`QuestBookPanel`) continua como atalho para a mesma tela. A antiga Forja Mística foi removida da interface.
 
 | Entrada | Custo |
 |---|---|

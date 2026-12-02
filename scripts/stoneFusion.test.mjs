@@ -77,6 +77,11 @@ test("UI da forja usa imagens existentes, acessibilidade e movimento reduzido", 
   assert.match(questPanel, /id: "fusion"/);
   assert.match(questPanel, /StoneFusionForge/);
   assert.match(questPanel, /onFuseStone/);
+  const idle = read("src/routes/idle.tsx");
+  assert.match(idle, /onForge=\{\(\) => \{ playClick\(\); setStoneForgeOpen\(true\)/);
+  assert.match(idle, /className="sf-modal-backdrop"/);
+  assert.match(idle, /<StoneFusionForge items=\{idle\.items\} onFuse=\{fuseStones\}/);
+  assert.match(css, /\.sf-modal__close/);
   assert.match(component, /aria-live="polite"/);
   assert.match(component, /aria-pressed/);
   assert.match(component, /cristal-purple/);
