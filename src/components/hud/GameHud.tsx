@@ -39,7 +39,7 @@ export type GameHudProps = {
   icons: Record<HudTab | "ball" | "crystal" | "ruby" | "potion", string>;
   forgeNotification: boolean; onTab: (tab: HudTab) => void; onProfile: () => void;
   onMap: () => void; onEvents: () => void; onBigMap: () => void; onSettings: () => void; onCombatSettings: () => void; onRank: () => void;
-  onQuests: () => void; onParty?: () => void; onClaimQuest: (id: string) => void; onAuto: () => void;
+  onQuests: () => void; onClaimQuest: (id: string) => void; onAuto: () => void;
   onAutoHeal: () => void; autoHealEnabled: boolean; autoHealThreshold: number; potionCount?: number;
   /** Ação contextual de Epic Plant — aparece ao tocar a zona vermelha no ARV. */
   epicPlantPrompt?: boolean;

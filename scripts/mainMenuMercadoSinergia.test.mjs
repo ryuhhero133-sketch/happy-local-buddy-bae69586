@@ -11,6 +11,9 @@ test("Mercado e Sinergia ficam na grade principal do menu", () => {
   assert.match(items, /label: "Sinergia", icon: iconSinergia/);
   assert.match(items, /label: "Mercado".*x: 50, y: 79\.5/);
   assert.match(items, /label: "Sinergia".*x: 77\.5, y: 79\.5/);
+  assert.match(items, /label: "Status", icon: iconStatus/);
+  assert.match(items, /label: "Status".*hud\.onProfile/);
+  assert.doesNotMatch(items, /label: "Party"/);
   assert.doesNotMatch(items, /label: "Configurações"/);
   assert.doesNotMatch(items, /label: "Perfil"/);
 });
@@ -27,7 +30,8 @@ test("Mercado e Sinergia saem da lista de extras para não duplicar", () => {
 test("o menu usa os novos ícones de Mercado e Sinergia", () => {
   assert.match(menu, /import iconMercado from "@\/ambiente\/aba\/men ic\/Mercado\.webp"/);
   assert.match(menu, /import iconSinergia from "@\/ambiente\/aba\/men ic\/Sinergia\.webp"/);
-  assert.doesNotMatch(menu, /Opções\.webp|Perfil\.webp|Markt\.webp/);
+  assert.match(menu, /import iconStatus from "@\/ambiente\/aba\/men ic\/Perfil\.webp"/);
+  assert.doesNotMatch(menu, /Opções\.webp|Markt\.webp/);
 
   for (const file of ["src/ambiente/aba/men ic/Mercado.webp", "src/ambiente/aba/men ic/Sinergia.webp"]) {
     const stat = statSync(new URL(`../${file}`, import.meta.url));

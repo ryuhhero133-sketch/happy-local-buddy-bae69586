@@ -323,6 +323,7 @@ import { ElementalSynergyScreen } from "@/components/ElementalSynergyScreen";
 import { CRYSTAL_MAX_LEVEL, CRYSTAL_NODES, CRYSTAL_TIER_NODES, crystalBonuses, crystalCost, crystalTierBonuses, crystalTierCost, type CrystalElement, type CrystalNetwork, type CrystalTier, type CrystalTiers } from "@/game/elementalNetwork";
 import synergyDockIcon from "@/assets/synergy2/c-core.webp";
 import { GuildPanel, type GuildSubTab } from "@/components/GuildPanel";
+import { StatusOverlay } from "@/components/StatusOverlay";
 import { QuestBookPanel } from "@/components/QuestBookPanel";
 import type { Guild, GuildElement } from "@/game/guild";
 import { guildImageFor } from "@/game/guild";
@@ -2724,15 +2725,15 @@ const ALL_BALLS: ShopBall[] = [
 
 type ShopBook = { id: "book_atk" | "book_def" | "book_atk_purple" | "book_def_purple" | "book_atk_gold" | "book_def_gold" | "book_exp" | "book_exp_big" | "book_exp_max" | "book_vip" | "book_vip_30" | "book_vip_60" | "orb_xp_minor" | "orb_xp_major" | "orb_xp_supreme" | "orb_team"; name: string; desc: string; price: number; img: string; currency?: "crystals" | "gold"; priceGold?: number };
 const SHOP_BOOKS: ShopBook[] = [
-  { id: "book_atk", name: "Livro de Ataque", desc: "Use em 'Melhorias' (+3% dano)", price: 100, img: bookAtkImg },
-  { id: "book_def", name: "Livro de Defesa", desc: "Use em 'Melhorias' (-3% dano)",  price: 100, img: bookDefImg },
+  { id: "book_atk", name: "Livro de Ataque", desc: "Ative no Status (+10% dano permanente)", price: 100, img: bookAtkImg },
+  { id: "book_def", name: "Livro de Defesa", desc: "Ative no Status (-10% dano recebido)",  price: 100, img: bookDefImg },
 
   
-  { id: "book_atk_purple", name: "Livro de Ataque Arcano", desc: "Use em 'Melhorias' (+8% dano)", price: 350, img: bookAtkImg, currency: "crystals" },
-  { id: "book_def_purple", name: "Livro de Defesa Arcana", desc: "Use em 'Melhorias' (-8% dano)",  price: 350, img: bookDefImg, currency: "crystals" },
+  { id: "book_atk_purple", name: "Livro de Ataque Arcano", desc: "Ative no Status (+8% dano · também em Melhorias)", price: 350, img: bookAtkImg, currency: "crystals" },
+  { id: "book_def_purple", name: "Livro de Defesa Arcana", desc: "Ative no Status (-8% dano · também em Melhorias)",  price: 350, img: bookDefImg, currency: "crystals" },
 
-  { id: "book_atk_gold", name: "Tratado de Guerra Real", desc: "Use em 'Melhorias' (+15% dano)", price: 1200, img: bookAtkImg, currency: "crystals" },
-  { id: "book_def_gold", name: "Tratado de Defesa Real", desc: "Use em 'Melhorias' (-15% dano)",  price: 1200, img: bookDefImg, currency: "crystals" },
+  { id: "book_atk_gold", name: "Tratado de Guerra Real", desc: "Ative no Status (+15% dano · também em Melhorias)", price: 1200, img: bookAtkImg, currency: "crystals" },
+  { id: "book_def_gold", name: "Tratado de Defesa Real", desc: "Ative no Status (-15% dano · também em Melhorias)",  price: 1200, img: bookDefImg, currency: "crystals" },
 
 
   { id: "book_exp", name: "Livro de EXP",    desc: "+30% EXP em batalhas por 1 hora",   price: 30, img: bookExpImg },
@@ -14372,8 +14373,8 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
         const critAsc = (leader.ascensionStats as Record<string, number> | undefined)?.crit ?? 0;
         const critChance = Math.min(0.6, 0.05 + leader.level * 0.003 + critAsc * 0.005);
         const isCrit = Math.random() < critChance;
-        // Pokémon selvagens têm 50% de resistência ao bônus do Livro de Ataque (balanceamento anti-stack)
-        const atkBookEffective = idle.buffs.atk * 0.5;
+        // ⚔️ Bônus do Livro de Ataque aplicado integralmente: +10% por livro (antes era cortado pela metade).
+        const atkBookEffective = idle.buffs.atk;
         // ⚖️ REGION SYNC — dano usa nível efetivo da região (nível real intacto)
         const syncDmg = regionSyncFor(leader.level, idle.currentMap);
         const effAtkLv = syncDmg.synced ? syncDmg.effLv : leader.level;
@@ -16699,20 +16700,18 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       pushChat(`Você usou Revive (+HP cheio).`, "cap");
     } else if (id === "key") {
       pushChat(`Guarde as Chaves para trocar no Mercado.`, "info");
-    } else if (id === "book_atk") {
-      const gain = 0.10 * useQty;
-      setIdle((s) => ({ ...s, items: { ...s.items, [id]: have - useQty }, buffs: { ...s.buffs, atk: s.buffs.atk + gain } }));
+    } else if (id === "book_atk" || id === "book_atk_purple" || id === "book_atk_gold") {
+      const perBook = id === "book_atk" ? 0.10 : id === "book_atk_purple" ? 0.08 : 0.15;
+      const gain = perBook * useQty;
+      setIdle((s) => ({ ...s, items: { ...s.items, [id]: Math.max(0, (s.items[id] ?? 0) - useQty) }, buffs: { ...s.buffs, atk: s.buffs.atk + gain } }));
       pushFxAt(trainerPos.x, trainerPos.y - 40, `ATK +${Math.round(gain*100)}%`, "capture");
-      pushChat(`Usou ${useQty}× Livro de Ataque (+${Math.round(gain*100)}% dano permanente).`, "cap");
-    } else if (id === "book_def") {
-      const gain = 0.10 * useQty;
-      setIdle((s) => ({ ...s, items: { ...s.items, [id]: have - useQty }, buffs: { ...s.buffs, def: s.buffs.def + gain } }));
+      pushChat(`Usou ${useQty}× ${id === "book_atk" ? "Livro de Ataque" : id === "book_atk_purple" ? "Livro de Ataque Arcano" : "Tratado de Guerra Real"} (+${Math.round(gain*100)}% dano permanente).`, "cap");
+    } else if (id === "book_def" || id === "book_def_purple" || id === "book_def_gold") {
+      const perBook = id === "book_def" ? 0.10 : id === "book_def_purple" ? 0.08 : 0.15;
+      const gain = perBook * useQty;
+      setIdle((s) => ({ ...s, items: { ...s.items, [id]: Math.max(0, (s.items[id] ?? 0) - useQty) }, buffs: { ...s.buffs, def: s.buffs.def + gain } }));
       pushFxAt(trainerPos.x, trainerPos.y - 40, `DEF +${Math.round(gain*100)}%`, "capture");
-      pushChat(`Usou ${useQty}× Livro de Defesa (-${Math.round(gain*100)}% dano recebido).`, "cap");
-    } else if (id === "book_atk_purple" || id === "book_def_purple" || id === "book_atk_gold" || id === "book_def_gold") {
-      pushChat(`Estes livros são usados na aba "Melhorias" para evoluir sua conta permanentemente.`, "info");
-
-
+      pushChat(`Usou ${useQty}× ${id === "book_def" ? "Livro de Defesa" : id === "book_def_purple" ? "Livro de Defesa Arcana" : "Tratado de Defesa Real"} (-${Math.round(gain*100)}% dano recebido permanente).`, "cap");
     } else if (id === "book_exp" || id === "book_exp_big" || id === "book_exp_max") {
       const add = id === "book_exp" ? 0.30 : id === "book_exp_big" ? 0.50 : 1.00;
       const pct = Math.round(add * 100);
@@ -21358,7 +21357,6 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
         targetsOpen={hudTargetsOpen} onTargets={() => setHudTargetsOpen((open) => !open)}
         onForge={() => { playClick(); setStoneForgeOpen(true); setForgeWindowOpen(false); setForgeMinimized(true); setForgeShowOrbit(false); }}
         onSave={() => { void tryManualCloudSave(); }} onShop={() => { playClick(); setCashShopOpen(true); }} onGuild={() => { playClick(); setGuildInitialSub("missoes"); setGuildPanelNonce((value) => value + 1); setTab("guilda"); }}
-        onParty={() => { playClick(); setGuildInitialSub("party"); setGuildPanelNonce((value) => value + 1); setTab("guilda"); }}
         onCode={() => { setCodeOpen(true); setCodeMsg(null); }}
         mountActive={(idle.mountUntil ?? 0) > now}
         mountOn={!!idle.mountOn && (idle.mountUntil ?? 0) > now}
@@ -32781,135 +32779,33 @@ onClick={(e) => {
         );
       })()}
 
-      {/* ===== Card do TREINADOR (abre clicando na foto de perfil do HUD) ===== */}
-      {trainerCardOpen && (() => {
-        const lv = idle.trainerLevel ?? 1;
-        const xp = Math.floor(idle.trainerXp ?? 0);
-        const need = trainerXpToNext(lv);
-        const pct = Math.max(0, Math.min(100, (xp / Math.max(1, need)) * 100));
-        const missing = Math.max(0, need - xp);
-        return (
-          <div
-            onClick={(e) => { if (e.target === e.currentTarget) setTrainerCardOpen(false); }}
-            style={{
-              position: "fixed", inset: 0, zIndex: 9999,
-              background: "rgba(2,6,16,0.72)", backdropFilter: "blur(3px)",
-              display: "grid", placeItems: "center", padding: 16,
-            }}
-          >
-            <div style={{
-              width: "min(430px, 94vw)",
-              background: "linear-gradient(180deg, #0d1830 0%, #070d1d 100%)",
-              border: "2px solid rgba(255,214,80,0.55)", borderRadius: 14,
-              boxShadow: "0 18px 50px rgba(0,0,0,0.7), 0 0 26px rgba(255,214,80,0.22)",
-              overflow: "hidden",
-              animation: "evt-slide 220ms cubic-bezier(.2,.9,.3,1.2)",
-            }}>
-              {/* Cabeçalho */}
-              <div style={{
-                display: "flex", alignItems: "center", justifyContent: "space-between",
-                padding: "10px 14px",
-                background: "linear-gradient(180deg, rgba(255,214,80,0.16), rgba(255,214,80,0.02))",
-                borderBottom: "1px solid rgba(255,214,80,0.4)",
-              }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: 16 }}>🎖️</span>
-                  <span style={{ fontWeight: 900, fontSize: 14, letterSpacing: 2, color: "#ffe9a8" }}>TREINADOR</span>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <img src={ballPokeImg} alt="" width={18} height={18} style={{ imageRendering: "pixelated" }} />
-                  <span style={{ fontWeight: 900, fontSize: 11, letterSpacing: 1.5, color: "#9fd8ff" }}>IDLEMON REVO</span>
-                </div>
-                <button
-                  onClick={() => { playClick(); setTrainerCardOpen(false); }}
-                  title="Fechar (Esc)"
-                  style={{
-                    background: "rgba(255,214,80,0.12)", border: "1px solid rgba(255,214,80,0.4)",
-                    color: "#ffe9a8", cursor: "pointer", fontSize: 15, width: 30, height: 30,
-                    borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
-                  }}
-                >✕</button>
-              </div>
-              {/* Corpo */}
-              <div style={{ display: "grid", gridTemplateColumns: "104px 1fr", gap: 12, padding: 14, alignItems: "center" }}>
-                <div style={{
-                  width: 104, height: 104, borderRadius: 12, overflow: "hidden",
-                  border: "2px solid rgba(255,214,80,0.7)", background: "#0a1322",
-                  boxShadow: "0 0 14px rgba(255,214,80,0.35)",
-                }}>
-                  <img src={skinPhotoOf(skinId) ?? trainerSheet} alt="Treinador" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 900, fontSize: 18, color: "#fff", textShadow: "1px 1px 0 #000", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {identity?.name ?? "Treinador"}
-                  </div>
-                  <div style={{ fontSize: 12, color: "#9fb4ff", fontWeight: 700, marginTop: 1 }}>
-                    {guild?.name ? (
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                        {guildImageFor(guild.element) && <img src={guildImageFor(guild.element)!} alt="" width={16} height={16} />}
-                        ★ {guild.name}
-                      </span>
-                    ) : "Viajante de Revo Emerald"}
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
-                    <span style={{
-                      fontSize: 11, fontWeight: 900, color: "#0d1830",
-                      background: "linear-gradient(180deg,#ffe9a8,#f5b301)",
-                      borderRadius: 8, padding: "3px 8px", whiteSpace: "nowrap",
-                      boxShadow: "0 0 10px rgba(255,214,80,0.5)",
-                    }}>Nível {lv}</span>
-                    {(idle.trainerStars ?? 0) > 0 && <span title="Estrelas permanentes da jornada" style={{ color: "#ffe095", fontSize: 13, whiteSpace: "nowrap" }}>{"★".repeat(Math.min(7, idle.trainerStars ?? 0))}</span>}
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 10.5, fontWeight: 800, color: "#dbe6fa", whiteSpace: "nowrap" }}>
-                        XP {xp.toLocaleString("pt-BR")} / {need.toLocaleString("pt-BR")}
-                      </div>
-                      <div style={{
-                        height: 10, marginTop: 3, borderRadius: 999, overflow: "hidden",
-                        background: "rgba(0,0,0,0.6)", border: "1px solid rgba(110,175,255,0.4)",
-                        boxShadow: "inset 0 1px 3px rgba(0,0,0,0.6)",
-                      }}>
-                        <div style={{
-                          width: `${pct}%`, height: "100%",
-                          background: "linear-gradient(90deg, #3b82f6, #67c7f5)",
-                          boxShadow: "0 0 10px rgba(90,160,255,0.9)",
-                          transition: "width 300ms",
-                        }} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              {/* Rodapé */}
-              <div style={{ padding: "0 14px 14px", textAlign: "center" }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: "#ffd94d", textShadow: "1px 1px 0 #000" }}>
-                  {missing > 0
-                    ? `Faltam ${missing.toLocaleString("pt-BR")} XP para o Nv. ${lv + 1} (${Math.round(pct)}%)`
-                    : "Pronto para subir de nível!"}
-                </div>
-                <div style={{ fontSize: 11.5, color: "#c8d6f2", fontStyle: "italic", marginTop: 6, lineHeight: 1.4 }}>
-                  "Cada batalha é um passo a mais para o seu sonho!"
-                </div>
-                <div style={{ marginTop: 12, padding: 10, border: "1px solid #bda24a", borderRadius: 8, color: "#ffe9a8" }}>
-                  <strong>🌙 Farm Offline · VIP GOLD</strong>
-                  <p style={{ fontSize: 11, margin: "6px 0", lineHeight: 1.5 }}>
-                    Até 4 horas com o jogo fechado. Batalhe por 30s para medir seu ritmo e salve antes de sair.
-                    Ao voltar, veja ouro, itens e XP do treinador e do líder.
-                  </p>
-                  <button type="button" disabled={offlineFarmBusy || (!idle.offlineFarm?.active && vipTierOf(idle.buffs?.goldMult, idle.buffs?.goldMultUntil).tier !== "vip60")}
-                    onClick={() => void toggleOfflineFarm()}
-                    style={{ padding: 8, borderRadius: 6, background: "#ffd94d", color: "#241a05", cursor: "pointer", fontWeight: 900 }}>
-                    {offlineFarmBusy ? "Salvando…" : idle.offlineFarm?.active ? "Desativar Farm Offline" : "Ativar Farm Offline"}
-                  </button>
-                  {idle.offlineFarm?.lastReport && <button type="button"
-                    onClick={() => setOfflineFarmReport(idle.offlineFarm!.lastReport!)}
-                    style={{ padding: 8, marginLeft: 6, color: "#c8d6f2", cursor: "pointer" }}>Última coleta</button>}
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
+      {/* ===== STATUS do TREINADOR (HUD/menu) ===== */}
+      {trainerCardOpen && (
+        <StatusOverlay
+          name={identity?.name ?? "Treinador"}
+          level={idle.trainerLevel ?? 1}
+          stars={idle.trainerStars ?? 0}
+          xp={Math.floor(idle.trainerXp ?? 0)}
+          xpNeed={trainerXpToNext(idle.trainerLevel ?? 1)}
+          avatar={skinPhotoOf(skinId) ?? trainerSheet}
+          guildName={guild?.name ?? null}
+          guildImage={guild ? guildImageFor(guild.element) : null}
+          items={idle.items ?? {}}
+          buffs={idle.buffs}
+          stats={idle.globalStats ?? { attack: 0, resistance: 0 }}
+          welcomeUntil={idle.welcomeBonusUntil}
+          farm={{
+            active: !!idle.offlineFarm?.active,
+            busy: offlineFarmBusy,
+            canActivate: vipTierOf(idle.buffs?.goldMult, idle.buffs?.goldMultUntil).tier === "vip60",
+            hasReport: !!idle.offlineFarm?.lastReport,
+            onToggle: () => { void toggleOfflineFarm(); },
+            onOpenReport: () => { const report = idle.offlineFarm?.lastReport; if (report) setOfflineFarmReport(report); },
+          }}
+          onActivateBook={(id, qty) => useItem(id, qty)}
+          onClose={() => { playClick(); setTrainerCardOpen(false); }}
+        />
+      )}
       {/* Guia do Professor fica abaixo do minimapa, dentro do GameHud. */}
       <PreregEggHud open={preregHudOpen} onClose={() => setPreregHudOpen(false)} reward={preregReward} now={preregNow} busy={preregBusy} error={preregError} delivered={!!preregReward && idle.preregRewardDeliveredId === preregReward.pokemon_id} onHatch={() => void hatchPreregEgg()} />
 
