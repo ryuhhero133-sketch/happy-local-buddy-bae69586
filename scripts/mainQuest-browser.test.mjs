@@ -249,3 +249,87 @@ test("aviso Desembarque ainda antecede o diário quando devido", { skip: !enable
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test("shiny: fotos monocromáticas, mapas reais, três objetivos e baús no lugar das bolas", { skip: !enabled }, async () => {
+  const { context, page, errors, externalRequests } = await open({}, "?shiny=1&stage=0");
+  assert.equal(await page.locator(".mq-shiny-stage").count(), 3);
+  assert.equal(await page.locator(".mq-shiny-chest").count(), 3);
+  assert.match(await page.locator(".mq-shiny-stage").first().innerText(), /Pikachu Shiny[\s\S]*MP38/);
+  assert.match(await page.locator(".mq-shiny-stage").nth(2).innerText(), /Abra Shiny[\s\S]*MP43/);
+  assert.deepEqual(await page.locator(".mq-stage__portrait").evaluateAll(elements =>
+    elements.map(element => getComputedStyle(element).filter)), ["grayscale(1)", "grayscale(1)", "grayscale(1)"]);
+  assert.equal(await page.locator(".mq-main").getByText(/Fale com|converse|NPC/i).count(), 0);
+  assert.match(await page.locator(".mq-shiny-bonus").innerText(), /\+25 Cristais Vermelhos/);
+  await page.locator(".mq-shiny-chest").first().hover();
+  assert.match(await page.locator(".mq-shiny-chest").first().locator('[role="tooltip"]').innerText(), /Master Ball: 3%/);
+  await page.mouse.move(0, 0);
+  await assertMainQuestFits(page);
+  await page.screenshot({ path: join(artifacts, "main-quest-shiny-desktop.png") });
+  await page.getByRole("button", { name: "Próximas etapas", exact: true }).click();
+  assert.equal(await page.locator(".mq-shiny-stage").count(), 1);
+  assert.match(await page.locator(".mq-shiny-chest").innerText(), /Baú Épico/);
+  assert.equal(await page.locator(".mq-continue").isDisabled(), true);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(externalRequests, []);
+  await context.close();
+});
+
+test("shiny: concluir captura VIP, abrir prêmio Pokémon uma vez e recarregar sem duplicação", { skip: !enabled }, async () => {
+  const { context, page, errors } = await open({}, "?shiny=1&stage=0&ready=1&vip=1&persist=1&prize=pokemon");
+  assert.equal(await page.locator(".mq-stage__portrait.is-caught").count(), 1);
+  assert.equal(await page.locator(".mq-stage__portrait.is-caught").evaluate(element => getComputedStyle(element).filter), "none");
+  assert.match(await page.locator(".mq-shiny-bonus").innerText(), /\+200/);
+  await page.getByRole("button", { name: "CONCLUIR CAPTURA", exact: true }).click();
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-action"), "complete");
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "1");
+  await page.getByRole("button", { name: "ABRIR BAÚ", exact: true }).click();
+  await page.locator("[data-mq-reward-dialog]").waitFor();
+  assert.match(await page.locator(".mq-receipt").innerText(), /Eevee normal · nível 1 · sem estrelas extras/);
+  assert.match(await page.locator(".mq-receipt").innerText(), /entregue na sua Coleção/);
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "2");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".mq-shiny-chest.is-received").count(), 1);
+  assert.equal(await page.locator(".mq-main__footer .mq-continue").isDisabled(), true);
+  await page.reload();
+  await page.locator(".capture-quest-orb").click();
+  await page.locator(".mq-shiny-chest.is-received").waitFor();
+  await page.locator(".mq-shiny-chest").first().click();
+  assert.equal(await page.locator(".mq-main__footer .mq-continue").isDisabled(), true);
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "0");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("shiny: sem conexão, carregando e ocupado nunca habilitam um resgate indevido", { skip: !enabled }, async () => {
+  for (const [query, label, disabled] of [
+    ["?shiny=1&stage=0&error=1", "TENTAR NOVAMENTE", false],
+    ["?shiny=1&stage=0&loading=1", "CARREGANDO CAMPANHA…", true],
+    ["?shiny=1&stage=0&ready=1&busy=1", "CONFIRMANDO…", true],
+  ]) {
+    const { context, page, errors } = await open({}, query);
+    assert.match(await page.locator(".mq-main__footer .mq-continue").innerText(), new RegExp(label));
+    assert.equal(await page.locator(".mq-main__footer .mq-continue").isDisabled(), disabled);
+    if (!disabled) {
+      await page.locator(".mq-main__footer .mq-continue").click();
+      assert.match(await page.locator(".mq-main__footer .mq-continue").innerText(), /CONTINUAR CAÇADA/);
+    }
+    assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "0");
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test("shiny: card inteiro sem rolagem em telas pequenas e objetivos longos", { skip: !enabled }, async () => {
+  for (const [width, height, stage] of [
+    [320, 568, 0], [320, 568, 6], [360, 740, 14], [390, 844, 18],
+    [667, 375, 6], [844, 390, 18], [1024, 600, 14], [1280, 600, 0], [1366, 634, 0], [1366, 768, 18],
+  ]) {
+    const { context, page, errors } = await open({ viewport: { width, height }, hasTouch: width < 1000, isMobile: width < 1000 },
+      `?shiny=1&stage=${stage}`);
+    await assertMainQuestFits(page);
+    await page.screenshot({ path: join(artifacts, `main-quest-shiny-${width}x${height}-stage${stage}.png`) });
+    if (stage === 18) assert.match(await page.locator(".mq-next-step").innerText(), /500 abates/);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});

@@ -14,6 +14,8 @@ import chestGreenImg from "@/ambiente/map/bb/bau_verde.webp";
 import chestEpicImg from "@/ambiente/map/bb/bau_epic.webp";
 import { canPreviewMainQuest } from "@/components/main-quest/mainQuestPresentation";
 import type { MainQuestPanelData } from "@/components/main-quest/MainQuestPanel";
+import type { ShinyQuestReceipt } from "@/game/shinyMainQuest";
+import { captureQuestLocation } from "@/game/grassZoneMaps";
 import "./capture-quests.css";
 import "./event-notice.css";
 
@@ -52,7 +54,7 @@ export function CaptureQuestHud({ quests, milestones, pokemonImages, pokemonShee
   mainQuest?: MainQuestPanelData;
 }) {
   const [open, setOpen] = useState(false);
-  const [reward, setReward] = useState<CaptureChestReward | null>(null);
+  const [reward, setReward] = useState<CaptureChestReward | ShinyQuestReceipt | null>(null);
   const [eventClock, setEventClock] = useState(0);
   const [lastOpenedAt, setLastOpenedAt] = useState<number | null>(
     () => readEventNoticeLastOpened(getBrowserStorage()),
@@ -149,7 +151,13 @@ export function CaptureQuestHud({ quests, milestones, pokemonImages, pokemonShee
           <header><div><h2>Abrindo seu diário…</h2></div><button type="button" className="capture-quests-modal__close" onClick={() => setOpen(false)} aria-label="Fechar missões"><X size={18} /></button></header>
         </section></div>
       }>
-        <QuestJournalPreview mainQuest={mainQuest} quests={quests} milestones={milestones}
+        <QuestJournalPreview mainQuest={mainQuest.shiny ? {
+          ...mainQuest, shiny: { ...mainQuest.shiny, onOpenChest: async id => {
+            const receipt = await mainQuest.shiny!.onOpenChest(id);
+            if (receipt) setReward(receipt);
+            return receipt;
+          } },
+        } : mainQuest} quests={quests} milestones={milestones}
           pokemonImages={pokemonImages} pokemonSheets={pokemonSheets} chests={chests}
           onOpenChest={openChest} reward={reward} onDismissReward={() => setReward(null)}
           onClose={() => setOpen(false)} />
@@ -223,7 +231,7 @@ export function CaptureQuestHud({ quests, milestones, pokemonImages, pokemonShee
                 </span>
                 <span className="capture-quests-modal__info">
                   <strong>{quest.title}</strong>
-                  <small>{speciesLabel(quest.species)} · Mapa {quest.map} · Lv {quest.level} · Spawn {quest.chance}</small>
+                  <small>{speciesLabel(quest.species)} · {captureQuestLocation(quest.map)} · Lv {quest.level} · Spawn {quest.chance}</small>
                 </span>
               </article>;
             })}

@@ -9,10 +9,13 @@ import {
 } from "./mainQuestPresentation";
 import { MAIN_QUEST_THEMES } from "./mainQuestThemes";
 import { MAIN_QUEST_REWARD_SPRITES } from "./mainQuestRewardSprites";
+import type { ShinyMainQuestPanelData } from "./ShinyMainQuestPanel";
 
 export type MainQuestPanelData = MainQuestSnapshot & {
   itemImages?: Record<string, string>;
   onContinue: (npc: SagaNpcId | "choice") => void;
+  /** Independent capture campaign; the original saga remains untouched. */
+  shiny?: ShinyMainQuestPanelData;
 };
 
 type Glyph = "scroll" | "gift" | "check" | "lock" | "crystal" | "arrow" | "sword" | "coin" | "close";

@@ -272,6 +272,9 @@ export interface PetInstance {
   hungerUpdatedAt?: number; // ms — último cálculo de decaimento de fome
   traits?: string[]; // IDs de traits (ver src/game/traits.ts) sorteados na captura
   event?: string; // tag opcional de origem (ex.: "black_mitic_plus:fire") — usada por visuais especiais
+  capturedAt?: number;
+  captureMap?: string; // origem de captura, preservada ao mover entre Coleção/time
+  captureSource?: string;
   skillDisc?: string | null; // ID do disco de habilidade equipado no slot (ex.: "disc_raiz") — item sai da mochila ao equipar
 }
 

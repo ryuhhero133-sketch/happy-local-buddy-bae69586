@@ -7,6 +7,14 @@ if (!modulePath) throw new Error("Set PGLITE_MODULE to @electric-sql/pglite/dist
 const { PGlite } = await import(pathToFileURL(modulePath).href);
 const db = new PGlite();
 const sql = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+const execFile = async file => {
+  const source = sql(file);
+  try { return await db.exec(source); }
+  catch (error) {
+    const line = source.slice(0, Number(error.position ?? 1) - 1).split("\n").length;
+    throw new Error(`${file}:${line}: ${error.code}: ${error.message}\n${error.where ?? ""}`);
+  }
+};
 try {
   await db.exec(`
     create schema auth; create schema private;
@@ -38,9 +46,10 @@ try {
     "supabase/migrations/20261129143229_black_mitic_seven_species_catalog.sql",
     "supabase/migrations/20261129155200_black_mitic_thirty_limit.sql",
     "supabase/migrations/20261129185615_reward_code_black_mitic_4_tickets.sql",
-  ]) await db.exec(sql(file));
-  for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql", "scripts/rewardCodeBlackMitic4.integration.sql"]) {
-    const result = await db.exec(sql(file));
+    "supabase/migrations/20261202002449_shiny_main_quest_capture_chests.sql",
+  ]) await execFile(file);
+  for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql", "scripts/rewardCodeBlackMitic4.integration.sql", "scripts/shinyMainQuest.integration.sql"]) {
+    const result = await execFile(file);
     console.log(file, result.flatMap((entry) => entry.rows).filter(Boolean));
   }
 } finally {

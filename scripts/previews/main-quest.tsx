@@ -15,6 +15,7 @@ import greatball from "../../src/assets/items/icon-greatball.webp";
 import potion from "../../src/assets/items/icon-potion.webp";
 import pikachu from "../../src/assets/pikachu.gif";
 import bulbasaur from "../../src/assets/bulbasaur.gif";
+import { SHINY_MAIN_QUESTS, type ShinyQuestState, type ShinyQuestReceipt } from "../../src/game/shinyMainQuest";
 
 const params = new URLSearchParams(location.search);
 if (!params.has("event")) localStorage.setItem(EVENT_NOTICE_STORAGE_KEY, String(Date.now()));
@@ -25,6 +26,28 @@ function Preview() {
   const [action, setAction] = useState("nenhuma");
   const [claims, setClaims] = useState(0);
   const [gameKeys, setGameKeys] = useState(0);
+  const initialShinyStage = Math.min(20, stage);
+  const [shinyState, setShinyState] = useState<ShinyQuestState | null>(() => {
+    if (params.has("error")) return null;
+    if (params.has("persist")) {
+      const saved = sessionStorage.getItem("fixture.shiny");
+      if (saved) return JSON.parse(saved);
+    }
+    return {
+      stage: initialShinyStage, startedAt: Date.now() - 20000, stepStartedAt: Date.now() - 10000,
+      completed: Object.fromEntries(SHINY_MAIN_QUESTS.slice(0, initialShinyStage).map((quest, i) => [quest.id, {
+        captureUid: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+        bonus: params.has("vip") ? 200 : 25, opened: params.has("opened"),
+      }])),
+    };
+  });
+  const shinyRef = useRef(shinyState);
+  shinyRef.current = shinyState;
+  const saveShiny = (next: ShinyQuestState) => {
+    shinyRef.current = next;
+    setShinyState(next);
+    if (params.has("persist")) sessionStorage.setItem("fixture.shiny", JSON.stringify(next));
+  };
   const [captureProgress, setCaptureProgress] = useState<CaptureQuestProgress>({
     completed: CAPTURE_QUESTS.slice(0, Number(params.get("captures") ?? 10)).map(quest => quest.id),
     milestones: [5, 10],
@@ -61,6 +84,32 @@ function Preview() {
         items: { potion: Number(params.get("potion") ?? 1) },
         itemImages: { pokeball, greatball, potion },
         onContinue: npc => setAction(npc),
+        ...(params.has("shiny") ? { shiny: {
+          state: shinyState, loading: params.has("loading"), busy: params.has("busy"), message: "",
+          vip: params.has("vip"),
+          readyCaptureUid: params.has("ready") ? "10000000-0000-4000-8000-000000000001" : undefined,
+          onRetry: () => saveShiny({ stage: 0, startedAt: Date.now(), stepStartedAt: Date.now(), completed: {} }),
+          onComplete: (id: string) => {
+            const current = shinyRef.current;
+            if (!current || !params.has("ready") || SHINY_MAIN_QUESTS[current.stage]?.id !== id || current.completed[id]) return;
+            saveShiny({ ...current, stage: current.stage + 1, stepStartedAt: Date.now(), completed: {
+              ...current.completed, [id]: { captureUid: "10000000-0000-4000-8000-000000000001", bonus: params.has("vip") ? 200 : 25, opened: false },
+            } });
+            setAction("complete"); setClaims(value => value + 1);
+          },
+          onOpenChest: async (id: string): Promise<ShinyQuestReceipt | null> => {
+            const current = shinyRef.current;
+            const completion = current?.completed[id];
+            if (!current || !completion || completion.opened) return null;
+            const quest = SHINY_MAIN_QUESTS.find(quest => quest.id === id)!;
+            const receipt: ShinyQuestReceipt = params.get("prize") === "pokemon"
+              ? { chestKind: quest.chestKind, itemId: null, qty: 1, species: "eevee", label: "Eevee normal · nível 1 · sem estrelas extras" }
+              : { chestKind: quest.chestKind, itemId: "ultraball", qty: 20, label: "20 Ultra Balls" };
+            saveShiny({ ...current, completed: { ...current.completed, [id]: { ...completion, opened: true, reward: receipt } } });
+            setAction("open_chest"); setClaims(value => value + 1);
+            return receipt;
+          },
+        } } : {}),
       }}
     />
     <aside className="fixture-help">

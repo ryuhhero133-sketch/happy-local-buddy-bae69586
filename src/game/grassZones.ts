@@ -1,17 +1,9 @@
 // Zonas de mato GBA: quais Pokémon nascem em cada mapa (tabela do dono).
 export type ZoneSpawn = { species: string; min: number; max: number; pct: number };
 
-/** 8 mapas de mato, do mais fraco ao mais forte. */
-export const GRASS_ZONE_BY_MAP: Record<string, number> = {
-  rota1: 1,
-  bobo_rota2: 3,
-  bobo_uuid: 4,
-  bobo_transicao: 5,
-  bobo_g11ds: 6,
-  bobo_rota_gelo: 7,
-  bobo_transicao_gelo: 8,
-  bobo_mmmm: 9,
-};
+/** Shared with quest location labels and GBA capture balancing. */
+import { GRASS_ZONE_BY_MAP } from "@/game/grassZoneMaps";
+export { GRASS_ZONE_BY_MAP } from "@/game/grassZoneMaps";
 
 export type ZoneRareSpawn = { species: string; level: number; weight: number };
 

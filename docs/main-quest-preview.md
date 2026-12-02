@@ -8,13 +8,13 @@
 
 ## Dados e ações
 
-`mainQuestPresentation.ts` adapta a saga existente, sem gravar estado. Os cinco capítulos continuam com quatro etapas cada; a página mostra até três e as setas dão acesso às demais. Os títulos dos seis temas são apenas direção de arte, não missões novas.
+Na conta de prévia, a Main Quest agora mostra **Caçadores do Brilho**: 20 capturas shiny dos matos GBA, sem diálogos obrigatórios. São cinco capítulos com quatro missões; a página mostra até três e as setas dão acesso à quarta. Os seis temas continuam disponíveis.
 
-Contadores usam `idle.saga`, a mochila e o mapa atual. Objetivos futuros não herdam o contador da etapa ativa. Diálogos só terminam no fluxo original. Os slots exibem os prêmios exatos das etapas visíveis; raridades vêm de `inventoryRarity`.
+`src/game/shinyMainQuest.ts` define os alvos e a apresentação. O progresso e os resgates ficam em tabelas privadas próprias, separados de `idle.saga`. Uma captura nova precisa coincidir com espécie, mapa e origem de mato GBA da etapa ativa. Sprites reais 4×4 ficam monocromáticos até a captura.
 
-Continuar/Entregar apenas encaminha à localização do NPC. A escolha final abre o diálogo existente. Não há novo resgate da saga. Os quatro baús reutilizam `onOpenCaptureChest`, o sorteio e as flags existentes.
+Cada missão concluída libera um Baú Verde (Épico a cada quarta missão) e credita 200 Cristais Vermelhos com VIP ativo, ou 25 sem VIP. O sorteio do baú acontece no servidor, com Master Ball a 3%. [Alvos, mapas, chances e limites](shiny-main-quest.md).
 
-Não há alterações de banco, RLS, economia, farm, requisitos, recompensas ou progressão.
+A saga original, seus diálogos/recompensas, as 20 capturas antigas e os quatro baús antigos continuam intactos. O adapter anterior permanece para regressão. A única alteração global de balanceamento é o teto de captura de mítico para shinies nos mapas GBA, nos modos manual e automático; spawn, farm, capturas normais e Master Ball garantida não mudam.
 
 ## Card sem rolagem
 
@@ -32,13 +32,15 @@ Pokébolas, poção, revive, morango e fruta reutilizam sprites do projeto. Os d
 
 ## Validação local
 
-Fixture isolada: `scripts/previews/main-quest.html`. Não carrega autenticação, saves ou backend; todos os estados são sintéticos.
+Fixture isolada: `scripts/previews/main-quest.html?shiny=1&stage=0`. Não carrega autenticação, saves reais ou backend; todos os estados são sintéticos. Sem `shiny=1`, continua mostrando o adapter anterior para testes de regressão.
 
 ```powershell
-node --test scripts/mainQuest.test.mjs scripts/captureQuests.test.mjs scripts/eventoDesembarque.test.mjs scripts/hud-personalization.test.mjs scripts/hud-layout.test.mjs
+node --test scripts/shinyMainQuest.test.mjs scripts/mainQuest.test.mjs scripts/captureQuests.test.mjs scripts/eventoDesembarque.test.mjs scripts/hud-personalization.test.mjs scripts/hud-layout.test.mjs
 node node_modules/vite/bin/vite.js --config scripts/previews/vite.config.ts
 ```
 
 O teste opcional `scripts/mainQuest-browser.test.mjs` usa `PLAYWRIGHT_MODULE`, `CHROME_EXECUTABLE` e `MAIN_QUEST_ARTIFACT_DIR`. Cobre card sem scroll, textos longos, quatro slots, os seis temas, 320–1366 px, paisagem, movimento reduzido, foco/teclado, conta pública, conclusão, escolha final, capturas, recibo e resgate único dos baús.
+
+Também cobre as fotos shiny monocromáticas/coloridas, VIP, conclusão/baú, prêmio Pokémon, reload, indisponibilidade de rede e os novos slots sem rolagem. `scripts/gameSql.integration.mjs`, com `PGLITE_MODULE`, executa migração e fixtures em Postgres/WASM na memória, sem projeto remoto.
 
 APK/WebView foi considerado no CSS (rolagem, safe areas e fallback de `vh`), mas não houve execução em aparelho Android físico.

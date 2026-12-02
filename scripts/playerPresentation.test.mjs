@@ -167,9 +167,9 @@ test("captura global reduzida e shiny recebe penalidade extra", () => {
   close(adjusted(1, { sp: "pikachu_shiny", rarity: "rare" }), 0.35);
   close(adjusted(0.02, { sp: "mewtwo", rarity: "mythic" }), 0.014);
   assert.equal(adjusted(0, { sp: "pikachu", rarity: "common" }), 0);
-  assert.ok(idle.includes("adjustedCaptureChance(chance, target)"));
+  assert.ok(idle.includes("gbaShinyCaptureChance(chance, curMap, target.sp, target.rarity), target"));
   assert.ok(idle.includes("SHINY_CAPTURE_CHANCE_MULTIPLIER = 0.5"));
-  assert.ok((idle.match(/adjustedCaptureChance\(/g) ?? []).length >= 9);
+  assert.ok((idle.match(/gbaCatchChance\(/g) ?? []).length >= 9);
 });
 
 test("Combo Revo alimenta Pokémon e treinador e usa a mesma mochila", () => {

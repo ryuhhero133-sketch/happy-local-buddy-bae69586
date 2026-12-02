@@ -6,6 +6,7 @@ const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
 const idle = read("../src/routes/idle.tsx");
 const labels = read("../src/game/mapLabels.ts");
 const zones = read("../src/game/grassZones.ts");
+const zoneMaps = read("../src/game/grassZoneMaps.ts");
 const access = read("../src/game/mapAccess.ts");
 const cloud = read("../src/lib/mapEditorCloud.ts");
 const atlas = read("../src/components/WorldMapV2.tsx");
@@ -35,7 +36,7 @@ test("mapas BOBO publicados, ARV removido e eventos continuam bloqueados", () =>
 });
 
 test("caverna BOBO MMM tem mato e Pokémon próprios", () => {
-  assert.ok(zones.includes("bobo_mmmm: 9"));
+  assert.ok(zoneMaps.includes("bobo_mmmm: 9"));
   assert.ok(zones.includes("9: ["));
   for (const species of ["zubat", "geodude", "diglett", "machop", "onix"]) {
     assert.ok(zones.includes(`species: "${species}"`));

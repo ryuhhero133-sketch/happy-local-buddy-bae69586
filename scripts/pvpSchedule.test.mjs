@@ -47,7 +47,7 @@ test("PvP só existe nos 8 mapas de caça com Pokémon", () => {
   assert.equal(schedule.isPvpActiveOnMap("rota1", Date.parse("2026-11-25T12:10:00Z")), false);
   assert.equal(schedule.isPvpActiveOnMap("arv", Date.parse("2026-11-25T12:00:00Z")), false);
 
-  const zones = read("src/game/grassZones.ts");
+  const zones = read("src/game/grassZoneMaps.ts");
   const zoneBlock = zones.slice(
     zones.indexOf("GRASS_ZONE_BY_MAP"),
     zones.indexOf("};", zones.indexOf("GRASS_ZONE_BY_MAP")),

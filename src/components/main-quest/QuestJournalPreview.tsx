@@ -6,6 +6,9 @@ import chestGreen from "@/ambiente/map/bb/bau_verde.webp";
 import chestEpic from "@/ambiente/map/bb/bau_epic.webp";
 import foliage from "@/assets/main-quest/foliage.svg";
 import { MainQuestPanel, QuestPixelIcon, type MainQuestPanelData } from "./MainQuestPanel";
+import { ShinyMainQuestPanel } from "./ShinyMainQuestPanel";
+import { captureQuestLocation } from "@/game/grassZoneMaps";
+import type { ShinyQuestReceipt } from "@/game/shinyMainQuest";
 import "./main-quest.css";
 
 type Props = {
@@ -15,7 +18,7 @@ type Props = {
   chests?: CaptureChestView[];
   pokemonImages?: Record<string, string>;
   pokemonSheets?: Record<string, string>;
-  reward: CaptureChestReward | null;
+  reward: CaptureChestReward | ShinyQuestReceipt | null;
   onOpenChest: (chest: CaptureChestView) => void;
   onDismissReward: () => void;
   onClose: () => void;
@@ -114,7 +117,9 @@ export default function QuestJournalPreview(props: Props) {
       </div>
       <div className="mq-journal__scroll" key={tab} role="tabpanel" tabIndex={0}
         id={`${prefix}-panel-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`}>
-        {tab === "main" ? <MainQuestPanel {...props.mainQuest} onContinue={npc => { props.onClose(); props.mainQuest.onContinue(npc); }} />
+        {tab === "main" ? props.mainQuest.shiny
+          ? <ShinyMainQuestPanel key={props.mainQuest.shiny.state ? "ready" : "loading"} {...props.mainQuest.shiny} onHunt={props.onClose} />
+          : <MainQuestPanel {...props.mainQuest} onContinue={npc => { props.onClose(); props.mainQuest.onContinue(npc); }} />
           : <div className="mq-captures">
             <div className="mq-title-ribbon"><span aria-hidden="true">✦</span><h2>As 20 Capturas</h2><span aria-hidden="true">✦</span></div>
             <p className="mq-narrative">Cada encontro escreve uma nova memória na sua jornada.</p>
@@ -152,7 +157,7 @@ export default function QuestJournalPreview(props: Props) {
                       ? <span style={{ backgroundImage: `url("${props.pokemonSheets[quest.species]}")` }} />
                       : <QuestPixelIcon kind={quest.done ? "check" : "crystal"} />}
                 </span>
-                <span className="mq-capture__copy"><strong>{quest.title}</strong><small>{speciesName(quest.species)} · Mapa {quest.map} · Nv. {quest.level} · {quest.chance}</small></span>
+                <span className="mq-capture__copy"><strong>{quest.title}</strong><small>{speciesName(quest.species)} · {captureQuestLocation(quest.map)} · Nv. {quest.level} · {quest.chance}</small></span>
                 <QuestPixelIcon kind={quest.done ? "check" : "crystal"} />
               </article>)}
             </div>
@@ -164,7 +169,7 @@ export default function QuestJournalPreview(props: Props) {
           <span>UMA NOVA MEMÓRIA</span>
           <img src={props.reward.chestKind === "epic" ? chestEpic : chestGreen} width={100} height={100} alt="" />
           <h2 id={`${prefix}-reward`}>Baú aberto!</h2><strong>{props.reward.label}</strong>
-          <p>{props.reward.ticket ? "Somado aos seus tiros da Nevezinha." : "Entregue na sua mochila."}</p>
+          <p>{props.reward.ticket ? "Somado aos seus tiros da Nevezinha." : "species" in props.reward && props.reward.species ? "Pokémon entregue na sua Coleção." : "Entregue na sua mochila."}</p>
           <button type="button" className="mq-continue" onClick={props.onDismissReward}>CONTINUAR JORNADA<QuestPixelIcon kind="arrow" /></button>
         </div>
       </div>}

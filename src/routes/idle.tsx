@@ -1,6 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { GameHud } from "@/components/hud/GameHud";
 import { canPreviewMainQuest } from "@/components/main-quest/mainQuestPresentation";
+import { gbaCaptureProvenance, gbaShinyCaptureChance } from "@/game/grassZoneMaps";
+import {
+  patchShinyQuestSnapshot, shinyQuestCandidate, validShinyQuestState,
+  type ShinyQuestResult, type ShinyQuestState, type ShinyQuestStatus, type ShinyQuestReceipt,
+} from "@/game/shinyMainQuest";
 import { GameRestartPrompt } from "@/components/GameRestartPrompt";
 import { ClientUpdateGate } from "@/components/ClientUpdateGate";
 import { ChristmasEventBanner } from "@/components/ChristmasEventBanner";
@@ -3181,6 +3186,14 @@ function IdlePage() {
   const [blackMiticLabMessage, setBlackMiticLabMessage] = useState("");
   const [professorOpen, setProfessorOpen] = useState(false);
   const blackMiticLabBusyRef = useRef(false);
+  const [shinyQuestState, setShinyQuestState] = useState<ShinyQuestState | null>(null);
+  const [shinyQuestLoading, setShinyQuestLoading] = useState(true);
+  const [shinyQuestBusy, setShinyQuestBusy] = useState(false);
+  const [shinyQuestMessage, setShinyQuestMessage] = useState("");
+  const [shinyQuestRefresh, setShinyQuestRefresh] = useState(0);
+  const shinyQuestBusyRef = useRef(false);
+  const shinyQuestAccountRef = useRef(identity?.id);
+  shinyQuestAccountRef.current = identity?.id;
   const offlineFarmBusyRef = useRef(false);
   const offlineFarmSampleRef = useRef({ since: Date.now(), kills: 0, gold: 0, petXp: 0, trainerXp: 0 });
   const [selectedMapInfo, setSelectedMapInfo] = useState<IdleMapId | null>(null);
@@ -3682,6 +3695,96 @@ function IdlePage() {
     restingBench,
     savedAt: Date.now(),
   }), [restingBench]);
+
+  useEffect(() => {
+    setShinyQuestState(null);
+    setShinyQuestMessage("");
+    if (!cloudBlobReady || !canPreviewMainQuest(identity?.id) || isOfflineTest()) return;
+    let cancelled = false;
+    setShinyQuestLoading(true);
+    void (async () => {
+      try {
+        const { data, error } = await gameDb.rpc("shiny_main_quest_status");
+        if (cancelled) return;
+        const response = data as ShinyQuestStatus | null;
+        if (error || !response?.ok || !validShinyQuestState(response.state)) {
+          setShinyQuestMessage("Não foi possível carregar a campanha. Tente novamente; nenhum prêmio foi alterado.");
+        } else setShinyQuestState(response.state);
+      } catch {
+        if (!cancelled) setShinyQuestMessage("Sem conexão com a campanha. Reconecte para consultar o progresso.");
+      } finally {
+        if (!cancelled) setShinyQuestLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [cloudBlobReady, identity?.id, shinyQuestRefresh]);
+
+  const runShinyQuestAction = async (action: "complete" | "open_chest", questId: string): Promise<ShinyQuestReceipt | null> => {
+    if (!cloudBlobReady || !canPreviewMainQuest(identity?.id) || !shinyQuestState || shinyQuestBusyRef.current) return null;
+    const account = identity!.id;
+    shinyQuestBusyRef.current = true;
+    setShinyQuestBusy(true);
+    setShinyQuestMessage("");
+    let confirmed: ShinyQuestResult | null = null;
+    let checkpointSnapshot: unknown;
+    try {
+      const result = await runCheckpointMutation(buildFullBlob(), async expectedVersion => {
+        const { data, error } = await gameDb.rpc("shiny_main_quest_action", {
+          p_action: action, p_quest_id: questId, p_expected_version: expectedVersion,
+        });
+        if (error) return { ok: false, reason: error.code === "PGRST202" ? "backend_missing" : "request_failed" };
+        const response = data as ShinyQuestResult | null;
+        if (response?.ok !== true) return { ok: false, reason: response?.reason ?? "mutation_failed" };
+        if (!validShinyQuestState(response.state) || response.server_version !== expectedVersion + 1
+          || !response.state.completed[questId]
+          || (action === "open_chest" && (!response.state.completed[questId].opened || !response.receipt))) {
+          throw new Error("invalid_shiny_quest_confirmation");
+        }
+        confirmed = response;
+        return { ok: true, server_version: response.server_version, value: response.saved_at };
+      }, (snapshot, _value, checkpoint) => {
+        if (!confirmed) throw new Error("shiny_quest_confirmation_missing");
+        checkpointSnapshot = checkpoint;
+        return patchShinyQuestSnapshot(snapshot, checkpoint, confirmed);
+      });
+      if (shinyQuestAccountRef.current !== account) return null;
+      const response = confirmed as ShinyQuestResult | null;
+      if (!result.ok || !response || !checkpointSnapshot) {
+        const messages: Record<string, string> = {
+          capture_required: "Capture um novo shiny da missão ativa no mato indicado. Ovos, compras e capturas antigas não contam.",
+          quest_locked: "Conclua a missão anterior primeiro.",
+          quest_incomplete: "Conclua esta captura para liberar o baú.",
+          already_completed: "Esta missão já foi concluída. Recarregue a página para sincronizar.",
+          already_opened: "Este baú já foi recebido. Recarregue a página para sincronizar; ele não pode ser resgatado novamente.",
+          inventory_cap: "Libere espaço deste item na mochila e tente novamente. Seu prêmio está preservado.",
+          collection_full: "Sua Coleção está cheia. Libere um espaço e tente novamente; o prêmio está reservado.",
+          stale: "Seu save mudou em outra aba. Recarregue para sincronizar.",
+          save_conflict: "Seu save mudou em outra aba. Recarregue para sincronizar.",
+          confirmation_unknown: "Não foi possível confirmar. Recarregue para ver o estado oficial; não repetiremos a recompensa.",
+          backend_missing: "A campanha ainda não está disponível no servidor. Nenhum prêmio foi concedido.",
+        };
+        setShinyQuestMessage(messages[result.reason ?? ""] ?? "Não foi possível confirmar a ação. Verifique a conexão e tente novamente.");
+        return null;
+      }
+      setIdle(current => {
+        const patched = patchShinyQuestSnapshot(
+          { idle: current, team: teamRef.current, restingBench: benchRef.current },
+          checkpointSnapshot, response,
+        );
+        const next = patched.idle as IdleState;
+        idleRef.current = next;
+        return next;
+      });
+      setShinyQuestState(response.state!);
+      setShinyQuestMessage(action === "complete"
+        ? `Captura concluída! +${response.bonus} Cristais Vermelhos. Seu baú está liberado.`
+        : `Baú aberto: ${response.receipt!.label}`);
+      return action === "open_chest" ? response.receipt! : null;
+    } finally {
+      shinyQuestBusyRef.current = false;
+      if (shinyQuestAccountRef.current === account) setShinyQuestBusy(false);
+    }
+  };
   useEffect(() => {
     if (!cloudBlobReady || !identity?.id || !professorOpen) return;
     let cancelled = false;
@@ -15023,7 +15126,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
 
             // escolhe bola conforme preferência
             const abCfg = autoBattleRef.current;
-            const useBall = abCfg?.useBall !== false;
+            const useBall = abCfg?.useBall !== false && !shinyQuestBusyRef.current;
             const pref = abCfg?.preferredBall ?? "auto";
             const isEventLegSel = !!target.eventLegendary;
             const isSlime = !!target.slimeSheet;
@@ -15078,6 +15181,9 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
             let ivyDiscDrop = false; // Drop de Disco inicial do Ivysaur (25% ao capturar)
             let spentThrow = false; // 🎯 tentativa consumiu 1 arremesso
             const isEventLeg = !!target.eventLegendary;
+            const gbaCatchChance = (chance: number) => adjustedCaptureChance(
+              gbaShinyCaptureChance(chance, s.currentMap, target.sp, target.rarity), target,
+            );
             // Se for lendário do evento, pokébola comum não é lançada
             if (isEventLeg && usedBall && usedBall.id === "pokeball") {
               pushFxAt(target.x, target.y - 70, "Pokébola comum não serve!", "enemyDmg");
@@ -15111,7 +15217,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
                 captured = usedBall.id === "slimeball";
               } else if (safariTarget) {
                 if (usedBall.id === "ultraball") safariUltraThrows += 1;
-                captured = Math.random() < adjustedCaptureChance(safariCatchChance(usedBall.id, safariUltraThrows), target);
+                captured = Math.random() < gbaCatchChance(safariCatchChance(usedBall.id, safariUltraThrows));
                 if (captured) safariUltraThrows = 0;
               } else if (target.menace) {
                 // 💀 PERIGO ABISSAL — impossível capturar. Ao ser atacado com pokébola, vira agressivo.
@@ -15133,7 +15239,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
                 } else {
                   // Depois do umbral, ultra ball 0.4%, master garantido.
                   if (usedBall.id === "masterball") captured = true;
-                  else if (usedBall.id === "ultraball") captured = Math.random() < adjustedCaptureChance(0.004, target);
+                  else if (usedBall.id === "ultraball") captured = Math.random() < gbaCatchChance(0.004);
                   else captured = false;
                 }
               } else if (target.sp === "dragonite_shiny" || target.sp === "zapdos" || target.sp === "blastoise_shiny" || target.sp === "rayquaza" || target.sp === "onix_shiny" || target.sp === "riolu" || (target.sp === "raichu" && (target.rarity === "mythic" || target.rarity === "mythic_shiny"))) {
@@ -15176,7 +15282,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
                   } else {
                     // Bosses do Grass Oddish: quase impossível — 0.3% por lançamento após o umbral.
                     const catchChance = (isRaichuMy || isRayquaza || isOnixShiny || isRiolu || isDragoShinyGrass) ? 0.003 : 0.02;
-                    captured = Math.random() < adjustedCaptureChance(catchChance, target);
+                    captured = Math.random() < gbaCatchChance(catchChance);
                   }
                 }
               } else if (idle.currentMap === "bobo_transicao_gelo"
@@ -15189,7 +15295,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
                   const chance = target.sp === "dragonair_shiny" ? 0.003
                     : target.sp === "dragonite_primitive" ? 0.002
                     : 0.004;
-                  captured = Math.random() < adjustedCaptureChance(chance, target);
+                  captured = Math.random() < gbaCatchChance(chance);
                 }
               } else if (target.mtcBoss) {
                 // ✦ MTC — só ultra ball; ~1.7% por lançamento (média ~60 tentativas)
@@ -15197,7 +15303,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
                   captured = false;
                   pushFxAt(target.x, target.y - 70, "Só Ultra Ball!", "enemyDmg");
                 } else {
-                  captured = Math.random() < adjustedCaptureChance(0.017, target);
+                  captured = Math.random() < gbaCatchChance(0.017);
                 }
               
               } else if (isEventLeg && usedBall.id === "greatball") {
@@ -15207,14 +15313,14 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
               } else if (isEventLeg) {
                 // Dialga: pokémon com a menor chance do jogo (1% fixo, só ultra)
                 if (target.sp === "dialga") {
-                  captured = usedBall.id === "ultraball" ? Math.random() < adjustedCaptureChance(0.01, target) : false;
+                  captured = usedBall.id === "ultraball" ? Math.random() < gbaCatchChance(0.01) : false;
                 } else {
                   // Ultra: chance muito baixa (~2%) contra lendários do evento
-                  captured = usedBall.id === "ultraball" ? Math.random() < adjustedCaptureChance(0.02, target) : false;
+                  captured = usedBall.id === "ultraball" ? Math.random() < gbaCatchChance(0.02) : false;
                 }
               } else if (target.rarity === "mythic" || target.rarity === "mythic_shiny") {
                 // 💠 Míticos (e shiny): 2% fixo por lançamento
-                captured = Math.random() < adjustedCaptureChance(0.02 + (idle.globalStats?.mastery ?? 0) * 0.005, target);
+                captured = Math.random() < gbaCatchChance(0.02 + (idle.globalStats?.mastery ?? 0) * 0.005);
               } else {
                 // 🖤 Guardiões anti-paralisia: um pouco mais difíceis (~55% da chance normal)
                 const isDittoSp = target.sp === "ditto" || target.sp === "ditto_shiny";
@@ -15222,7 +15328,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
 const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epic" ? 0.75 : target.rarity === "rare" ? 2.2 : target.rarity === "uncommon" ? 1.8 : target.rarity === "common" ? 1.6 : 1;
                // 🎃 Venusaur do Hallow: TODA bola perde quase toda a chance (captura bem difícil).
                const hallowVenMult = idle.currentMap === "hallow" && (target.sp === "venusaur" || target.sp === "venusaur_shiny") ? 0.15 : 1;
-               captured = Math.random() < adjustedCaptureChance(baseChance * usedBall.captureMult * guardMult * rarityMult * 0.9 * hallowVenMult, target);
+               captured = Math.random() < gbaCatchChance(baseChance * usedBall.captureMult * guardMult * rarityMult * 0.9 * hallowVenMult);
               }
               if (captured) {
                 // 📖 Saga: progresso de capturas do objetivo ativo
@@ -15334,7 +15440,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
               queueMicrotask(() => pushChat(`⚠ Coleção cheia (${MAX_COLLECTION}). Venda ou fragmente para liberar espaço.`, "info"));
             }
             const newCollection = capturedPet && !colFull
-              ? [...prevCol, { uid: capturedPet.uid, species: capturedPet.species, level: isDarkBonusMap(s.currentMap) ? 1 : capturedPet.level, rarity: capturedPet.rarity, capturedAt: Date.now(), traits: capturedPet.traits, ...(safariTarget ? { event: safariEvent(target.sp) } : s.currentMap === "arena" ? { event: "arena" } : {}) }]
+              ? [...prevCol, { uid: capturedPet.uid, species: capturedPet.species, level: isDarkBonusMap(s.currentMap) ? 1 : capturedPet.level, rarity: capturedPet.rarity, capturedAt: Date.now(), traits: capturedPet.traits, ...gbaCaptureProvenance(s.currentMap, target.grassPatchId), ...(safariTarget ? { event: safariEvent(target.sp) } : s.currentMap === "arena" ? { event: "arena" } : {}) }]
               : prevCol;
             // Anuncia traits sorteados no chat
             if (capturedPet && capturedPet.traits && capturedPet.traits.length > 0) {
@@ -16132,7 +16238,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
   // Lança bola manualmente em um inimigo (clique)
    const throwBallAt = (enemyId: number) => {
     // LOADING de teleport: sem captura.
-    if (mapLoadingRef.current) return;
+    if (mapLoadingRef.current || shinyQuestBusyRef.current) return;
     if (ownPvpFaintedRef.current || ownPvpPresence?.hp === 0 || idle.pvpFaintedLeader) {
       pushChat("💀 Seu Pokémon está derrotado no PvP e não pode agir. Aguarde 3 minutos pelo retorno automático.", "info");
       return;
@@ -16190,6 +16296,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       return;
     }
     const hpPct = target.hp / target.maxHp;
+    const gbaGeloSpecies = String(target.sp);
     // chance manual: base 8%, escala até 45% conforme hp% baixa; multiplicada pelo bônus da bola
     let chance: number;
     const safariUltraThrows = (idle.safariUltraThrows ?? 0) + (safariTarget && usedBall.id === "ultraball" ? 1 : 0);
@@ -16206,7 +16313,11 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       pushChat(`�x� A criatura abissal repeliu a pokébola e ficou ENFURECIDA!`, "hit");
       setEnemies((cur) => cur.map((en) => en.id === target.id ? { ...en, aggressive: true, aggroR: 800 } : en));
     } else
-    if (target.mtcBoss) {
+    if (curMap === "bobo_transicao_gelo" && (gbaGeloSpecies === "charizard_shiny" || gbaGeloSpecies === "dragonair_shiny")) {
+      // Same stricter special-encounter rule as automatic capture; Master Ball
+      // already took its guaranteed branch above.
+      chance = usedBall.id === "ultraball" ? gbaGeloSpecies === "dragonair_shiny" ? 0.003 : 0.004 : 0;
+    } else if (target.mtcBoss) {
       if (usedBall.id !== "ultraball") {
         chance = 0;
         pushFxAt(target.x, target.y - 40, "Só Ultra Ball!", "enemyDmg");
@@ -16247,7 +16358,9 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
     }
     // Capturas 100% garantidas (Slime e Master Ball em eventos) não são
     // reduzidas; o restante sofre a penalidade extra quando o alvo é shiny.
-    if (!isSlime && chance < 1) chance = adjustedCaptureChance(chance, target);
+    if (!isSlime && chance < 1) chance = adjustedCaptureChance(
+      gbaShinyCaptureChance(chance, curMap, target.sp, target.rarity), target,
+    );
     const success = Math.random() < chance;
     const ballId = usedBall.id;
     // FASE 3: cada Pokébola lançada conta no encontro (0/10). Isentos: bosses com mínimo próprio.
@@ -16341,7 +16454,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
           totals: { ...s.totals, captured: s.totals.captured + 1 },
           grassOddishCaptured: (s.grassOddishCaptured ?? 0) + (isGrassOddish ? 1 : 0),
           caughtSpecies: s.caughtSpecies.includes(target.sp) ? s.caughtSpecies : [...s.caughtSpecies, target.sp],
-          collection: [...prev, { uid: np.uid, species: np.species, level: finalLevel, rarity: np.rarity, capturedAt: Date.now(), traits: rolled, ...(isOddishEvent ? { event: "oddish_odyssey" } : {}), ...(isGrassOddish ? { event: "arena" } : {}), ...(safariTarget ? { event: safariEvent(target.sp) } : {}) }],
+          collection: [...prev, { uid: np.uid, species: np.species, level: finalLevel, rarity: np.rarity, capturedAt: Date.now(), traits: rolled, ...gbaCaptureProvenance(curMap, target.grassPatchId), ...(isOddishEvent ? { event: "oddish_odyssey" } : {}), ...(isGrassOddish ? { event: "arena" } : {}), ...(safariTarget ? { event: safariEvent(target.sp) } : {}) }],
         }, target.sp);
       });
     } else {
@@ -21111,6 +21224,14 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
           currentMap: idle.currentMap,
           items: idle.items,
           itemImages: ITEM_IMG,
+          shiny: {
+            state: shinyQuestState, loading: shinyQuestLoading, busy: shinyQuestBusy, message: shinyQuestMessage,
+            vip: (idle.buffs?.goldMultUntil ?? 0) > now,
+            readyCaptureUid: shinyQuestCandidate(shinyQuestState, collectionForDisplay)?.uid,
+            onComplete: id => { void runShinyQuestAction("complete", id); },
+            onOpenChest: id => runShinyQuestAction("open_chest", id),
+            onRetry: () => setShinyQuestRefresh(value => value + 1),
+          },
           onContinue: (npc) => {
             if (npc === "choice") {
               const progress = getSaga();
