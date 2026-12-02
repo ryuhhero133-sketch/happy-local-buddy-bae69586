@@ -12,7 +12,9 @@ Na conta de prévia, a Main Quest agora mostra **Caçadores do Brilho**: 20 capt
 
 `src/game/shinyMainQuest.ts` define os alvos e a apresentação. O progresso e os resgates ficam em tabelas privadas próprias, separados de `idle.saga`. Uma captura nova precisa coincidir com espécie, mapa e origem de mato GBA da etapa ativa. Sprites reais 4×4 ficam monocromáticos até a captura.
 
-Cada missão concluída libera um Baú Verde (Épico a cada quarta missão) e credita 200 Cristais Vermelhos com VIP ativo, ou 25 sem VIP. O sorteio do baú acontece no servidor, com Master Ball a 3%. [Alvos, mapas, chances e limites](shiny-main-quest.md).
+Cada missão concluída libera um Baú Verde (Épico a cada quarta missão) e credita 200 Cristais Vermelhos com VIP ativo, ou 25 sem VIP. O sorteio do baú acontece no servidor, com Master Ball a 3%. O primeiro objetivo de cada mapa exige o **Selo do mato** (2% por abate, item existente e próprio do mapa). [Alvos, selos, chances e limites](shiny-main-quest.md).
+
+O ícone do Cristal Vermelho aparece nas etapas e no resumo de recompensas. A aba **Fusão** do livro de missões usa 10 stones + 5 Cristais Vermelhos + 1 Cristal Roxo para tentar outra Stone (60%). O Mercado passou a usar Cristal Vermelho no lugar de Safira.
 
 A saga original, seus diálogos/recompensas, as 20 capturas antigas e os quatro baús antigos continuam intactos. O adapter anterior permanece para regressão. A única alteração global de balanceamento é o teto de captura de mítico para shinies nos mapas GBA, nos modos manual e automático; spawn, farm, capturas normais e Master Ball garantida não mudam.
 
@@ -35,7 +37,7 @@ Pokébolas, poção, revive, morango e fruta reutilizam sprites do projeto. Os d
 Fixture isolada: `scripts/previews/main-quest.html?shiny=1&stage=0`. Não carrega autenticação, saves reais ou backend; todos os estados são sintéticos. Sem `shiny=1`, continua mostrando o adapter anterior para testes de regressão.
 
 ```powershell
-node --test scripts/shinyMainQuest.test.mjs scripts/mainQuest.test.mjs scripts/captureQuests.test.mjs scripts/eventoDesembarque.test.mjs scripts/hud-personalization.test.mjs scripts/hud-layout.test.mjs
+node --test scripts/shinyMainQuest.test.mjs scripts/stoneFusion.test.mjs scripts/marketRedCrystal.test.mjs scripts/mainQuest.test.mjs scripts/captureQuests.test.mjs scripts/eventoDesembarque.test.mjs scripts/hud-personalization.test.mjs scripts/hud-layout.test.mjs
 node node_modules/vite/bin/vite.js --config scripts/previews/vite.config.ts
 ```
 

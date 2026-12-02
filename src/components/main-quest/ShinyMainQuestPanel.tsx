@@ -10,6 +10,9 @@ import { QuestPixelIcon } from "./MainQuestPanel";
 import { MAIN_QUEST_PAGE_SIZE, MAIN_QUEST_ROMANS, type MainQuestThemeId } from "./mainQuestPresentation";
 import { MAIN_QUEST_THEMES } from "./mainQuestThemes";
 import { SHINY_MAIN_QUEST_SPRITES } from "./shinyMainQuestSprites";
+import { MAIN_QUEST_SEALS } from "@/game/mainQuestSeals";
+import { MAIN_QUEST_SEAL_SPRITES } from "./mainQuestSealSprites";
+import redCrystal from "@/assets/materials/cristal-red.png";
 
 export type ShinyMainQuestPanelData = {
   state: ShinyQuestState | null;
@@ -17,6 +20,7 @@ export type ShinyMainQuestPanelData = {
   busy: boolean;
   message: string;
   vip: boolean;
+  sealInventory: Record<string, number>;
   readyCaptureUid?: string;
   onComplete: (questId: string) => void;
   onOpenChest: (questId: string) => Promise<ShinyQuestReceipt | null>;
@@ -73,7 +77,12 @@ export function ShinyMainQuestPanel(props: ShinyMainQuestPanelData & { onHunt: (
     ?? visible.find(quest => questStatus(quest, props.state) === "active") ?? visible[0];
   const status = selected ? questStatus(selected, props.state) : "locked";
   const completion = props.state?.completed[selected?.id];
-  const ready = status === "active" && !!props.readyCaptureUid;
+  const captureReady = status === "active" && !!props.readyCaptureUid;
+  const seal = selected ? MAIN_QUEST_SEALS[selected.map] : null;
+  const sealUsed = !!props.state?.seals?.[selected?.map ?? ""];
+  const sealCount = props.sealInventory[selected?.map ?? ""] ?? 0;
+  const sealReady = !seal || sealUsed || sealCount > 0;
+  const ready = captureReady && sealReady;
   const themeId = themeOverride === "auto" ? SHINY_MAIN_QUEST_CHAPTERS[chapter].theme : themeOverride;
   const theme = MAIN_QUEST_THEMES[themeId];
   const bonus = props.vip ? SHINY_MAIN_QUEST_BONUS.vip : SHINY_MAIN_QUEST_BONUS.standard;
@@ -81,7 +90,9 @@ export function ShinyMainQuestPanel(props: ShinyMainQuestPanelData & { onHunt: (
   const actionLabel = props.loading ? "CARREGANDO CAMPANHA…" : props.busy ? "CONFIRMANDO…"
     : unavailable ? "TENTAR NOVAMENTE"
       : completion ? completion.opened ? "RECOMPENSA RECEBIDA" : "ABRIR BAÚ"
-        : status === "locked" ? "MISSÃO BLOQUEADA" : ready ? "CONCLUIR CAPTURA" : "CONTINUAR CAÇADA";
+        : status === "locked" ? "MISSÃO BLOQUEADA"
+          : captureReady && !sealReady ? "OBTER SELO DO MATO"
+            : ready ? "CONCLUIR CAPTURA" : "CONTINUAR CAÇADA";
   const disabled = props.loading || props.busy || (!unavailable && (status === "locked" || !!completion?.opened));
   const changeChapter = (next: number) => {
     setChapter(next); setSelectedId(null);
@@ -121,7 +132,7 @@ export function ShinyMainQuestPanel(props: ShinyMainQuestPanelData & { onHunt: (
             <span className={`mq-stage__portrait${captured ? " is-caught" : ""}`} aria-hidden="true"
               style={{ backgroundImage: `url("${SHINY_MAIN_QUEST_SPRITES[quest.species]}")` }} />
             <span className="mq-stage__body">
-              <span className="mq-stage__heading"><strong>{String(SHINY_MAIN_QUESTS.indexOf(quest) + 1).padStart(2, "0")} · {shinyQuestSpeciesName(quest.species)}</strong><span className="mq-stage__status">{label}</span></span>
+              <span className="mq-stage__heading"><strong>{String(SHINY_MAIN_QUESTS.indexOf(quest) + 1).padStart(2, "0")} · {shinyQuestSpeciesName(quest.species)}</strong><span className="mq-stage__crystal" title={`Recompensa: ${props.state?.completed[quest.id]?.bonus ?? bonus} Cristais Vermelhos`}><img src={redCrystal} alt="" />+{props.state?.completed[quest.id]?.bonus ?? bonus}</span><span className="mq-stage__status">{label}</span></span>
               <span className="mq-stage__objective"><span>Capture no mato de <b>{publicMapName(quest.map)}</b></span><b>{captured ? 1 : 0} <span>/</span> 1</b></span>
               <span className="mq-stage__meter" role="progressbar" aria-label={`Captura de ${shinyQuestSpeciesName(quest.species)}`}
                 aria-valuemin={0} aria-valuemax={1} aria-valuenow={captured ? 1 : 0}>
@@ -144,19 +155,23 @@ export function ShinyMainQuestPanel(props: ShinyMainQuestPanelData & { onHunt: (
         {visible.map(quest => <ShinyChest key={quest.id} quest={quest} state={props.state} busy={props.busy}
           selected={selected.id === quest.id} onSelect={() => setSelectedId(quest.id)} />)}
       </div>
-      <p className="mq-shiny-bonus"><QuestPixelIcon kind="crystal" /><strong>+{completion?.bonus ?? bonus} Cristais Vermelhos</strong><span>{completion ? "Já creditados nesta missão" : "VIP: 200 · sem VIP: 25 por missão"}</span></p>
+      <p className="mq-shiny-bonus"><img className="mq-crystal-icon" src={redCrystal} alt="Cristal Vermelho" /><strong>+{completion?.bonus ?? bonus} Cristais Vermelhos</strong><span>{completion ? "Já creditados nesta missão" : "VIP: 200 · sem VIP: 25 por missão"}
+        {seal && <span title={seal.sealLabel}> · <img className="mq-seal-icon" src={MAIN_QUEST_SEAL_SPRITES[seal.itemId]} alt="" /> Selo: {sealUsed ? "liberado" : `${sealCount}/1`}</span>}
+      </span></p>
     </section>
     <footer className="mq-main__footer">
       <p className="mq-next-step" role="status" aria-live="polite">
         {props.message || (props.loading ? "Buscando seu progresso salvo…"
           : props.state?.stage === 20 ? "20 shinies conquistados! Abra os baús restantes nos capítulos."
-            : selected.special ? <>{selected.special} Capture somente com a missão ativa.</>
-              : <>Capture um novo <b>{shinyQuestSpeciesName(selected.species)}</b> em <b>{publicMapName(selected.map)}</b>. Compras, ovos e capturas anteriores não contam.</>)}
+            : captureReady && !sealReady && seal ? <>Capture concluída! Agora farme o <b>{seal.sealLabel}</b> no mato de <b>{publicMapName(selected.map)}</b> (2% por abate).</>
+              : selected.special ? <>{selected.special} Capture somente com a missão ativa.</>
+                : <>Capture um novo <b>{shinyQuestSpeciesName(selected.species)}</b> em <b>{publicMapName(selected.map)}</b>. Compras, ovos e capturas anteriores não contam.</>)}
       </p>
       <button type="button" className="mq-continue" disabled={disabled} onClick={() => {
         if (disabled) return;
         if (unavailable) props.onRetry();
         else if (completion && !completion.opened) props.onOpenChest(selected.id);
+        else if (captureReady && !sealReady) props.onHunt();
         else if (ready) { setSelectedId(selected.id); props.onComplete(selected.id); }
         else props.onHunt();
       }}><span className="mq-continue__ornament" aria-hidden="true">◈</span><strong>{actionLabel}</strong><QuestPixelIcon kind="arrow" /><span className="mq-continue__ornament" aria-hidden="true">◈</span></button>

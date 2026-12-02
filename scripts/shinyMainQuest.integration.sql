@@ -42,7 +42,8 @@ begin
  perform set_config('request.jwt.claim.sub',u::text,true);
  execute 'set local role authenticated';
  response:=public.shiny_main_quest_status();
- if response->>'ok' is distinct from 'true' or response#>>'{state,stage}'<>'0' then raise exception 'start: %',response; end if;
+ if response->>'ok' is distinct from 'true' or response#>>'{state,stage}'<>'0'
+  or jsonb_typeof(response#>'{state,seals}') is distinct from 'object' then raise exception 'start: %',response; end if;
  response:=public.shiny_main_quest_action('complete','shiny_01',1);
  if response->>'reason' is distinct from 'capture_required' then raise exception 'old capture accepted: %',response; end if;
  response:=public.shiny_main_quest_action('complete','shiny_02',1);
@@ -68,6 +69,19 @@ begin
    if response->>'reason' is distinct from 'capture_required' then raise exception 'invalid evidence %: %',invalid,response; end if;
    execute 'reset role';
  end loop;
+ -- Captura válida sem selo precisa falhar antes de qualquer prêmio.
+ fresh_uid:=gen_random_uuid();
+ evidence:=jsonb_build_object('uid',fresh_uid,'species','pikachu_shiny','captureMap','rota1',
+   'captureSource','gba_grass','capturedAt',floor(extract(epoch from clock_timestamp())*1000)::bigint);
+ state:=jsonb_set(base,'{idle,collection}',jsonb_build_array(evidence));
+ state:=jsonb_set(state,'{idle,mainQuestSeals}','{}'::jsonb);
+ update public.game_saves set data=state where user_id=u;
+ execute 'set local role authenticated';
+ response:=public.shiny_main_quest_action('complete','shiny_01',1);
+ if response->>'reason' is distinct from 'seal_required' or response->>'map' is distinct from 'rota1' then
+   raise exception 'seal gate: %',response;
+ end if;
+ execute 'reset role';
  for def in select * from private.shiny_main_quest_defs order by ordinal loop
    select data into state from public.game_saves where user_id=u;
    fresh_uid:=gen_random_uuid();
@@ -82,13 +96,16 @@ begin
    state:=jsonb_set(state,'{idle,buffs}',jsonb_build_object(
      'goldMult',case when def.ordinal%2=0 then 0.2 else 0.4 end,
      'goldMultUntil',case when bonus=25 then now_ms-1 else now_ms+7200000 end));
+    state:=jsonb_set(state,'{idle,mainQuestSeals}',jsonb_build_object(def.map_id,1),true);
    update public.game_saves set data=state where user_id=u;
    execute 'set local role authenticated';
    response:=public.shiny_main_quest_action('complete',def.id,version-1);
    if response->>'reason' is distinct from 'stale' then raise exception 'stale: %',response; end if;
    response:=public.shiny_main_quest_action('complete',def.id,version);
    if response->>'ok' is distinct from 'true' or (response->>'bonus')::integer<>bonus
-     or (response#>>'{state,stage}')::int<>def.ordinal+1 then raise exception 'complete %: %',def.id,response; end if;
+     or (response#>>'{state,stage}')::int<>def.ordinal+1
+     or ((response->>'seal_used') is not null and response->>'seal_used'<>def.map_id)
+     or (response->>'seal_balance') is null then raise exception 'complete %: %',def.id,response; end if;
    version:=version+1; expected_cr:=expected_cr+bonus;
    if (response->>'server_version')::bigint<>version or (response#>>'{items,cr_red}')::integer<>expected_cr
      then raise exception 'version/currency: %',response; end if;

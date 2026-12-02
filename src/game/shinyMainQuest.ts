@@ -46,12 +46,17 @@ export type ShinyQuestCompletion = {
 export type ShinyQuestState = {
   startedAt: number; stepStartedAt: number; stage: number;
   completed: Record<string, ShinyQuestCompletion>;
+  /** Mapas já liberados pelo Selo do mato. */
+  seals?: Record<string, boolean>;
 };
 export type ShinyQuestStatus = { ok: boolean; reason?: string; state?: ShinyQuestState; vip?: boolean };
 export type ShinyQuestResult = ShinyQuestStatus & {
   server_version: number; saved_at: number; items: Record<string, number>;
   entry?: (ShinyQuestPet & { level: number; rarity: string; traits: string[] }) | null;
   receipt?: ShinyQuestReceipt | null; bonus?: number;
+  seal_used?: string | null;
+  seal_balance?: number;
+  map?: string;
 };
 export function shinyQuestCandidate(state: ShinyQuestState | null | undefined, pets: readonly ShinyQuestPet[]): ShinyQuestPet | undefined {
   const quest = SHINY_MAIN_QUESTS[state?.stage ?? -1];
@@ -68,15 +73,19 @@ export function validShinyQuestState(value: unknown): value is ShinyQuestState {
     && Number.isFinite(state.startedAt) && Number.isFinite(state.stepStartedAt)
     && !!state.completed && typeof state.completed === "object" && !Array.isArray(state.completed)
     && Object.entries(state.completed).every(([id, entry]) => SHINY_MAIN_QUESTS.some(quest => quest.id === id)
-      && entry && typeof entry.captureUid === "string" && [25, 200].includes(entry.bonus) && typeof entry.opened === "boolean");
+      && entry && typeof entry.captureUid === "string" && [25, 200].includes(entry.bonus) && typeof entry.opened === "boolean")
+    && (!state.seals || (typeof state.seals === "object" && !Array.isArray(state.seals)));
 }
 const amount = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 999_999;
 /** Server totals + only the concurrent local delta; never roll a chest in the client. */
 export function patchShinyQuestSnapshot(snapshot: unknown, checkpoint: unknown, result: ShinyQuestResult) {
-  type Snapshot = { idle: { items: Record<string, number>; collection?: ShinyQuestPet[]; seenSpecies?: string[]; caughtSpecies?: string[] }; team?: ShinyQuestPet[]; restingBench?: ShinyQuestPet[]; savedAt?: number };
+  type Snapshot = { idle: { items: Record<string, number>; mainQuestSeals?: Record<string, number>; collection?: ShinyQuestPet[]; seenSpecies?: string[]; caughtSpecies?: string[] }; team?: ShinyQuestPet[]; restingBench?: ShinyQuestPet[]; savedAt?: number };
   const save = snapshot as Snapshot, base = checkpoint as Snapshot;
   if (!save?.idle || !base?.idle || !result.items || !validShinyQuestState(result.state)) throw new Error("invalid_shiny_quest_response");
   if (!Number.isSafeInteger(result.saved_at) || result.saved_at <= 0) throw new Error("invalid_shiny_quest_timestamp");
+  if (result.seal_used != null && (typeof result.seal_used !== "string" || !Number.isSafeInteger(result.seal_balance) || (result.seal_balance ?? -1) < 0)) {
+    throw new Error("invalid_shiny_quest_seal");
+  }
   const items = { ...save.idle.items };
   for (const [id, server] of Object.entries(result.items)) {
     if (!/^(cr_red|masterball|ultraball|orb_xp_(minor|major)|book_atk(_purple)?|carta_montaria_30|stone_(grass|fire|water|electric|dark|dragon))$/.test(id) || !amount(server)) throw new Error("invalid_shiny_quest_item");
@@ -88,9 +97,12 @@ export function patchShinyQuestSnapshot(snapshot: unknown, checkpoint: unknown, 
     || entry.event !== "shiny_main_quest_reward" || entry.captureSource !== "reward"
     || !/^[0-9a-f-]{36}$/i.test(entry.uid))) throw new Error("invalid_shiny_quest_pokemon");
   const hasEntry = entry && [...(save.idle.collection ?? []), ...(save.team ?? []), ...(save.restingBench ?? [])].some(pet => pet.uid === entry.uid);
+  const seals = result.seal_used
+    ? { ...(save.idle.mainQuestSeals ?? {}), [result.seal_used]: result.seal_balance ?? 0 }
+    : save.idle.mainQuestSeals;
   return {
     ...save, savedAt: Math.max(save.savedAt ?? 0, result.saved_at),
-    idle: { ...save.idle, items, ...(entry && !hasEntry ? {
+    idle: { ...save.idle, items, ...(seals ? { mainQuestSeals: seals } : {}), ...(entry && !hasEntry ? {
       collection: [...(save.idle.collection ?? []), entry],
       seenSpecies: [...new Set([...(save.idle.seenSpecies ?? []), entry.species])],
       caughtSpecies: [...new Set([...(save.idle.caughtSpecies ?? []), entry.species])],

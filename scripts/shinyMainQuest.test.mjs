@@ -15,6 +15,8 @@ const zones = await import(url(read("src/game/grassZones.ts").split("// Sheets 4
   .replaceAll('"@/game/grassZoneMaps"', JSON.stringify(mapsUrl))));
 const { SHINY_MAIN_QUESTS: quests, SHINY_CHEST_ODDS, shinyQuestCandidate, patchShinyQuestSnapshot, validShinyQuestState } = model;
 const sql = read("supabase/migrations/20261202002449_shiny_main_quest_capture_chests.sql");
+const sealSql = read("supabase/migrations/20261202112629_shiny_main_quest_map_seals.sql");
+const seals = await import(url(read("src/game/mainQuestSeals.ts")));
 const idle = read("src/routes/idle.tsx");
 const pet = { uid: "10000000-0000-4000-8000-000000000001", species: "pikachu_shiny", capturedAt: Date.now() - 10, captureMap: "rota1", captureSource: "gba_grass" };
 const state = { stage: 0, startedAt: pet.capturedAt - 200, stepStartedAt: pet.capturedAt - 100, completed: {} };
@@ -46,6 +48,33 @@ test("20 alvos shiny reais, mapas vinculados, sprites GBA e catálogo SQL idênt
     assert.equal(quest.chestKind, index % 4 === 3 ? "epic" : "green");
   }
   assert.equal(quests.some(q => q.species === "dragonite_primitive"), false);
+});
+
+test("cada mapa tem um selo próprio, com item existente e 2% de drop", () => {
+  assert.equal(seals.MAIN_QUEST_SEAL_DROP_CHANCE, 0.02);
+  const expected = {
+    rota1: "cr_green", bobo_rota2: "cr_yellow", bobo_uuid: "cog_brown",
+    bobo_transicao: "cr_purple", bobo_g11ds: "cog_orange", bobo_rota_gelo: "cr_blue",
+    bobo_transicao_gelo: "cr_prisma", bobo_mmmm: "cog_red",
+  };
+  assert.deepEqual(Object.fromEntries(Object.entries(seals.MAIN_QUEST_SEALS).map(([map, def]) => [map, def.itemId])), expected);
+  assert.equal(new Set(Object.values(expected)).size, 8);
+  for (const [map, def] of Object.entries(seals.MAIN_QUEST_SEALS)) {
+    assert.equal(def.map, map);
+    assert.ok(def.sealLabel.length > 3);
+  }
+  assert.equal(seals.canDropMainQuestSeal("rota1", 0, false), true);
+  assert.equal(seals.canDropMainQuestSeal("rota1", 1, false), false);
+  assert.equal(seals.canDropMainQuestSeal("rota1", 0, true), false);
+  assert.equal(seals.canDropMainQuestSeal("arena", 0, false), false);
+  assert.match(sealSql, /seal_required/);
+  assert.match(sealSql, /mainQuestSeals/);
+  assert.match(sealSql, /seals jsonb not null default '\{\}'/);
+  assert.match(sealSql, /v_run\.seals/);
+  assert.match(sealSql, /seal_used/);
+  assert.match(idle, /canDropMainQuestSeal/);
+  assert.match(idle, /MAIN_QUEST_SEAL_DROP_CHANCE/);
+  assert.match(idle, /mainQuestSeals/);
 });
 
 test("mapas públicos corrigem a confusão entre zonas 01–08 e MP1–MP8", () => {
@@ -99,7 +128,7 @@ test("apenas uma captura fresca, da espécie e mato da etapa ativa conta", () =>
 });
 
 test("patch usa saldo do servidor + delta concorrente e preserva saga/20 capturas", () => {
-  const base = { idle: { items: { cr_red: 100, ultraball: 4 }, saga: { stage: 7 }, captureQuests: { completed: ["bulbasaur"] }, collection: [] }, team: [], savedAt: 1 };
+  const base = { idle: { items: { cr_red: 100, ultraball: 4 }, mainQuestSeals: { rota1: 1 }, saga: { stage: 7 }, captureQuests: { completed: ["bulbasaur"] }, collection: [] }, team: [], savedAt: 1 };
   const current = structuredClone(base);
   current.idle.items.cr_red += 10;
   current.idle.items.ultraball -= 1;
@@ -113,6 +142,17 @@ test("patch usa saldo do servidor + delta concorrente e preserva saga/20 captura
   assert.throws(() => patchShinyQuestSnapshot(current, base, result({ items: { gold: 999 } })));
   assert.throws(() => patchShinyQuestSnapshot(current, base, result({ items: { cr_red: NaN } })));
   assert.throws(() => patchShinyQuestSnapshot(current, base, result({ saved_at: -1 })));
+});
+
+test("patch consome só o selo do mapa e preserva o saldo restante", () => {
+  const base = { idle: { items: { cr_red: 100 }, mainQuestSeals: { rota1: 2 }, collection: [] } };
+  const patched = patchShinyQuestSnapshot(base, base, result({ seal_used: "rota1", seal_balance: 1 }));
+  assert.equal(patched.idle.mainQuestSeals.rota1, 1);
+  assert.equal(patched.idle.items.cr_red, 125);
+  assert.equal(base.idle.mainQuestSeals.rota1, 2);
+  assert.throws(() => patchShinyQuestSnapshot(base, base, result({ seal_used: "rota1", seal_balance: -1 })));
+  assert.throws(() => patchShinyQuestSnapshot(base, base, result({ seal_used: "rota1" })));
+  assert.equal(validShinyQuestState({ ...state, seals: { rota1: true } }), true);
 });
 
 test("Pokémon-premiação idempotente no patch; não permite shiny ou nível extra", () => {

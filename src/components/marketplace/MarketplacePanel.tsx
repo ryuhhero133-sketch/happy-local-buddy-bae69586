@@ -4,6 +4,7 @@ import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, CircleDot, Coins, Dia
 import { TRAITS } from "@/game/traits";
 import { STARTER_DISCS } from "@/game/skillDiscs";
 import type { Species } from "@/game/systems";
+import redCrystalImg from "@/assets/materials/cristal-red.png";
 import {
   MARKET_CURRENCIES, MARKET_ITEM_NAMES, filterMarketListings, initialPokemonUid, marketItemName,
   marketListingName, marketNormalize, marketPokemonName, pokemonSaleError,
@@ -104,8 +105,11 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
   const validPrice = Number.isSafeInteger(Number(price)) && Number(price) >= 1 && Number(price) <= MARKET_CURRENCIES[sellCurrency].cap;
   const validQty = sellKind === "pokemon" || (Number.isSafeInteger(Number(qty)) && Number(qty) >= 1 && Number(qty) <= stock && Number(qty) <= 999999);
   const canPublish = !!selectedName && !sellError && validPrice && validQty && !busy;
-  const balance = (cur: MarketCurrency) => cur === "gold" ? props.bank.gold : cur === "crystal" ? props.bank.crystals : props.items.safira_verde ?? 0;
-  const money = (value: number, cur: MarketCurrency) => <span className={`market-money market-money--${cur}`}>{cur === "gold" ? <Coins aria-hidden="true" /> : <Diamond aria-hidden="true" />} {number(value)} <small>{MARKET_CURRENCIES[cur].label}</small></span>;
+  const balance = (cur: MarketCurrency) => cur === "gold" ? props.bank.gold : cur === "crystal" ? props.bank.crystals : props.items.cr_red ?? 0;
+  const money = (value: number, cur: MarketCurrency) => <span className={`market-money market-money--${cur}`}>
+    {cur === "gold" ? <Coins aria-hidden="true" /> : cur === "crystal" ? <Diamond aria-hidden="true" /> : <img className="market-currency-icon" src={redCrystalImg} alt="" aria-hidden="true" />}
+    {number(value)} <small>{MARKET_CURRENCIES[cur].label}</small>
+  </span>;
   const artwork = (pet?: MarketPet | null, item?: string | null) => {
     const image = pet ? props.pokemonImages[pet.species] : props.itemImages[item ?? ""] ?? STARTER_DISCS.find(disc => disc.itemId === item)?.img;
     if (pet && image && props.sheetImages[pet.species] === image) return <span className="market-sprite" style={{ backgroundImage: `url("${image}")` }} aria-hidden="true" />;

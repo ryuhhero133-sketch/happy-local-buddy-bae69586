@@ -6,6 +6,8 @@ import {
   patchShinyQuestSnapshot, shinyQuestCandidate, validShinyQuestState,
   type ShinyQuestResult, type ShinyQuestState, type ShinyQuestStatus, type ShinyQuestReceipt,
 } from "@/game/shinyMainQuest";
+import { attemptStoneFusion, STONE_FUSION_META, type StoneFusionId, type StoneFusionResult } from "@/game/stoneFusion";
+import { MAIN_QUEST_SEAL_DROP_CHANCE, MAIN_QUEST_SEALS, canDropMainQuestSeal, mainQuestSealForMap } from "@/game/mainQuestSeals";
 import { GameRestartPrompt } from "@/components/GameRestartPrompt";
 import { ClientUpdateGate } from "@/components/ClientUpdateGate";
 import { ChristmasEventBanner } from "@/components/ChristmasEventBanner";
@@ -2536,6 +2538,8 @@ type IdleState = {
   sideQuests?: SideQuestProgress;
   // ===== 20 missões individuais de captura =====
   captureQuests?: CaptureQuestProgress;
+  /** Selos dos matos GBA já dropsados e ainda não consumidos, por mapa. */
+  mainQuestSeals?: Record<string, number>;
   // ===== PERFIL DE TREINADOR — espiritualidade (só eventos registrados) =====
   /** Pontuação -100..+100 (LUZ ≥ +20 · SOMBRAS ≤ -20). Regra: src/game/trainerProfile.ts */
   spiritScore?: number;
@@ -2858,6 +2862,7 @@ export function freshIdle(): IdleState {
     saga: freshSaga(),
     sideQuests: freshSideQuests(),
     captureQuests: { completed: [], milestones: [] },
+    mainQuestSeals: {},
     welcomeBonusUntil: 0, // timestamp até quando o bônus de boas-vindas (+100% ATK/DEF) está ativo
     mountSkinBought: false,
     mountUntil: 0,
@@ -3192,6 +3197,7 @@ function IdlePage() {
   const [shinyQuestMessage, setShinyQuestMessage] = useState("");
   const [shinyQuestRefresh, setShinyQuestRefresh] = useState(0);
   const shinyQuestBusyRef = useRef(false);
+  const stoneFusionBusyRef = useRef(false);
   const shinyQuestAccountRef = useRef(identity?.id);
   shinyQuestAccountRef.current = identity?.id;
   const offlineFarmBusyRef = useRef(false);
@@ -3752,6 +3758,7 @@ function IdlePage() {
       if (!result.ok || !response || !checkpointSnapshot) {
         const messages: Record<string, string> = {
           capture_required: "Capture um novo shiny da missão ativa no mato indicado. Ovos, compras e capturas antigas não contam.",
+          seal_required: "Farme o Selo do mato indicado (2% por abate) e tente novamente.",
           quest_locked: "Conclua a missão anterior primeiro.",
           quest_incomplete: "Conclua esta captura para liberar o baú.",
           already_completed: "Esta missão já foi concluída. Recarregue a página para sincronizar.",
@@ -5409,7 +5416,7 @@ const confirmName = () => {
     }
   }, [idle.currentMap]);
   // ===== Drops de recurso no CHÃO (VIP GOLD + AUTO recolhe instantaneamente) =====
-  type GroundDrop = { uid: string; mat: MaterialId; qty: number; x: number; y: number; droppedAt: number; card?: "ball" | "ouro" | "ouro500" | "cristal" | "egg" | "stone"; itemId?: string; currency?: "crystals"; map: string };
+  type GroundDrop = { uid: string; mat: MaterialId; qty: number; x: number; y: number; droppedAt: number; card?: "ball" | "ouro" | "ouro500" | "cristal" | "egg" | "stone"; itemId?: string; currency?: "crystals"; map: string; questSeal?: string; questLabel?: string };
   const [groundDrops, setGroundDrops] = useState<GroundDrop[]>([]);
   const groundDropsRef = useRef<GroundDrop[]>(groundDrops);
   useEffect(() => { groundDropsRef.current = groundDrops; }, [groundDrops]);
@@ -5583,11 +5590,22 @@ const confirmName = () => {
       return;
     }
     // Recursos caem na MOCHILA (idle.items), igual comidas e bolas.
-    setIdle((s) => ({ ...s, items: { ...s.items, [d.mat]: (s.items[d.mat] ?? 0) + d.qty } }));
+    setIdle((s) => ({
+      ...s,
+      items: { ...s.items, [d.mat]: (s.items[d.mat] ?? 0) + d.qty },
+      ...(d.questSeal ? {
+        mainQuestSeals: {
+          ...(s.mainQuestSeals ?? {}),
+          [d.questSeal]: Math.min(99, (s.mainQuestSeals?.[d.questSeal] ?? 0) + d.qty),
+        },
+      } : {}),
+    }));
     setGroundDrops((prev) => prev.filter((o) => o.uid !== uid));
-    const label = (DROP_LABEL_BY_MAT as Record<string, string>)[d.mat] ?? d.mat;
+    const label = d.questLabel ?? (DROP_LABEL_BY_MAT as Record<string, string>)[d.mat] ?? d.mat;
     pushFxAt(d.x, d.y - 30, `+${d.qty} ${label}`, "gold");
-    pushChat(`🧺 Coletou: +${d.qty} ${label}!`, "cap");
+    pushChat(d.questSeal
+      ? `✦ Selo obtido: ${label}! A Main Quest de ${d.map.toUpperCase()} pode ser liberada.`
+      : `🧺 Coletou: +${d.qty} ${label}!`, d.questSeal ? "shiny" : "cap");
     playClick();
   };
   // VIP GOLD: qualquer drop recém-criado (recurso, item, carta ou cristal)
@@ -5637,8 +5655,8 @@ const confirmName = () => {
             );
           }
           const img = d.currency ? crystalGreenImg : d.itemId ? ITEM_IMG[d.itemId] : DROP_IMG_BY_MAT[d.mat];
-          const label = d.currency ? "Cristal azul" : d.itemId ? (GROUND_ITEM_LABEL[d.itemId] ?? d.itemId) : (DROP_LABEL_BY_MAT[d.mat] ?? d.mat);
-          const quest = d.mat === "buque";
+          const label = d.questLabel ?? (d.currency ? "Cristal azul" : d.itemId ? (GROUND_ITEM_LABEL[d.itemId] ?? d.itemId) : (DROP_LABEL_BY_MAT[d.mat] ?? d.mat));
+          const quest = d.mat === "buque" || !!d.questSeal;
           return (
             <div
               key={d.uid}
@@ -14965,10 +14983,16 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
           }
           // 📦 Drops de recurso no CHÃO (config central; não entram na mochila).
           const rdrops = rollDropsFor(target.sp, idle.currentMap);
-          if (rdrops.length > 0) {
+          const sealDef = mainQuestSealForMap(idle.currentMap);
+          const sealOwned = idleRef.current.mainQuestSeals?.[idle.currentMap] ?? 0;
+          const sealUsed = !!shinyQuestState?.seals?.[idle.currentMap];
+          const sealDrop = sealDef && canPreviewMainQuest(identity?.id)
+            && canDropMainQuestSeal(idle.currentMap, sealOwned, sealUsed)
+            && Math.random() < MAIN_QUEST_SEAL_DROP_CHANCE ? sealDef : null;
+          if (rdrops.length > 0 || sealDrop) {
             const nowG = Date.now();
             setGroundDrops((prev) => {
-              const fresh = rdrops.map((r, i) => ({
+              const fresh: GroundDrop[] = rdrops.map((r, i) => ({
                 uid: `gd_${nowG.toString(36)}_${i.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`,
                 mat: r.mat as MaterialId,
                 qty: r.qty,
@@ -14977,6 +15001,14 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
                 droppedAt: nowG,
                 map: idle.currentMap,
               }));
+              if (sealDrop) fresh.push({
+                uid: `seal_${nowG.toString(36)}_${Math.floor(Math.random() * 1296).toString(36)}`,
+                mat: sealDrop.itemId as MaterialId, qty: 1,
+                x: Math.round(target.x + (Math.random() * 34 - 17)),
+                y: Math.round(target.y - 18), droppedAt: nowG, map: idle.currentMap,
+                questSeal: sealDrop.map,
+                questLabel: `${sealDrop.sealLabel} · ${sealDrop.itemLabel}`,
+              });
               return [...prev.slice(-10), ...fresh];
             });
           }
@@ -16527,6 +16559,24 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
     // feedLeaderWithFruit usa refs; o intervalo lê o estado atual do VIP e da mochila.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const fuseStones = (input: StoneFusionId): StoneFusionResult => {
+    if (stoneFusionBusyRef.current) return { ok: false, reason: "busy" };
+    const result = attemptStoneFusion(idleRef.current.items, input);
+    if (!result.ok) return result;
+    stoneFusionBusyRef.current = true;
+    const next = { ...idleRef.current, items: result.items };
+    idleRef.current = next;
+    setIdle(next);
+    if (result.success && result.output) {
+      playBonus();
+      pushChat(`✦ Forja de Stones: ${STONE_FUSION_META[input].label} virou ${STONE_FUSION_META[result.output].label}!`, "cap");
+    } else {
+      pushChat(`✧ A forja falhou: 10× ${STONE_FUSION_META[input].label} e os cristais foram consumidos.`, "info");
+    }
+    window.setTimeout(() => { stoneFusionBusyRef.current = false; }, 350);
+    return result;
+  };
 
   // Usar item da mochila
   const useItem = (id: string, qty: number = 1) => {
@@ -19198,7 +19248,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
     item_qty?: number;
     gold?: number;
     crystals?: number;
-    safira?: number;
+    redcrystal?: number;
     removed_uid?: string | null;
     pet_data?: MarketPet | null;
   };
@@ -19233,12 +19283,12 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
     if (crystals !== null) {
       bank.crystals = applyServerValue(crystals, marketAmount(bank.crystals) ?? 0, marketAmount(baseBank.crystals) ?? 0);
     }
-    const safira = marketAmount(mutation.safira);
-    if (safira !== null) {
-      items.safira_verde = applyServerValue(
-        safira,
-        marketAmount(items.safira_verde) ?? 0,
-        marketAmount(baseItems.safira_verde) ?? 0,
+    const redcrystal = marketAmount(mutation.redcrystal);
+    if (redcrystal !== null) {
+      items.cr_red = applyServerValue(
+        redcrystal,
+        marketAmount(items.cr_red) ?? 0,
+        marketAmount(baseItems.cr_red) ?? 0,
       );
     }
     let collection = save.idle.collection ?? [];
@@ -19261,7 +19311,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
     rpcName: "market_list_item" | "market_buy_item" | "market_cancel_listing" | "market_claim_payout" | "market_pokemon",
     params: Record<string, unknown>,
     itemId: string | null,
-    required: Array<keyof Pick<MarketServerMutation, "item_qty" | "gold" | "crystals" | "safira">>,
+    required: Array<keyof Pick<MarketServerMutation, "item_qty" | "gold" | "crystals" | "redcrystal">>,
   ): Promise<{ ok: boolean; reason?: string; data?: MarketServerMutation; checkpoint?: unknown }> => {
     if (!cloudBlobReady) return { ok: false, reason: "save_unavailable" };
     let confirmed: MarketServerMutation | null = null;
@@ -19304,7 +19354,8 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
   };
   const loadMarketplace = async (): Promise<MarketplaceData> => {
     if (import.meta.env.DEV && isOfflineTest()) {
-      const rows = readOfflineItemMarket().map(row => ({ ...row, kind: "item" as const, pet_data: null, currency: row.currency ?? "gold" }));
+      const rows = readOfflineItemMarket().map(row => ({ ...row, kind: "item" as const, pet_data: null,
+        currency: (row.currency as string | undefined) === "safira" ? "redcrystal" as const : row.currency ?? "gold" }));
       return {
         listings: rows.filter(row => !row.sold_at && row.seller_id !== identity?.id),
         mine: rows.filter(row => !row.sold_at && row.seller_id === identity?.id),
@@ -19338,7 +19389,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
     const params = sale
       ? { p_action: action, p_pet_uid: sale.uid, p_price: sale.price, p_currency: sale.currency }
       : { p_action: action, p_listing_id: listing?.id };
-    const result = await runMarketMutation("market_pokemon", params, null, ["gold", "crystals", "safira"]);
+    const result = await runMarketMutation("market_pokemon", params, null, ["gold", "crystals", "redcrystal"]);
     if (!result.ok || !result.data || !result.checkpoint) {
       const messages: Record<string, string> = {
         starter_not_tradeable: "Seu Pokémon inicial não pode ser vendido, mesmo evoluído.",
@@ -19368,7 +19419,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
     pushChat(action === "list" ? "🏷️ Pokémon anunciado no Marketplace!" : action === "buy" ? "🛒 Pokémon recebido na Coleção!" : action === "cancel" ? "↩️ Pokémon devolvido à Coleção." : "💰 Pagamento recebido!", "cap");
     return true;
   };
-  const listMarketItem = async (itemId: string, qty: number, price: number, currency: "gold" | "crystal" | "safira" = "gold"): Promise<boolean> => {
+  const listMarketItem = async (itemId: string, qty: number, price: number, currency: "gold" | "crystal" | "redcrystal" = "gold"): Promise<boolean> => {
     if (!identity?.id) { pushChat("Faça login para anunciar.", "info"); return false; }
     const have = idleRef.current.items?.[itemId] ?? 0;
     if (have < qty) { pushChat("Estoque insuficiente para anunciar.", "info"); return false; }
@@ -19382,7 +19433,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       });
       writeOfflineItemMarket(listings);
       setIdle((s) => ({ ...s, items: { ...s.items, [itemId]: Math.max(0, (s.items[itemId] ?? 0) - qty) } }));
-      const offlineCurrency = currency === "gold" ? "ouro" : currency === "crystal" ? "cristais" : "safiras";
+      const offlineCurrency = currency === "gold" ? "ouro" : currency === "crystal" ? "cristais" : "cristais vermelhos";
       pushChat(`📢 Anúncio local criado: ${qty}x ${itemId} por ${price} ${offlineCurrency}.`, "cap");
       return true;
     }
@@ -19402,12 +19453,12 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       ...s,
       items: { ...s.items, [itemId]: Math.max(0, (s.items[itemId] ?? 0) - qty) },
     }));
-    const curLabel = currency === "gold" ? "ouro" : currency === "crystal" ? "💎 cristais" : "💚 safiras";
+    const curLabel = currency === "gold" ? "ouro" : currency === "crystal" ? "💎 cristais" : "🔴 cristais vermelhos";
     const listingId = typeof result.data?.listing_id === "string" ? ` (id ${result.data.listing_id.slice(0, 8)})` : "";
     pushChat(`📢 Anúncio criado: ${qty}x ${itemId} por ${price} ${curLabel}.${listingId}`, "cap");
     return true;
   };
-  const buyMarketListing = async (listing: { id: string; seller_id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "safira" }): Promise<boolean> => {
+  const buyMarketListing = async (listing: { id: string; seller_id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "redcrystal" }): Promise<boolean> => {
     if (!identity?.id) { pushChat("Faça login para comprar.", "info"); return false; }
     if (listing.seller_id === identity.id) { pushChat("Você não pode comprar seu próprio anúncio.", "info"); return false; }
     const cur = listing.currency ?? "gold";
@@ -19418,7 +19469,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       const curState = idleRef.current;
       if (cur === "gold" && curState.bank.gold < listing.price) { pushChat("Ouro insuficiente.", "info"); return false; }
       if (cur === "crystal" && curState.bank.crystals < listing.price) { pushChat("💎 Cristais insuficientes.", "info"); return false; }
-      if (cur === "safira" && (curState.items?.safira_verde ?? 0) < listing.price) { pushChat("💚 Safiras insuficientes.", "info"); return false; }
+      if (cur === "redcrystal" && (curState.items?.cr_red ?? 0) < listing.price) { pushChat("🔴 Cristais Vermelhos insuficientes.", "info"); return false; }
       found.sold_at = new Date().toISOString();
       found.buyer_id = identity.id;
       writeOfflineItemMarket(listings);
@@ -19426,7 +19477,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
         const bank = { ...s.bank }, items = { ...s.items };
         if (cur === "gold") bank.gold -= listing.price;
         else if (cur === "crystal") bank.crystals -= listing.price;
-        else items.safira_verde = (items.safira_verde ?? 0) - listing.price;
+        else items.cr_red = (items.cr_red ?? 0) - listing.price;
         items[listing.item_id] = (items[listing.item_id] ?? 0) + listing.qty;
         return { ...s, bank, items };
       });
@@ -19437,7 +19488,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       "market_buy_item",
       { p_listing_id: listing.id },
       listing.item_id,
-      ["item_qty", "gold", "crystals", "safira"],
+      ["item_qty", "gold", "crystals", "redcrystal"],
     );
     if (!result.ok) {
       const message = result.reason === "listing_unavailable"
@@ -19456,19 +19507,19 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       } else if (cur === "crystal") {
         bank.crystals = Math.max(0, bank.crystals - listing.price);
       } else {
-        items.safira_verde = Math.max(0, (s.items?.safira_verde ?? 0) - listing.price);
+        items.cr_red = Math.max(0, (s.items?.cr_red ?? 0) - listing.price);
       }
       items[listing.item_id] = (s.items[listing.item_id] ?? 0) + listing.qty;
       return { ...s, bank, items };
     });
-    const curLabel = cur === "gold" ? "ouro" : cur === "crystal" ? "�x} cristais" : "�xa safiras";
+    const curLabel = cur === "gold" ? "ouro" : cur === "crystal" ? "💎 cristais" : "🔴 cristais vermelhos";
     pushChat(`🛒 Comprou ${listing.qty}x ${listing.item_id} por ${listing.price} ${curLabel}.`, "cap");
     return true;
   };
 
   // Vendedor coleta o pagamento após alguém comprar seu anúncio.
   // Marca payout_claimed=true atomicamente e credita a moeda no vendedor.
-  const claimMarketPayout = async (listing: { id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "safira" }): Promise<boolean> => {
+  const claimMarketPayout = async (listing: { id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "redcrystal" }): Promise<boolean> => {
     if (!identity?.id) return false;
     const cur = listing.currency ?? "gold";
     if (isOfflineTest()) {
@@ -19481,14 +19532,14 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
         ? { ...s, bank: { ...s.bank, gold: s.bank.gold + listing.price } }
         : cur === "crystal"
           ? { ...s, bank: { ...s.bank, crystals: s.bank.crystals + listing.price } }
-          : { ...s, items: { ...s.items, safira_verde: (s.items?.safira_verde ?? 0) + listing.price } });
+          : { ...s, items: { ...s.items, cr_red: (s.items?.cr_red ?? 0) + listing.price } });
       return true;
     }
     const result = await runMarketMutation(
       "market_claim_payout",
       { p_listing_id: listing.id },
       null,
-      ["gold", "crystals", "safira"],
+      ["gold", "crystals", "redcrystal"],
     );
     if (!result.ok) {
       pushChat(
@@ -19502,9 +19553,9 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
     commitMarketIdle((s) => {
       if (cur === "gold")    return { ...s, bank: { ...s.bank, gold: s.bank.gold + listing.price } };
       if (cur === "crystal") return { ...s, bank: { ...s.bank, crystals: s.bank.crystals + listing.price } };
-      return { ...s, items: { ...s.items, safira_verde: (s.items?.safira_verde ?? 0) + listing.price } };
+      return { ...s, items: { ...s.items, cr_red: (s.items?.cr_red ?? 0) + listing.price } };
     });
-    const curLabel = cur === "gold" ? "ouro" : cur === "crystal" ? "�x} cristais" : "�xa safiras";
+    const curLabel = cur === "gold" ? "ouro" : cur === "crystal" ? "💎 cristais" : "🔴 cristais vermelhos";
     pushChat(`💰 Recebeu ${listing.price} ${curLabel} pela venda de ${listing.qty}x ${listing.item_id}.`, "cap");
     return true;
   };
@@ -21227,6 +21278,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
           shiny: {
             state: shinyQuestState, loading: shinyQuestLoading, busy: shinyQuestBusy, message: shinyQuestMessage,
             vip: (idle.buffs?.goldMultUntil ?? 0) > now,
+            sealInventory: idle.mainQuestSeals ?? {},
             readyCaptureUid: shinyQuestCandidate(shinyQuestState, collectionForDisplay)?.uid,
             onComplete: id => { void runShinyQuestAction("complete", id); },
             onOpenChest: id => runShinyQuestAction("open_chest", id),
@@ -27328,6 +27380,7 @@ A sucata afundou com o casco.
               gifMap={GIF}
               onPickTeam={(entry) => onPickTeamFromColecao(entry)}
               onUseItem={useItem}
+              onFuseStone={fuseStones}
               bank={idle.bank}
               buffs={idle.buffs}
               onBuyBall={buyBall}
@@ -33608,7 +33661,7 @@ function QtyBuy({ presets, max, unitLabel, buttonColor, canBuyFn, onBuy, disable
 
 // ============ Overlay das abas ============
 function TabOverlay({
-  tab, onClose, leader, team, onReorderTeam, leaderHp, trainerEnergy, items, caughtSpecies, seenSpecies, totals, collection, craftPoints, onFragmentCollection, gifMap, onPickTeam, onUseItem,
+  tab, onClose, leader, team, onReorderTeam, leaderHp, trainerEnergy, items, caughtSpecies, seenSpecies, totals, collection, craftPoints, onFragmentCollection, gifMap, onPickTeam, onUseItem, onFuseStone,
   bank, buffs, onBuyBall, onBuyUltraBundle, onBuyTeleportScroll, onBuyBook, onBuyPotion, onBuyEgg, shopEggs, onBuyChestAmulet, chestAmuletOwned, autoHeal, setAutoHeal, audioSettings, setAudioSettings, fullscreenActive, pwaStandalone, onToggleFullscreen,
   tasks, onClaimTask, cycleQuests, onClaimCycleQuest, cycleResetIn, onOpenColecaoDetail, onExchange, onSellItem, marketSellPrices, identity, onListMarket, onBuyMarket, onCancelMarket, onClaimMarketPayout, isVip, skinId, setSkinId, unlockedSkins, skinTickets, onUnlockSkin, trainerLevel, onUpgradeBook, orbTrades, onTradeOrb, pokemonMarketNode, benchUids,
   onSagaClaim, onSagaTalk, onSagaLocate, onAcceptSideQuest, onClaimSideQuest,
@@ -33671,12 +33724,13 @@ function TabOverlay({
   onOpenColecaoDetail: (uid: string) => void;
   onExchange: (dir: "g2c" | "c2g", amount: number) => void;
   onSellItem: (id: string, qty?: number, currency?: "gold" | "crystal" | "safira") => void;
+  onFuseStone: (input: StoneFusionId) => StoneFusionResult;
   marketSellPrices: Record<string, number>;
   identity: LocalIdentity | null;
-  onListMarket: (itemId: string, qty: number, price: number, currency?: "gold" | "crystal" | "safira") => Promise<boolean>;
-  onBuyMarket: (l: { id: string; seller_id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "safira" }) => Promise<boolean>;
+  onListMarket: (itemId: string, qty: number, price: number, currency?: "gold" | "crystal" | "redcrystal") => Promise<boolean>;
+  onBuyMarket: (l: { id: string; seller_id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "redcrystal" }) => Promise<boolean>;
   onCancelMarket: (l: { id: string; item_id: string; qty: number; seller_id: string }) => Promise<boolean>;
-  onClaimMarketPayout: (l: { id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "safira" }) => Promise<boolean>;
+  onClaimMarketPayout: (l: { id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "redcrystal" }) => Promise<boolean>;
 
   isVip: boolean;
   skinId: string;
@@ -34180,6 +34234,7 @@ function TabOverlay({
           onClaimCycleQuest={onClaimCycleQuest}
           cycleResetIn={cycleResetIn}
           vip={isVip}
+          onFuseStone={onFuseStone}
           onClose={onClose}
         />
         </div>
@@ -34341,6 +34396,14 @@ function TabOverlay({
           sucata: "Sucata · peça metálica rara.",
           oleo: "Óleo · combustível bruto.",
           certificado: "Certificado · autoriza construir 1 casa na Land.",
+          cr_green: "Cristal Verde · Selo da Promessa do MP38. Cai apenas no mato desse mapa.",
+          cr_yellow: "Cristal Amarelo · Selo da Trilha do MP43. Cai apenas no mato desse mapa.",
+          cr_blue: "Cristal Azul · Selo da Geada do MP45. Cai apenas no mato desse mapa.",
+          cr_purple: "Cristal Roxo · Selo Espectral do MP50 e token da Forja de Stones.",
+          cr_prisma: "Cristal Prismático · Selo do Dragão Glacial do MP49. Cai apenas no mato desse mapa.",
+          cog_brown: "Cogumelo Marrom · Selo da Selva do MP39. Cai no mato desse mapa.",
+          cog_orange: "Cogumelo Laranja · Selo Ancestral do MP40. Cai no mato desse mapa.",
+          cog_red: "Cogumelo Vermelho · Selo da Caverna do MP41. Cai no mato desse mapa.",
         };
         const EGG_COLORS: Record<string, string> = { egg_common: "#c8b8d0", egg_rare: "#6bd4ff", egg_epic: "#c084fc", egg_mystic: "#ff97e1", egg_aura: "#6bd4ff", egg_charizard: "#ff6b3d", egg_charizard_epic: "#ff8a3d", egg_gengar_epic: "#a97bff", egg_lugia: "#a9d8ff", egg_mew_7: "#f4a5ef", egg_lucario_7: "#77b9ff", egg_ditto_shiny_1: "#ff97e1", egg_anc_selado: "#c98cff", egg_anc_plus: "#ffd94d", egg_anc_luck: "#7cffb2", ...(import.meta.env.DEV ? { egg_pinsir: "#bd8a55", egg_venusaur_shiny: "#8df0a0" } : {}) };
         const catOf = (id: string): "balls" | "potions" | "books" | "eggs" | "other" => {
@@ -36764,7 +36827,7 @@ type MarketListing = {
   item_id: string;
   qty: number;
   price: number;
-  currency?: "gold" | "crystal" | "safira";
+  currency?: "gold" | "crystal" | "redcrystal";
   created_at: string;
   sold_at?: string | null;
   buyer_id?: string | null;
@@ -36794,10 +36857,10 @@ function MarketScreen({
   bank: { gold: number; crystals: number };
   identity: LocalIdentity | null;
   isVip: boolean;
-  onList: (itemId: string, qty: number, price: number, currency?: "gold" | "crystal" | "safira") => Promise<boolean>;
-  onBuy: (l: { id: string; seller_id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "safira" }) => Promise<boolean>;
+  onList: (itemId: string, qty: number, price: number, currency?: "gold" | "crystal" | "redcrystal") => Promise<boolean>;
+  onBuy: (l: { id: string; seller_id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "redcrystal" }) => Promise<boolean>;
   onCancel: (l: { id: string; item_id: string; qty: number; seller_id: string }) => Promise<boolean>;
-  onClaimPayout: (l: { id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "safira" }) => Promise<boolean>;
+  onClaimPayout: (l: { id: string; item_id: string; qty: number; price: number; currency?: "gold" | "crystal" | "redcrystal" }) => Promise<boolean>;
   onNpcSell: (id: string, qty?: number) => void;
   npcPrices: Record<string, number>;
 }) {
@@ -36815,8 +36878,8 @@ function MarketScreen({
     stone_grass: "🌿", stone_fire: "🔥", stone_water: "💧",
     stone_electric: "⚡", stone_dark: "🌑", stone_dragon: "🐉",
   };
-  const CUR_LABEL: Record<string, string> = { gold: "ouro", crystal: "💎 cristais", safira: "💚 safiras" };
-  const CUR_COLOR: Record<string, string> = { gold: "#ff9d3d", crystal: "#6bd4ff", safira: "#7dffbe" };
+  const CUR_LABEL: Record<string, string> = { gold: "ouro", crystal: "💎 cristais", redcrystal: "🔴 cristais vermelhos" };
+  const CUR_COLOR: Record<string, string> = { gold: "#ff9d3d", crystal: "#6bd4ff", redcrystal: "#ff8b9e" };
   const [listings, setListings] = useState<MarketListing[]>([]);
   const [soldPayouts, setSoldPayouts] = useState<MarketListing[]>([]);
   const [loading, setLoading] = useState(false);
@@ -36824,7 +36887,7 @@ function MarketScreen({
   const [selItem, setSelItem] = useState<string>("pokeball");
   const [selQty, setSelQty] = useState<number>(1);
   const [selPrice, setSelPrice] = useState<number>(500);
-  const [selCurrency, setSelCurrency] = useState<"gold" | "crystal" | "safira">("gold");
+  const [selCurrency, setSelCurrency] = useState<"gold" | "crystal" | "redcrystal">("gold");
 
   const refresh = async () => {
     setLoading(true);
@@ -36950,7 +37013,7 @@ function MarketScreen({
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
               {others.map((l) => {
                 const cur = l.currency ?? "gold";
-                const bal = cur === "gold" ? bank.gold : cur === "crystal" ? bank.crystals : (items.safira_verde ?? 0);
+                const bal = cur === "gold" ? bank.gold : cur === "crystal" ? bank.crystals : (items.cr_red ?? 0);
                 const canBuy = bal >= l.price;
                 return (
                   <div key={l.id} style={{ background: "#1a0f26", border: "1px solid #ff9d3d66", borderRadius: 10, padding: 12 }}>
@@ -37024,7 +37087,7 @@ function MarketScreen({
             style={{ width: "100%", background: "#0e0818", color: "#f3e5c5", border: "1px solid #ffd94d55", borderRadius: 6, padding: 8, marginBottom: 10 }}>
             <option value="gold">💰 Ouro</option>
             <option value="crystal">💎 Cristal</option>
-            {isVip && <option value="safira">💚 Safira Verde (VIP)</option>}
+            {isVip && <option value="redcrystal">🔴 Cristal Vermelho (VIP)</option>}
           </select>
           <label style={{ fontSize: 12, color: "#c8b8d0", display: "block", marginBottom: 4 }}>Preço total ({CUR_LABEL[selCurrency]})</label>
           <input type="number" min={1} value={selPrice} onChange={(e) => setSelPrice(Math.max(1, parseInt(e.target.value) || 1))}

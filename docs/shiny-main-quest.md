@@ -24,6 +24,34 @@ Todos os nomes abaixo são **shiny** e possuem encontro configurado, stats e spr
 
 Charizard Shiny é o encontro especial de nível 90 liberado pelo marco de 500 abates no MP49. Dragonair Shiny também pode surgir no especial de 1000 abates, mas sua missão exige MP40. Dragonite Primitive não é shiny e não faz parte dos objetivos.
 
+## Selos dos matos
+
+Cada mapa tem **um item-selo próprio**, com 2% de drop por abate no mato correspondente. O item também entra na mochila; o contador de liberação fica em `mainQuestSeals[mapa]`.
+
+| Mapa | Item | Selo | Etapas liberadas |
+|---|---|---|---|
+| MP38 | Cristal Verde | Selo da Promessa | 1–2 |
+| MP43 | Cristal Amarelo | Selo da Trilha | 3–4 |
+| MP39 | Cogumelo Marrom | Selo da Selva | 5–8 |
+| MP50 | Cristal Roxo | Selo Espectral | 9–11 |
+| MP40 | Cogumelo Laranja | Selo Ancestral | 12–15 |
+| MP45 | Cristal Azul | Selo da Geada | 16–17 |
+| MP49 | Cristal Prismático | Selo do Dragão Glacial | 18–20 |
+| MP41 | Cogumelo Vermelho | Selo da Caverna | futura |
+
+A primeira missão de cada mapa exige o selo; ele é consumido pelo servidor e as missões seguintes do mesmo mapa reutilizam a liberação. Capturas anteriores ao selo continuam válidas: o jogador pode capturar o shiny e depois farmar o selo para concluir.
+
+O Cristal Roxo do MP50 é o mesmo item usado como token da Forja de Stones. Como a liberação usa o contador de selo, o jogador pode usar a cópia da mochila na forja sem perder a liberação.
+
+## Cristais na missão
+
+Cada etapa mostra o ícone do **Cristal Vermelho** e o valor projetado: **+200** com VIP ativo ou **+25** sem VIP. O valor confirmado do servidor substitui a projeção quando a etapa é concluída. O mesmo ícone aparece no resumo “BAÚS & CRISTAIS”.
+
+## Forja de Stones e mercado
+
+- **Mercado:** a moeda Safira foi substituída por **Cristal Vermelho** (`redcrystal`); a oferta antiga em Safira foi devolvida ao vendedor. Ouro e Cristal azul continuam.
+- **Forja de Stones:** 10 stones iguais + 5 Cristais Vermelhos + 1 Cristal Roxo, com 60% de sucesso. O resultado é outra Stone elemental aleatória; falha também consome os materiais. A aba **Fusão** fica no livro de missões.
+
 ## Os mapas das 20 capturas antigas
 
 As antigas dicas “Mapa 01–08” eram números de **zona de encontros**, não MP1–MP8. A UI agora apresenta o nome público correto.
@@ -83,7 +111,7 @@ Cristais são bônus separado, não participam do sorteio. Montaria chega como c
 
 ## Persistência e limites de segurança
 
-Migração aditiva: `supabase/migrations/20261202002449_shiny_main_quest_capture_chests.sql` (versão alinhada ao registro remoto).
+Migrações aditivas: `20261202002449_shiny_main_quest_capture_chests.sql` e `20261202112629_shiny_main_quest_map_seals.sql` (versões alinhadas ao registro remoto).
 
 - Tabelas privadas com RLS e sem permissões diretas para jogadores.
 - RPCs conferem `auth.uid()`, a conta de prévia, versão do checkpoint, missão ativa e evidência salva.
@@ -103,8 +131,8 @@ Os avisos informativos de [RLS sem policies](https://supabase.com/docs/guides/da
 
 ## Validação desta entrega
 
-- 75 testes unitários/regressões aprovados.
-- 14 testes de navegador aprovados, incluindo 320×568, 667×375, 1024×600 e 1366×634.
+- 86 testes unitários/regressões aprovados, incluindo selos, mercado e forja.
+- 18 testes de navegador aprovados, incluindo 320×568, 667×375, 1024×600, 1366×634, a prévia do mercado e a aba Fusão dentro do livro.
 - 4 suítes SQL locais aprovadas, incluindo as 20 missões e as regressões de farm/loja/códigos.
 - Build de produção isolado da interface aprovado.
 - Verificação remota apenas de catálogo, permissões e bloqueio anônimo; nenhum jogador sintético ou prêmio de teste foi criado em produção.

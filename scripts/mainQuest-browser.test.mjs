@@ -260,6 +260,9 @@ test("shiny: fotos monocromáticas, mapas reais, três objetivos e baús no luga
     elements.map(element => getComputedStyle(element).filter)), ["grayscale(1)", "grayscale(1)", "grayscale(1)"]);
   assert.equal(await page.locator(".mq-main").getByText(/Fale com|converse|NPC/i).count(), 0);
   assert.match(await page.locator(".mq-shiny-bonus").innerText(), /\+25 Cristais Vermelhos/);
+  assert.equal(await page.locator(".mq-crystal-icon").count(), 1);
+  assert.match(await page.locator(".mq-crystal-icon").getAttribute("src"), /cristal-red/);
+  assert.equal(await page.locator(".mq-stage__crystal").count(), 3);
   await page.locator(".mq-shiny-chest").first().hover();
   assert.match(await page.locator(".mq-shiny-chest").first().locator('[role="tooltip"]').innerText(), /Master Ball: 3%/);
   await page.mouse.move(0, 0);
@@ -300,6 +303,19 @@ test("shiny: concluir captura VIP, abrir prêmio Pokémon uma vez e recarregar s
   await context.close();
 });
 
+test("shiny: captura sem selo mostra o farm do mato e não conclui", { skip: !enabled }, async () => {
+  const { context, page, errors } = await open({}, "?shiny=1&stage=0&ready=1&noseal=1");
+  assert.match(await page.locator(".mq-main__footer .mq-continue").innerText(), /OBTER SELO DO MATO/);
+  assert.match(await page.locator(".mq-next-step").innerText(), /farme o Selo da Promessa/i);
+  assert.match(await page.locator(".mq-shiny-bonus").innerText(), /Selo: 0\/1/);
+  await page.locator(".mq-main__footer .mq-continue").click();
+  await page.locator(".mq-journal").waitFor({ state: "detached" });
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-action"), "nenhuma");
+  assert.equal(await page.locator("#fixture-actions").getAttribute("data-claims"), "0");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test("shiny: sem conexão, carregando e ocupado nunca habilitam um resgate indevido", { skip: !enabled }, async () => {
   for (const [query, label, disabled] of [
     ["?shiny=1&stage=0&error=1", "TENTAR NOVAMENTE", false],
@@ -317,6 +333,73 @@ test("shiny: sem conexão, carregando e ocupado nunca habilitam um resgate indev
     assert.deepEqual(errors, []);
     await context.close();
   }
+});
+
+test("fusão: seis stones, custo visível, sucesso e falha com visual próprio", { skip: !enabled }, async () => {
+  const fusionUrl = process.env.STONE_FUSION_PREVIEW_URL ?? "http://127.0.0.1:5176/stone-fusion.html";
+  const context = await browser.newContext({ viewport: { width: 1100, height: 780 }, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto(fusionUrl);
+  await page.locator(".sf-forge").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.locator(".sf-stone").count(), 6);
+  assert.match(await page.locator(".sf-forge").innerText(), /10× Stone/);
+  assert.match(await page.locator(".sf-forge").innerText(), /5× Vermelho/);
+  assert.match(await page.locator(".sf-forge").innerText(), /1× Roxo/);
+  assert.match(await page.locator(".sf-forge").innerText(), /60%/);
+  await page.getByRole("button", { name: /Água/ }).click();
+  await page.getByRole("button", { name: /FUNDIR STONES/ }).click();
+  await page.locator(".sf-result__win").waitFor();
+  assert.match(await page.locator(".sf-result__win").innerText(), /A FORJA BRILHOU/);
+  await page.screenshot({ path: join(artifacts, "stone-fusion-win.png") });
+  await page.getByRole("button", { name: /FUNDIR STONES/ }).click();
+  await page.locator(".sf-result__fail").waitFor();
+  assert.match(await page.locator(".sf-result__fail").innerText(), /A pedra rachou/);
+  assert.equal(await page.getByRole("button", { name: /FUNDIR STONES/ }).isDisabled(), true);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("livro de missões: aba Fusão abre a forja e executa", { skip: !enabled }, async () => {
+  const url = process.env.QUEST_BOOK_PREVIEW_URL ?? "http://127.0.0.1:5176/quest-book.html";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 760 }, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto(url);
+  await page.locator(".quest-book").waitFor();
+  await page.getByRole("button", { name: /Fusão/ }).click();
+  await page.locator(".sf-forge").waitFor();
+  await page.getByRole("button", { name: /Água/ }).click();
+  await page.getByRole("button", { name: /FUNDIR STONES/ }).click();
+  await page.locator(".sf-result__win").waitFor();
+  assert.match(await page.locator(".sf-result__win").innerText(), /A FORJA BRILHOU/);
+  await page.screenshot({ path: join(artifacts, "quest-book-fusion.png") });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("mercado: Cristal Vermelho visível e Safira ausente", { skip: !enabled }, async () => {
+  const url = process.env.MARKET_RED_PREVIEW_URL ?? "http://127.0.0.1:5176/market-red.html";
+  const context = await browser.newContext({ viewport: { width: 1100, height: 800 }, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto(url);
+  await page.locator(".market-window").waitFor();
+  assert.match(await page.locator(".market-balances").innerText(), /Cristais Vermelhos/);
+  assert.doesNotMatch(await page.locator(".market-window").innerText(), /Safiras/);
+  assert.ok(await page.locator(".market-money--redcrystal img").count() >= 1);
+  const currencies = await page.locator('select[aria-label="Filtrar por moeda"] option').evaluateAll(options => options.map(option => option.value));
+  assert.deepEqual(currencies, ["all", "gold", "crystal", "redcrystal"]);
+  await page.getByRole("button", { name: "Anunciar", exact: true }).click();
+  const saleCurrencies = await page.locator(".market-sale-form select option").evaluateAll(options => options.map(option => option.value));
+  assert.deepEqual(saleCurrencies, ["gold", "crystal", "redcrystal"]);
+  await page.screenshot({ path: join(artifacts, "market-red-crystal.png") });
+  assert.deepEqual(errors, []);
+  await context.close();
 });
 
 test("shiny: card inteiro sem rolagem em telas pequenas e objetivos longos", { skip: !enabled }, async () => {

@@ -35,6 +35,7 @@ function Preview() {
     }
     return {
       stage: initialShinyStage, startedAt: Date.now() - 20000, stepStartedAt: Date.now() - 10000,
+      seals: {},
       completed: Object.fromEntries(SHINY_MAIN_QUESTS.slice(0, initialShinyStage).map((quest, i) => [quest.id, {
         captureUid: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
         bonus: params.has("vip") ? 200 : 25, opened: params.has("opened"),
@@ -87,14 +88,21 @@ function Preview() {
         ...(params.has("shiny") ? { shiny: {
           state: shinyState, loading: params.has("loading"), busy: params.has("busy"), message: "",
           vip: params.has("vip"),
+          sealInventory: (() => {
+            const map = SHINY_MAIN_QUESTS[shinyState?.stage ?? 0]?.map;
+            return map ? { [map]: params.has("noseal") ? 0 : 1 } : {};
+          })(),
           readyCaptureUid: params.has("ready") ? "10000000-0000-4000-8000-000000000001" : undefined,
-          onRetry: () => saveShiny({ stage: 0, startedAt: Date.now(), stepStartedAt: Date.now(), completed: {} }),
+          onRetry: () => saveShiny({ stage: 0, startedAt: Date.now(), stepStartedAt: Date.now(), completed: {}, seals: {} }),
           onComplete: (id: string) => {
             const current = shinyRef.current;
             if (!current || !params.has("ready") || SHINY_MAIN_QUESTS[current.stage]?.id !== id || current.completed[id]) return;
-            saveShiny({ ...current, stage: current.stage + 1, stepStartedAt: Date.now(), completed: {
-              ...current.completed, [id]: { captureUid: "10000000-0000-4000-8000-000000000001", bonus: params.has("vip") ? 200 : 25, opened: false },
-            } });
+            const quest = SHINY_MAIN_QUESTS.find(entry => entry.id === id);
+            saveShiny({ ...current, stage: current.stage + 1, stepStartedAt: Date.now(),
+              seals: { ...(current.seals ?? {}), ...(quest ? { [quest.map]: true } : {}) },
+              completed: {
+                ...current.completed, [id]: { captureUid: "10000000-0000-4000-8000-000000000001", bonus: params.has("vip") ? 200 : 25, opened: false },
+              } });
             setAction("complete"); setClaims(value => value + 1);
           },
           onOpenChest: async (id: string): Promise<ShinyQuestReceipt | null> => {

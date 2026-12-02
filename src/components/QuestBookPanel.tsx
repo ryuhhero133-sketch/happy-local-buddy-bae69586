@@ -2,6 +2,8 @@
 // Toda a lógica (progresso, recompensas, conclusão) vem via props do idle.tsx.
 // Nenhum cálculo de gameplay/economia aqui: só leitura e callbacks existentes.
 import { useState } from "react";
+import { StoneFusionForge } from "@/components/quests/StoneFusionForge";
+import { STONE_FUSION_IDS, STONE_FUSION_INPUT, type StoneFusionId, type StoneFusionResult } from "@/game/stoneFusion";
 
 export type QuestBookPanelProps = {
   idle: any;
@@ -28,6 +30,7 @@ export type QuestBookPanelProps = {
   onClaimCycleQuest?: (id: string) => void;
   vip?: boolean;
   cycleResetIn?: string;
+  onFuseStone?: (input: StoneFusionId) => StoneFusionResult;
   onClose: () => void;
 };
 
@@ -64,6 +67,7 @@ const CATS = [
   { id: "cycle", label: "Quests", icon: "🎯" },
   { id: "npc", label: "NPCs", icon: "🗣️" },
   { id: "done", label: "Conquistas", icon: "🏆" },
+  { id: "fusion", label: "Fusão", icon: "🔮" },
 ] as const;
 
 export function QuestBookPanel(props: QuestBookPanelProps) {
@@ -72,7 +76,7 @@ export function QuestBookPanel(props: QuestBookPanelProps) {
     SAGA_TOTAL_STAGES, IDLE_MAPS, freshSaga, freshSideQuests, sagaRewardText,
     sagaProgressTextPure, sideObjectiveDone, sideProgressText, npcThemeFor,
     starsFor, onSagaLocate, onSagaTalk, onClaimTask, onClose,
-    cycleQuests = [], onClaimCycleQuest, vip = false, cycleResetIn,
+    cycleQuests = [], onClaimCycleQuest, vip = false, cycleResetIn, onFuseStone,
   } = props;
 
   const [cat, setCat] = useState<string>("all");
@@ -250,7 +254,10 @@ export function QuestBookPanel(props: QuestBookPanelProps) {
   const activeCount = entries.filter((e) => e.status === "active" || e.status === "ready").length;
   const sel = filtered.find((e) => e.key === selKey) ?? filtered[0] ?? null;
 
-  const countFor = (id: string) => id === "all" ? entries.length : entries.filter((e) => e.cat === id).length;
+  const fusionReady = STONE_FUSION_IDS.filter((id) => (idle.items?.[id] ?? 0) >= STONE_FUSION_INPUT).length;
+  const countFor = (id: string) => id === "all" ? entries.length
+    : id === "fusion" ? fusionReady
+      : entries.filter((e) => e.cat === id).length;
 
   return (
     <div className="quest-book" style={{
@@ -311,6 +318,11 @@ export function QuestBookPanel(props: QuestBookPanelProps) {
           </div>
         </div>
 
+        {cat === "fusion" ? (
+          <div className="quest-book__fusion" style={{ gridColumn: "2 / -1", minHeight: 0, overflowY: "auto", padding: 10 }}>
+            <StoneFusionForge items={idle.items ?? {}} onFuse={onFuseStone ?? (() => ({ ok: false, reason: "missing_stones" }))} />
+          </div>
+        ) : <>
         {/* Página esquerda: lista */}
         <div className="quest-book__list" style={{
           background: "#f5e6c4", padding: 8, overflowY: "auto", minHeight: 0,
@@ -467,6 +479,7 @@ export function QuestBookPanel(props: QuestBookPanelProps) {
             </>
           )}
         </div>
+        </>}
       </div>
     </div>
   );

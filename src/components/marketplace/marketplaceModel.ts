@@ -1,6 +1,6 @@
 import type { PetInstance, Rarity, Species } from "@/game/systems";
 
-export type MarketCurrency = "gold" | "crystal" | "safira";
+export type MarketCurrency = "gold" | "crystal" | "redcrystal";
 export type MarketPet = Partial<PetInstance> & {
   uid: string; species: Species; level: number; rarity: Rarity;
   capturedAt?: number; isStarter?: boolean; purchasedAt?: number;
@@ -18,7 +18,7 @@ export type MarketplaceData = {
 export const MARKET_CURRENCIES: Record<MarketCurrency, { label: string; symbol: string; cap: number }> = {
   gold: { label: "Ouro", symbol: "●", cap: 50_000_000 },
   crystal: { label: "Cristais", symbol: "◆", cap: 1_000_000 },
-  safira: { label: "Safiras", symbol: "◆", cap: 1_000_000 },
+  redcrystal: { label: "Cristais Vermelhos", symbol: "✦", cap: 1_000_000 },
 };
 // Mesma lista explícita do RPC. Moedas e contadores internos não são mercadorias.
 export const MARKET_ITEM_NAMES: Record<string, string> = {
