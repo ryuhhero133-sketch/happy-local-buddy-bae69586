@@ -81,6 +81,9 @@ test("UI da forja usa imagens existentes, acessibilidade e movimento reduzido", 
   assert.match(component, /aria-pressed/);
   assert.match(component, /cristal-purple/);
   assert.match(component, /STONE_FUSION_CHANCE/);
+  const drops = read("src/game/drops.ts");
+  assert.match(drops, /cr_purple_fusion/);
+  assert.match(drops, /maps: \["bobo_transicao"\]/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /image-rendering: pixelated/);
   assert.doesNotMatch(css, /https?:\/\//);

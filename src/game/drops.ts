@@ -93,6 +93,9 @@ export const DROP_RULES: DropRule[] = [
   // Cristal Vermelho — qualquer Pokémon, cai no chão como os demais recursos.
   // A chance usa a mesma fonte da Pepita: 12%.
   { id: "cr_red", mat: "cr_red", label: "Cristal Vermelho", img: crRedUrl, chance: PEPITA_CHANCE, qty: 1 },
+  // Token público da Forja de Stones: 0,057 × 0,35 ≈ 2% por abate no MP50.
+  // O selo da Main Quest é um drop separado e continua restrito à prévia.
+  { id: "cr_purple_fusion", mat: "cr_purple", label: "Cristal Roxo", img: crPurpleUrl, chance: 0.057, qty: 1, maps: ["bobo_transicao"] },
   // Pepita de ouro — pedra. 12% (era 32%).
   { id: "pepita", mat: "pepita", label: "Pepita de Ouro", img: pepitaUrl, chance: PEPITA_CHANCE, qty: 1, elements: ["pedra"] },
   // Bronze — terra. 12% (era 32%).
@@ -170,6 +173,7 @@ export const DROP_LABEL_BY_MAT: Partial<Record<MaterialId, string>> = {
   fibra: "Fibra", ferro: "Ferro", agua: "Água", bronze: "Bronze",
   buque: "Buquê", chicote: "Chicote", escamas: "Escamas",
   perola: "Pérola", pepita: "Pepita de Ouro", flor: "Flor",
+  cr_purple: "Cristal Roxo",
   esfera_safira: "Esfera de Safira",
   cog_red: "Cogumelo Vermelho", cog_blue: "Cogumelo Azul",
   cog_orange: "Cogumelo Laranja", cog_brown: "Cogumelo Marrom",

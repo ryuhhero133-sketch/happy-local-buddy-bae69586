@@ -41,7 +41,7 @@ Cada mapa tem **um item-selo próprio**, com 2% de drop por abate no mato corres
 
 A primeira missão de cada mapa exige o selo; ele é consumido pelo servidor e as missões seguintes do mesmo mapa reutilizam a liberação. Capturas anteriores ao selo continuam válidas: o jogador pode capturar o shiny e depois farmar o selo para concluir.
 
-O Cristal Roxo do MP50 é o mesmo item usado como token da Forja de Stones. Como a liberação usa o contador de selo, o jogador pode usar a cópia da mochila na forja sem perder a liberação.
+O Cristal Roxo do MP50 é o mesmo item usado como token da Forja de Stones. Ele também cai como recurso normal no MP50 para todas as contas (aprox. 2%), então a forja não depende da prévia. Como a liberação usa o contador de selo, o jogador pode usar a cópia da mochila na forja sem perder a liberação.
 
 ## Cristais na missão
 

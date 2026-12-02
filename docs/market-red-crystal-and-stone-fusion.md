@@ -27,7 +27,7 @@ Aba **Fusão** do livro de missões (`QuestBookPanel`).
 
 Regras em `src/game/stoneFusion.ts`, com testes puros em `scripts/stoneFusion.test.mjs`. A forja consome tudo em uma única atualização de estado e tem guarda contra clique duplo.
 
-O Cristal Roxo é o selo do MP50 e token da forja. O contador `mainQuestSeals` é separado do item, então usar a cópia da mochila na forja não bloqueia a Main Quest.
+O Cristal Roxo é o selo do MP50 e token da forja. Para a forja ser usável por todos, ele também cai como recurso normal no MP50 para qualquer conta (aprox. 2% por abate, já contando a escassez global). O contador `mainQuestSeals` é separado do item, então usar a cópia da mochila na forja não bloqueia a Main Quest.
 
 ## Observação de autoridade
 
