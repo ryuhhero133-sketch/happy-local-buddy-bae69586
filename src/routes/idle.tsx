@@ -6235,6 +6235,38 @@ const confirmName = () => {
     );
   };
 
+  // Alimenta de uma vez os Pokémon da Coleção que estão bloqueados para a Land.
+  const feedAllLandPets = () => {
+    const now = trustedNow().now;
+    const current = idleRef.current;
+    const items = { ...(current.items ?? {}) };
+    let fed = 0, missing = 0, strawberries = 0, lemons = 0;
+    const collection = (current.collection ?? []).map((pet) => {
+      let cared = pet as CaredPet;
+      const needs = () => (cared.fome ?? 100) <= 0 || cared.needFeeding === true || (cared.lealdade ?? 100) <= 0;
+      if (!needs()) return pet;
+      let didFeed = false;
+      while (needs()) {
+        const kind = (items.morango ?? 0) > 0 ? "morango" : (items.limao ?? 0) > 0 ? "limao" : null;
+        if (!kind) { missing++; break; }
+        items[kind] = Math.max(0, (items[kind] ?? 0) - 1);
+        if (kind === "morango") strawberries++; else lemons++;
+        didFeed = true;
+        cared = feedPet(cared, kind, now).pet;
+      }
+      if (didFeed) fed++;
+      return cared as typeof pet;
+    });
+    if (!fed) {
+      pushChat(missing > 0
+        ? "🍖 Falta Morango ou Limão na mochila para alimentar os Pokémon da Coleção."
+        : "🍖 Todos os Pokémon da Coleção já estão alimentados.", "info");
+      return;
+    }
+    setIdle((s) => ({ ...s, items, collection }));
+    pushChat(`🍖 ${fed} Pokémon da Coleção alimentados${strawberries ? ` · ${strawberries} Morango` : ""}${lemons ? ` · ${lemons} Limão` : ""}.${missing ? ` Faltou comida para ${missing}.` : ""}`, "cap");
+  };
+
   // ===== Lands: painel (construir / gerenciar) =====
   const renderLandPanel = () => {
     const confirmBar = placingLand && placePreview && idle.currentMap === "land_revo" ? (
@@ -6379,6 +6411,7 @@ const confirmName = () => {
       key={land.id} landId={land.id} name={def.name}
       collection={idle.collection ?? []} inventory={idle.items} portraits={GIF}
       onClose={closePanel} onLegacy={() => setLandLegacyOpen(true)} onAction={runLandAction}
+      onFeedAll={feedAllLandPets}
     />;
     return (
       <>

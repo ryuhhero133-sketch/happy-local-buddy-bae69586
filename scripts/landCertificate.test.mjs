@@ -8,6 +8,8 @@ const hud = read("../src/components/hud/GameHud.tsx");
 const migration = read("../supabase/migrations/20261125225747_land_certificate_code.sql");
 const lands = read("../src/game/lands.ts");
 const shop = read("../src/components/PokemarktNpcShop.tsx");
+const panel = read("../src/components/land-production/LandProductionPanel.tsx");
+const landCss = read("../src/components/land-production/land-production.css");
 
 test("HUD expõe Minha Land e a colocação é debitada pelo servidor", () => {
   assert.ok(hud.includes('data-hud-id="land"'));
@@ -32,6 +34,17 @@ test("compra de Land 3.0 não exige certificado e oferece as duas categorias", (
   assert.ok(idle.includes("Modo demonstração"));
   assert.ok(hud.includes("redCrystals") && !hud.includes("certificateCount"));
   assert.ok(!shop.includes('id: "certificado"'), "Pokémarkt não vende mais certificado de Land");
+});
+
+test("Central oferece alimentar todos os Pokémon bloqueados para a Land", () => {
+  assert.ok(panel.includes("onFeedAll"));
+  assert.ok(panel.includes("landPetNeedsCare"));
+  assert.ok(panel.includes("Alimentar todos"));
+  assert.ok(panel.includes("Sem Morango/Limão"));
+  assert.ok(idle.includes("feedAllLandPets"));
+  assert.ok(idle.includes("onFeedAll={feedAllLandPets}"));
+  assert.ok(idle.includes("Morango ou Limão na mochila"));
+  assert.ok(landCss.includes(".lp-care-callout"));
 });
 
 test("código de certificado entrega 3 e tem um uso global", () => {

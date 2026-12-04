@@ -50,7 +50,10 @@ type Props = {
   landId: string; name: string; collection: LandPet[]; inventory: Record<string, number>;
   portraits: Partial<Record<string, string>>; onClose: () => void; onLegacy: () => void;
   onAction: (id: string, action: LandAction, payload?: Record<string, unknown>) => Promise<LandProductionState>;
+  onFeedAll?: () => void | Promise<void>;
 };
+const landPetNeedsCare = (pet: LandPet) =>
+  Number(pet.fome ?? 100) <= 0 || pet.needFeeding === true || Number(pet.lealdade ?? 100) <= 0;
 function OrnamentIcon({ children }: { children: ReactNode }) { return <span className="lp-ornament">{children}</span>; }
 function Title({ children, icon, aside }: { children: ReactNode; icon: ReactNode; aside?: ReactNode }) {
   return <header className="lp-section-title"><OrnamentIcon>{icon}</OrnamentIcon><h2>{children}</h2>{aside}</header>;
@@ -90,6 +93,7 @@ export function LandProductionPanel(p: Props) {
   const [fruitTarget, setFruitTarget] = useState("trainer");
   const [showHistory, setShowHistory] = useState(false);
   const [filter, setFilter] = useState("");
+  const [careBusy, setCareBusy] = useState(false);
   const run = useCallback(async (action: LandAction, payload: Record<string, unknown> = {}) => {
     if (inFlight.current) return false;
     inFlight.current = true; setBusy(true); setError(""); setNotice("");
@@ -158,6 +162,8 @@ export function LandProductionPanel(p: Props) {
   }), { crystals: 0, fruit: 0, xp: 0 });
   const visitors = state?.history.flatMap(h => h.visitors).slice(0, 12) ?? [];
   const latest = state?.history[0];
+  const carePets = p.collection.filter(landPetNeedsCare);
+  const foodStock = Number(p.inventory.morango ?? 0) + Number(p.inventory.limao ?? 0);
   const openPlan = () => { setPlan(Object.fromEntries(workers.map(w => [w.pet_uid, w.next_activity ?? w.activity]))); setModal("plan"); };
   const openTeam = (slot = 0) => { setSelectedSlot(slot); setSelectedPet(""); setModal("team"); };
   const submit = async (action: LandAction, payload: Record<string, unknown>) => { if (await run(action, payload)) setModal(null); };
@@ -309,11 +315,26 @@ export function LandProductionPanel(p: Props) {
             {modal === "team" && <>
               <>
                   {running && <p className="lp-note">Trocas são aplicadas no final deste ciclo. O novo Pokémon fica reservado imediatamente; o anterior vai para o resgate seguro, com seu XP preservado.</p>}
+                  {carePets.length > 0 && p.onFeedAll && <div className="lp-care-callout">
+                    <span>🍖 <b>{carePets.length}</b> Pokémon da Coleção precisam de comida para trabalhar na Land.</span>
+                    <button
+                      type="button"
+                      className="lp-button lp-button--emerald"
+                      disabled={busy || careBusy || foodStock < 1}
+                      onClick={async () => {
+                        setError("");
+                        setCareBusy(true);
+                        try { await p.onFeedAll?.(); } finally { setCareBusy(false); }
+                      }}
+                    >
+                      {foodStock > 0 ? "🍓 Alimentar todos" : "Sem Morango/Limão"}
+                    </button>
+                  </div>}
                   <div className="lp-team-assigned">{workers.map(w => <div key={w.pet_uid}><Sprite species={w.pet.species} portraits={p.portraits} /><span>{landSpeciesName(w.pet.species)} · espaço {w.slot + 1}</span><button type="button" disabled={busy || state.team_plan.some(q => q.slot === w.slot)} onClick={() => void run(running ? "plan_team" : "release", running ? { slot: w.slot, activity: w.activity } : { uid: w.pet_uid })}>{running ? "Retirar no próximo" : "Retirar"}</button></div>)}</div>
                   {state.team_plan.map(q => <div className="lp-queued-change" key={q.slot}><span>Espaço {q.slot + 1}: {q.pet ? landSpeciesName(q.pet.species) : "retirada"} programada</span><button type="button" disabled={busy} onClick={() => void run("cancel_team", { slot: q.slot })}>Cancelar troca</button></div>)}
                   <label className="lp-field">Espaço de trabalho<select value={selectedSlot} onChange={e => setSelectedSlot(Number(e.target.value))}>{Array.from({ length: rules.slots }, (_, i) => <option key={i} value={i} disabled={state.team_plan.some(q => q.slot === i) || (!running && workers.some(w => w.slot === i))}>Espaço {i + 1}{workers.some(w => w.slot === i) ? running ? " · substituir no próximo" : " · ocupado" : " · livre"}</option>)}</select></label>
                   <input className="lp-search" placeholder="Buscar na Coleção…" aria-label="Buscar Pokémon na Coleção" value={filter} onChange={e => setFilter(e.target.value)} />
-                  <div className="lp-picker">{p.collection.filter(pet => pet.species.toLowerCase().includes(filter.toLowerCase())).slice(0, 100).map(pet => <button type="button" key={pet.uid} aria-pressed={selectedPet === pet.uid} className={selectedPet === pet.uid ? "is-on" : ""} onClick={() => setSelectedPet(pet.uid)}><Sprite species={pet.species} portraits={p.portraits} /><strong>{landSpeciesName(pet.species)}</strong><small>Nv. {pet.level} · {LAND_RARITY_NAMES[pet.rarity]}</small></button>)}</div>
+                  <div className="lp-picker">{p.collection.filter(pet => pet.species.toLowerCase().includes(filter.toLowerCase())).slice(0, 100).map(pet => <button type="button" key={pet.uid} aria-pressed={selectedPet === pet.uid} className={selectedPet === pet.uid ? "is-on" : ""} onClick={() => setSelectedPet(pet.uid)}><Sprite species={pet.species} portraits={p.portraits} /><strong>{landSpeciesName(pet.species)}</strong><small>Nv. {pet.level} · {LAND_RARITY_NAMES[pet.rarity]}{landPetNeedsCare(pet) ? " · 🍖 alimentar" : ""}</small></button>)}</div>
                   {!p.collection.length && <p className="lp-note">Não há Pokémon na Coleção. Envie um do time para a Coleção antes de designá-lo.</p>}
                   <label className="lp-field">Atividade<select value={selectedActivity} onChange={e => setSelectedActivity(e.target.value as LandActivity)}>{LAND_ACTIVITIES.map(a => <option key={a} value={a}>{LAND_ACTIVITY_NAMES[a]}</option>)}</select></label>
                   <button type="button" className="lp-button lp-button--emerald" disabled={busy || !selectedPet || state.team_plan.some(q => q.slot === selectedSlot) || (!running && workers.some(w => w.slot === selectedSlot))} onClick={() => void submit(running ? "plan_team" : "assign", { uid: selectedPet, slot: selectedSlot, activity: selectedActivity })}>{running ? "Programar equipe do próximo ciclo" : "Designar Pokémon"}</button>
