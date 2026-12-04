@@ -5,7 +5,7 @@
 Implementação sobre a Central existente. A HUD e o desenho visual do painel foram preservados conforme a última orientação.
 
 - Código commitado e enviado para `origin/main` no commit `6e6bb1c1`.
-- Migrations `20261204142411_land_production_centre.sql` e `20261205120000_land_system_3.sql` **aplicadas no Supabase remoto** do projeto `REVO EMERALD BLESSED` (`zdeduwsbzupulomxvfmb`) em 04/12/2026.
+- Migrations `20261204142411_land_production_centre.sql` e `20261205120000_land_system_3.sql` **aplicadas no Supabase remoto** do projeto `REVO EMERALD BLESSED` (`zdeduwsbzupulomxvfmb`) em 04/12/2026, com o histórico remoto alinhado às versões dos arquivos locais.
 - 18 propriedades antigas foram importadas como **Superior**, preservando ID, nível, coordenadas e plantações.
 - Smoke test remoto: `land_production_action('status')` retornou `ok:true` para um save real e `checkpoint_save` continuou funcionando com o novo guard.
 - O frontend ainda depende do deploy/sync do Lovable a partir do commit; a migration já está ativa.
