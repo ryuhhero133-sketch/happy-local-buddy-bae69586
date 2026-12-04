@@ -31,4 +31,6 @@ test("máscaras privadas da Nissan Klow estão ligadas e têm o tamanho certo", 
   }
   assert.ok(collision.includes("const black = r < 35 && g < 35 && b < 35"));
   assert.ok(collision.includes("NISSAN_KLOW_MASK_MAPS.has(mapId)"));
+  assert.ok(collision.includes("export function usesPinkMaskCollision"));
+  assert.ok(idle.includes("usesPinkMaskCollision(idle.currentMap)"), "movement must consult the pink mask");
 });

@@ -82,6 +82,10 @@ const NISSAN_KLOW_MASK_MAPS = new Set([
   "nissan_klow_e", "nissan_klow_n", "nissan_klow_pantano_1",
   "nissan_klow_55", "nissan_klow_i", "nissan_klow_j",
 ]);
+/** Mapas cuja máscara manda na caminhada (rosa/preto = parede). */
+export function usesPinkMaskCollision(mapId: CollisionMapId): boolean {
+  return PINK_MASK_MAPS.has(mapId) || NISSAN_KLOW_MASK_MAPS.has(mapId);
+}
 
 function pixelWalk(mapId: CollisionMapId, r: number, g: number, b: number, x = 0, y = 0): boolean {
   // Mapas novos: rosa = parede; qualquer outra cor = chão livre.

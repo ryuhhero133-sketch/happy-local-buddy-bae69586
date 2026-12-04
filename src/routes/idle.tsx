@@ -682,7 +682,7 @@ import matoFramesUrl from "@/ambiente/xz/mato-frames.png";
 import gramaFramesUrl from "@/ambiente/xz/grama-frames.webp";
 import floresFramesUrl from "@/ambiente/xz/flores-frames.webp";
 import folhasFramesUrl from "@/ambiente/xz/folhas-frames.webp";
-import { collisionReady, ensureCollision, isRevolandOrangeDoor, isWalkable, maskZoneAt, POKEMARKT_EXIT, POKEMARKT_EXIT_APPROACH_Y } from "@/game/collision";
+import { collisionReady, ensureCollision, isRevolandOrangeDoor, isWalkable, maskZoneAt, POKEMARKT_EXIT, POKEMARKT_EXIT_APPROACH_Y, usesPinkMaskCollision } from "@/game/collision";
 import { getMaskFx, loadMaskFx } from "@/game/maskFx";
 import { claimPromoCodeOnce } from "@/lib/promoCodes";
 import { loadMaterialsStore, saveMaterialsStore, MATERIALS, type MaterialId, type MaterialsStore } from "@/components/MercadorMateriaisOverlay";
@@ -8090,15 +8090,7 @@ const confirmName = () => {
     }
     // Mapas com máscara branco/preto: o grid manda (igual Revoland).
     // Mapas com máscara rosa (colisão exata desenhada pelo dono).
-    if (
-      idle.currentMap === "emerald" || idle.currentMap === "rota1" ||
-      idle.currentMap === "bobo_rota1" || idle.currentMap === "bobo_rota2" ||
-      idle.currentMap === "bobo_rota3" || idle.currentMap === "bobo_rota_gelo" ||
-      idle.currentMap === "bobo_t2" || idle.currentMap === "bobo_templo" ||
-      idle.currentMap === "bobo_transicao" || idle.currentMap === "bobo_transicao_gelo" ||
-      idle.currentMap === "bobo_viridian" || idle.currentMap === "bobo_g11ds" ||
-      idle.currentMap === "bobo_mmmm"
-    ) {
+    if (usesPinkMaskCollision(idle.currentMap)) {
       return !isWalkable(idle.currentMap, x, y);
     }
     if (idle.currentMap === "casinha" || idle.currentMap === "casa1" || idle.currentMap === "casa2" || idle.currentMap === "land_revo" || idle.currentMap === "mapinha10" || idle.currentMap === "areia_de_anubis" || idle.currentMap === "torre_verdejante" || idle.currentMap === "torre_ancestral" || idle.currentMap === "elementure" || idle.currentMap === "laboratorio" || idle.currentMap === "iceblow" || idle.currentMap === "monte_floreto" || idle.currentMap === "rayow" || idle.currentMap === "sakura_city" || idle.currentMap === "venenot" || idle.currentMap === "hallow" || idle.currentMap === "caverna_brok") {
