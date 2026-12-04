@@ -50,6 +50,8 @@ export interface PlacedLand {
   readyAt: number;
   plants: LandPlant[];
   totalCollected?: number;
+  /** Server owns construction, crops and evolution once imported. */
+  serverManaged?: boolean;
 }
 
 export const LAND_BUILD_MS = 60_000; // 1 minuto de construção

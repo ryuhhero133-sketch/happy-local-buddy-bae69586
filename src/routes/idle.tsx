@@ -8,6 +8,9 @@ import {
 } from "@/game/shinyMainQuest";
 import { attemptStoneFusion, STONE_FUSION_META, type StoneFusionId, type StoneFusionResult } from "@/game/stoneFusion";
 import { StoneFusionForge } from "@/components/quests/StoneFusionForge";
+import { LandProductionPanel } from "@/components/land-production/LandProductionPanel";
+import knowledgeFruitImg from "@/assets/icons/knowledge-fruit.svg";
+import { LAND_ERRORS, patchLandSnapshot, validLandResult, type LandAction, type LandProductionResult, type LandProductionState } from "@/game/landProduction";
 import { MAIN_QUEST_SEAL_DROP_CHANCE, MAIN_QUEST_SEALS, canDropMainQuestSeal, mainQuestSealForMap } from "@/game/mainQuestSeals";
 import { GameRestartPrompt } from "@/components/GameRestartPrompt";
 import { ClientUpdateGate } from "@/components/ClientUpdateGate";
@@ -684,9 +687,8 @@ import {
 import type { PlacedLand, LandLevel, PlantKind } from "@/game/lands";
 import {
   LAND_LEVELS, LAND_SLOTS, LAND_BUILD_MS, LAND_COLLECT_MS, LAND_MAX, LAND_MIN_SPACING,
-  PLANT_DEFS, landLevelDef, plantDef, plantScaleFor, plantStageAt, plantFruitReady,
-  landReqsFor, landReqsMet, takeLandReqs, combinedMats, fruitGains, fruitYieldFor,
-  newLandId, newPlantId,
+  PLANT_DEFS, landLevelDef, plantDef, plantScaleFor, plantStageAt,
+  landReqsFor, landReqsMet, fruitYieldFor,
 } from "@/game/lands";
 import mapinha12Url from "@/assets/bidril e kakuna.webp";
 import mapinha13Url from "@/assets/mp plus.webp";
@@ -2488,7 +2490,7 @@ type IdleState = {
   bank: { gold: number; crystals: number };
   gold?: number;
   crystals?: number;
-  buffs: { atk: number; def: number; expMult: number; expMultUntil?: number; goldMult?: number; goldMultUntil?: number; honeyUntil?: number; honeyRareUntil?: number; orbMult?: number; orbUntil?: number; orbId?: string; teamOrbUntil?: number };
+  buffs: { atk: number; def: number; expMult: number; expMultUntil?: number; fruitXpMult?: number; fruitXpUntil?: number; goldMult?: number; goldMultUntil?: number; honeyUntil?: number; honeyRareUntil?: number; orbMult?: number; orbUntil?: number; orbId?: string; teamOrbUntil?: number };
   trainerEnergy?: number;
   globalStats?: { attack: number; speed: number; synergy: number; resistance: number; mastery: number };
   autoHeal: { enabled: boolean; threshold: number };
@@ -2669,6 +2671,7 @@ const ITEM_COLORS: Record<string, string> = {
   carta_montaria_30: "#ffd166",
 };
 const ITEM_IMG: Record<string, string> = {
+  knowledge_fruit: knowledgeFruitImg,
   potion: potionNewImg,
   pokeball: ballPokeImg, greatball: ballGreatImg, ultraball: ballUltraImg, masterball: ballMasterImg, safariball: safariBallImg,
   slimeball: slimeBallImg, slime_pet: slimeBallImg,
@@ -2889,7 +2892,8 @@ function trainerXpToNext(lv: number): number {
 function applyTrainerXp(s: IdleState, gained: number): { state: IdleState; leveledTo: number | null } {
   const startLv = s.trainerLevel ?? 1;
   let lv = startLv;
-  let xp = (s.trainerXp ?? 0) + Math.max(0, Math.floor(gained));
+  const fruitMult = (s.buffs?.fruitXpUntil ?? 0) > Date.now() ? 1 + Math.max(0, s.buffs?.fruitXpMult ?? 0) : 1;
+  let xp = (s.trainerXp ?? 0) + Math.max(0, Math.floor(gained * fruitMult));
   while (lv < LEVEL_CAP && xp >= trainerXpToNext(lv)) { xp -= trainerXpToNext(lv); lv += 1; }
   return {
     state: { ...s, trainerLevel: lv, trainerXp: xp },
@@ -5423,7 +5427,56 @@ const confirmName = () => {
   const [placingLand, setPlacingLand] = useState(false);
   const [placePreview, setPlacePreview] = useState<{ x: number; y: number } | null>(null);
   const [landPanel, setLandPanel] = useState<{ mode: "build" } | { mode: "manage"; id: string } | null>(null);
+  const [landBuyCategory, setLandBuyCategory] = useState<"common" | "superior">("common");
+  const [landLegacyOpen, setLandLegacyOpen] = useState(false);
+  const [landBusy, setLandBusy] = useState(false);
+  const landActionBusy = useRef(false);
+  const landAccount = useRef(identity?.id); landAccount.current = identity?.id;
+  const runLandAction = async (id: string, action: LandAction, payload: Record<string, unknown> = {}): Promise<LandProductionState> => {
+    if (!cloudBlobReady || !identity?.id || isOfflineTest()) throw new Error("Conecte sua conta para consultar a produção oficial.");
+    if (landActionBusy.current) throw new Error("Aguarde a confirmação da ação anterior.");
+    const account = identity.id;
+    landActionBusy.current = true; setLandBusy(true);
+    let confirmed: LandProductionResult | null = null;
+    let checkpointSnapshot: unknown;
+    try {
+      const request = crypto.randomUUID();
+      const result = await runCheckpointMutation(buildFullBlob(), async expectedVersion => {
+        const { data, error } = await gameDb.rpc("land_production_action", {
+          p_land_id: id, p_action: action, p_expected_version: expectedVersion,
+          p_request_id: request, p_payload: payload,
+        });
+        if (error) {
+          const reason = error.code === "PGRST202" ? "backend_missing" : error.message ?? "request_failed";
+          return { ok: false, reason: Object.keys(LAND_ERRORS).find(key => reason.includes(key)) ?? reason };
+        }
+        if (!data?.ok) return { ok: false, reason: data?.reason ?? "request_failed" };
+        if (!validLandResult(data) || data.server_version !== expectedVersion + 1) throw new Error("invalid_land_confirmation");
+        confirmed = data;
+        return { ok: true, server_version: data.server_version, value: data.saved_at };
+      }, (snapshot, _value, checkpoint) => {
+        if (!confirmed) throw new Error("missing_land_confirmation");
+        checkpointSnapshot = checkpoint;
+        return patchLandSnapshot(snapshot, checkpoint, confirmed);
+      });
+      if (landAccount.current !== account) throw new Error("A conta mudou. Reabra a Land na conta atual.");
+      const response = confirmed as LandProductionResult | null;
+      if (!result.ok || !response || !checkpointSnapshot) {
+        throw new Error(LAND_ERRORS[result.reason ?? ""] ?? "Não foi possível confirmar a ação. Reabra a Land para consultar o resultado oficial.");
+      }
+      setIdle(current => {
+        const patched = patchLandSnapshot({ idle: current, team: teamRef.current, restingBench: benchRef.current }, checkpointSnapshot, response);
+        idleRef.current = patched.idle as IdleState;
+        return patched.idle as IdleState;
+      });
+      return response.state;
+    } finally {
+      landActionBusy.current = false;
+      if (landAccount.current === account) setLandBusy(false);
+    }
+  };
   const [plantSlot, setPlantSlot] = useState<number | null>(null);
+  useEffect(() => { setLandLegacyOpen(false); }, [landPanel?.mode === "manage" ? landPanel.id : null]);
   // Sair da Land Revo cancela o modo de posicionamento.
   useEffect(() => {
     if (idle.currentMap !== "land_revo") {
@@ -5702,48 +5755,13 @@ const confirmName = () => {
       </>
     );
   };
-  // Tick das Lands (1s): conclui construções/ coletas e anima as barras.
+  // Local presentation only. Construction/harvest rewards are RPC-owned.
   useEffect(() => {
     const iv = setInterval(() => {
       const lands = idleRef.current?.lands;
       if (!lands || lands.length === 0) return;
       setNow(Date.now());
       const now = Date.now();
-      let changed = false;
-      const doneNames: string[] = [];
-      const gotFruits: string[] = [];
-      const fruitBag: Record<string, number> = {};
-      const next = lands.map((l) => {
-        let nl = l;
-        if (nl.status === "building" && now >= nl.readyAt) {
-          nl = { ...nl, status: "ready" as const };
-          changed = true;
-          doneNames.push(landLevelDef(nl.level).name);
-        }
-        let pc = false;
-        const plants = nl.plants.map((p) => {
-          if (p.collectingUntil != null && now >= p.collectingUntil) {
-            pc = true;
-            const qty = fruitYieldFor(p.kind, nl.level);
-            const gains = fruitGains(p.kind, qty);
-            for (const [k, v] of Object.entries(gains)) fruitBag[k] = (fruitBag[k] ?? 0) + v;
-            gotFruits.push(`+${qty} ${plantDef(p.kind).fruitName}`);
-            return { ...p, plantedAt: now, collectingUntil: undefined };
-          }
-          return p;
-        });
-        if (pc) { nl = { ...nl, plants, totalCollected: (nl.totalCollected ?? 0) + 1 }; changed = true; }
-        return nl;
-      });
-      if (changed) {
-        setIdle((s) => {
-          const items = { ...s.items };
-          for (const [k, v] of Object.entries(fruitBag)) items[k] = (items[k] ?? 0) + v;
-          return { ...s, lands: next, items };
-        });
-        for (const n of doneNames) pushChat(`✓ ${n} pronta!`, "cap");
-        for (const g of gotFruits) pushChat(`🧺 Coleta concluída: ${g}!`, "cap");
-      }
       // Despawn de drops do chão expirados (90s).
       setGroundDrops((prev) => {
         if (!prev.some((d) => now - d.droppedAt > DROP_GROUND_TTL_MS)) return prev;
@@ -5940,13 +5958,8 @@ const confirmName = () => {
   }, [idle.currentMap]);
 
   // ===== Lands: ações =====
-  const confirmPlacement = () => {
+  const confirmPlacement = async () => {
     if (!placePreview || idle.currentMap !== "land_revo") return;
-    // Certificado obrigatório (Pokémarkt, 10k cristais) — sem ele, sem casa.
-    if ((idle.items.certificado ?? 0) < 1) {
-      pushChat("❌ Você precisa de 1 Certificado (Pokémarkt, 10k cristais) para construir.", "info");
-      return;
-    }
     const pb = getPlayableBounds(curWorldW, curWorldH, "land_revo");
     const m = 90;
     const { x, y } = placePreview;
@@ -5961,66 +5974,48 @@ const confirmName = () => {
       pushChat("❌ Muito perto de outra Land.", "info");
       return;
     }
-    const nowC = Date.now();
-    const land: PlacedLand = {
-      id: newLandId(), level: 1, x, y,
-      status: "building", startedAt: nowC, readyAt: nowC + LAND_BUILD_MS,
-      plants: [], totalCollected: 0,
-    };
-    setIdle((s) => {
-      if ((s.items.certificado ?? 0) < 1) return s;
-      return {
-        ...s,
-        items: { ...s.items, certificado: s.items.certificado - 1 },
-        lands: [...(s.lands ?? []), land],
-      };
-    });
+    try { await runLandAction("", "create", { x, y, category: landBuyCategory }); }
+    catch (e) { pushChat(e instanceof Error ? e.message : "Não foi possível construir.", "info"); return; }
     setPlacingLand(false);
     setPlacePreview(null);
     setLandPanel(null);
     playClick();
-    pushChat(`🏠 LAND FRUTO 1 em construção! Pronta em 1 minuto.`, "cap");
+    pushChat(`🏠 LAND FRUTO 1 ${landBuyCategory === "superior" ? "Superior" : "Comum"} em construção! Pronta em 1 minuto.`, "cap");
   };
 
-  const evolveLand = (id: string) => {
+  const evolveLand = async (id: string) => {
     const l = (idle.lands ?? []).find((o) => o.id === id);
     if (!l || l.level >= 3 || l.status !== "ready") return;
     const target = (l.level + 1) as LandLevel;
-    const res = takeLandReqs(target, idle.caughtSpecies ?? [], idle.items ?? {});
-    if (!res.ok) {
-      pushChat("❌ Requisitos incompletos para evoluir.", "info");
-      return;
-    }
-    setIdle((s) => {
-      const items = { ...s.items };
-      for (const [k, v] of Object.entries(res.taken)) items[k] = Math.max(0, (items[k] ?? 0) - v);
-      return { ...s, items, lands: (s.lands ?? []).map((o) => (o.id === id ? { ...o, level: target } : o)) };
-    });
+    try { await runLandAction(id, "evolve"); }
+    catch (e) { pushChat(e instanceof Error ? e.message : "Não foi possível evoluir.", "info"); return; }
     pushFxAt(l.x, l.y - 130, "EVOLUIU!", "capture");
     playBonus();
     pushChat(`✨ Land evoluída para ${landLevelDef(target).name}!`, "cap");
   };
 
-  const plantInSlot = (landId: string, slot: number, kind: PlantKind) => {
-    setIdle((s) => ({
-      ...s,
-      lands: (s.lands ?? []).map((o) => (o.id === landId
-        ? { ...o, plants: [...o.plants, { id: newPlantId(), kind, slot, plantedAt: Date.now() }] }
-        : o)),
-    }));
+  const plantInSlot = async (landId: string, slot: number, kind: PlantKind) => {
+    try { await runLandAction(landId, "plant", { slot, kind }); }
+    catch (e) { pushChat(e instanceof Error ? e.message : "Não foi possível plantar.", "info"); return; }
     setPlantSlot(null);
     playClick();
     pushChat(`🌱 ${plantDef(kind).name} plantada!`, "info");
   };
 
-  const startCollect = (landId: string, plantId: string) => {
-    setIdle((s) => ({
-      ...s,
-      lands: (s.lands ?? []).map((o) => (o.id === landId
-        ? { ...o, plants: o.plants.map((p) => (p.id === plantId ? { ...p, collectingUntil: Date.now() + LAND_COLLECT_MS } : p)) }
-        : o)),
-    }));
-    playClick();
+  const startCollect = async (landId: string, plantId: string) => {
+    const account = identity?.id;
+    try {
+      const plant = idleRef.current.lands?.find(l => l.id === landId)?.plants.find(p => p.id === plantId);
+      // If a previous collection was interrupted, finish its existing timer.
+      if (!plant?.collectingUntil) await runLandAction(landId, "harvest_start", { plant: plantId });
+      playClick();
+      window.setTimeout(() => {
+        if (landAccount.current !== account) return;
+        void runLandAction(landId, "harvest", { plant: plantId }).then(() => {
+          pushChat("Coleta da plantação confirmada pelo servidor.", "cap");
+        }).catch(e => pushChat(e instanceof Error ? e.message : "Reabra a plantação para concluir a coleta.", "info"));
+      }, LAND_COLLECT_MS + 150);
+    } catch (e) { pushChat(e instanceof Error ? e.message : "Não foi possível coletar.", "info"); }
   };
 
   // ===== Árvores cortáveis (teste na Land Revo): -1 energia, +1 lenha, respawn 45s =====
@@ -6250,10 +6245,11 @@ const confirmName = () => {
         padding: "10px 14px", color: "#fff", boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
       }}>
         <div style={{ fontSize: 11, fontWeight: 900 }}>
-          🏠 LAND FRUTO 1 aqui? <span style={{ opacity: 0.7 }}>({placePreview.x}, {placePreview.y})</span>
+          🏠 LAND FRUTO 1 {landBuyCategory === "superior" ? "Superior" : "Comum"} aqui? <span style={{ opacity: 0.7 }}>({placePreview.x}, {placePreview.y})</span>
         </div>
         <button
-          onClick={confirmPlacement}
+          onClick={() => void confirmPlacement()}
+          disabled={landBusy}
           style={{ background: "#059669", color: "#fff", border: "none", padding: "8px 14px", borderRadius: 8, fontWeight: 900, fontSize: 11, cursor: "pointer" }}
         >
           CONFIRMAR
@@ -6293,31 +6289,73 @@ const confirmName = () => {
     if (landPanel.mode === "build") {
       const count = (idle.lands ?? []).length;
       const inRevo = idle.currentMap === "land_revo";
+      const red = Number(idle.items.cr_red ?? 0);
+      const categories = [
+        { id: "common" as const, name: "Land Comum", price: 3000, efficiency: 80, capacity: 1500, fruits: 5, cap: 320, discount: 0 },
+        { id: "superior" as const, name: "Land Superior", price: 10000, efficiency: 100, capacity: 3000, fruits: 10, cap: 400, discount: 20 },
+      ];
+      const selected = categories.find((c) => c.id === landBuyCategory) ?? categories[0];
+      const canBuy = inRevo && red >= selected.price;
       return (
         <>
           {confirmBar}
           <div style={box}>
-            {title("🏠 Construir Land")}
+            {title("🏠 Comprar Land")}
             <div style={{ display: "flex", gap: 10, alignItems: "center", background: "#fff9eb", border: "2px solid #fde68a", borderRadius: 12, padding: 10 }}>
-              <img src={LAND_LEVELS[0].img} alt="LAND FRUTO 1" style={{ width: 84, imageRendering: "auto" }} />
+              <img src={LAND_LEVELS[0].img} alt="LAND FRUTO 1" style={{ width: 72, imageRendering: "auto" }} />
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 12, fontWeight: 900, color: "#78350f" }}>LAND FRUTO 1</div>
-                <div style={{ fontSize: 9, color: "#92400e", marginTop: 2 }}>Colocação exige 1 Certificado (Pokémarkt, 10k cristais) · construção de 1 min · evolui até o nível 3.</div>
-                <div style={{ fontSize: 9, color: "#92400e", marginTop: 2 }}>Suas Lands: {count}/{LAND_MAX} · 📜 Certificados: {idle.items.certificado ?? 0}</div>
+                <div style={{ fontSize: 9, color: "#92400e", marginTop: 2 }}>Escolha a categoria. Começa no nível 1 com 2 espaços e evolui até o nível 3 (6 espaços).</div>
               </div>
+            </div>
+            {count === 0 && (
+              <div style={{ fontSize: 9, color: "#92400e", marginTop: 8, background: "#fff9eb", borderRadius: 8, padding: 8, lineHeight: 1.4 }}>
+                <strong>Modo demonstração:</strong> sem Land você pode ver as regras e comprar. Nenhuma atividade é executada até a propriedade existir.
+              </div>
+            )}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
+              {categories.map((c) => {
+                const active = c.id === landBuyCategory;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => { setLandBuyCategory(c.id); playClick(); }}
+                    style={{
+                      textAlign: "left", background: active ? "#065f46" : "#fff", color: active ? "#fff" : "#78350f",
+                      border: `2px solid ${active ? "#065f46" : "#fbbf24"}`, borderRadius: 10, padding: 8, cursor: "pointer",
+                    }}
+                  >
+                    <div style={{ fontSize: 11, fontWeight: 900 }}>{c.name}</div>
+                    <div style={{ fontSize: 10, fontWeight: 800 }}>💎 {c.price.toLocaleString("pt-BR")}</div>
+                    <div style={{ fontSize: 9, opacity: 0.85 }}>{c.efficiency}% eficiência · {c.capacity.toLocaleString("pt-BR")} armazém</div>
+                    <div style={{ fontSize: 9, opacity: 0.85 }}>{c.fruits} frutas/dia · teto {c.cap} cristais/dia</div>
+                    <div style={{ fontSize: 9, opacity: 0.85 }}>{c.discount ? `-${c.discount}% custos de produção` : "Sem desconto de custos"}</div>
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ fontSize: 9, color: "#92400e", marginTop: 8, display: "flex", justifyContent: "space-between", gap: 8 }}>
+              <span>Suas Lands: {count}/{LAND_MAX}</span>
+              <span>💎 Cristais Vermelhos: {red.toLocaleString("pt-BR")}</span>
             </div>
             {!inRevo && (
               <div style={{ fontSize: 10, color: "#b91c1c", textAlign: "center", marginTop: 10, fontWeight: 800 }}>
                 Vá até o mapa Land Revo para posicionar.
               </div>
             )}
+            {inRevo && red < selected.price && (
+              <div style={{ fontSize: 10, color: "#b91c1c", textAlign: "center", marginTop: 10, fontWeight: 800 }}>
+                Faltam {(selected.price - red).toLocaleString("pt-BR")} Cristais Vermelhos para {selected.name}.
+              </div>
+            )}
             <button
-              disabled={!inRevo}
+              disabled={!canBuy}
               onClick={() => { setPlacingLand(true); setPlacePreview(null); setLandPanel(null); playClick(); pushChat("📍 Clique numa área válida da Land Revo.", "info"); }}
               style={{
-                marginTop: 12, width: "100%", background: inRevo ? "#065f46" : "#9ca3af",
+                marginTop: 12, width: "100%", background: canBuy ? "#065f46" : "#9ca3af",
                 color: "#fff", border: "none", padding: "10px", borderRadius: 10,
-                fontWeight: 900, fontSize: 12, cursor: inRevo ? "pointer" : "default",
+                fontWeight: 900, fontSize: 12, cursor: canBuy ? "pointer" : "default",
               }}
             >
               📍 POSICIONAR NO MAPA
@@ -6335,13 +6373,22 @@ const confirmName = () => {
     const pct = building ? Math.min(100, Math.max(0, ((now - land.startedAt) / LAND_BUILD_MS) * 100)) : 100;
     const secsLeft = building ? Math.max(0, Math.ceil((land.readyAt - now) / 1000)) : 0;
     const reqs = land.level < 3 && !building
-      ? landReqsFor((land.level + 1) as LandLevel, combinedMats(idle.items ?? {}), idle.caughtSpecies ?? [])
+      ? landReqsFor((land.level + 1) as LandLevel, idle.items as unknown as MaterialsStore, idle.caughtSpecies ?? [])
       : [];
+    if (!landLegacyOpen) return <LandProductionPanel
+      key={land.id} landId={land.id} name={def.name}
+      collection={idle.collection ?? []} inventory={idle.items} portraits={GIF}
+      onClose={closePanel} onLegacy={() => setLandLegacyOpen(true)} onAction={runLandAction}
+    />;
     return (
       <>
         {confirmBar}
         <div style={box}>
           {title(`🏠 ${def.name}`)}
+          <button type="button" onClick={() => setLandLegacyOpen(false)}
+            style={{ width: "100%", marginBottom: 10, padding: 8, background: "#154438", color: "#f4e9c9", border: "2px ridge #b99557", borderRadius: 5, fontWeight: 800 }}>
+            Central de Produção
+          </button>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <img
               src={def.img} alt={def.name}
@@ -6429,6 +6476,7 @@ const confirmName = () => {
               <div style={{ fontSize: 11, color: "#92400e", fontWeight: 900, textAlign: "center", margin: "12px 0 8px", textTransform: "uppercase" }}>
                 Evolução
               </div>
+              <p style={{ fontSize: 9, color: "#785a37", marginBottom: 8 }}>A evolução usa materiais da Mochila, validados pelo servidor. Seu cofre local permanece intacto. Desligue a repetição e aguarde o ciclo terminar antes de evoluir.</p>
               {land.level >= 3 ? (
                 <div style={{ fontSize: 10, color: "#78350f", textAlign: "center", fontWeight: 800 }}>
                   ★ NÍVEL MÁXIMO ★
@@ -6444,7 +6492,7 @@ const confirmName = () => {
                     ))}
                   </div>
                   <button
-                    disabled={!landReqsMet(reqs)}
+                    disabled={landBusy || !landReqsMet(reqs)}
                     onClick={() => evolveLand(land.id)}
                     style={{
                       marginTop: 8, width: "100%", background: landReqsMet(reqs) ? "#7c3aed" : "#9ca3af",
@@ -15148,7 +15196,8 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
               if (!gainsXp) return p;
               // Sem energia temporal: kills NÒO drenam (cuidado = fome + lealdade).
               const newE = ENERGY_MAX;
-              const newXp = (p.xp ?? 0) + xp;
+              const fruitMult = (p.fruitXpUntil ?? 0) > now ? 1 + Math.max(0, p.fruitXpMult ?? 0) : 1;
+              const newXp = (p.xp ?? 0) + Math.floor(xp * fruitMult);
               let lv = p.level;
               let remaining = newXp;
               while (lv < LEVEL_CAP && remaining >= 100 + lv * 20) { remaining -= 100 + lv * 20; lv += 1; }
@@ -19710,24 +19759,6 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       };
     });
   };
-  // Certificado p/ construir casa na Land — 10k cristais (Pokémarkt). Não é grátis.
-  const buyCertificado = (qty = 1) => {
-    const n = Math.max(1, Math.floor(qty || 1));
-    setIdle((s) => {
-      const totalCost = 10000 * n;
-      if (s.bank.crystals < totalCost) {
-        pushChat(`Cristais insuficientes para ${n}× Certificado (precisa ${totalCost}).`, "info");
-        return s;
-      }
-      pushFxAt(trainerPos.x, trainerPos.y - 40, `+${n} Certificado`, "capture");
-      pushChat(`Comprou ${n}× Certificado por ${totalCost} cristais.`, "cap");
-      return {
-        ...s,
-        bank: { ...s.bank, crystals: s.bank.crystals - totalCost },
-        items: { ...s.items, certificado: (s.items.certificado ?? 0) + n },
-      };
-    });
-  };
   const buyMountSkin = () => {
     setIdle((s) => {
       if (s.mountSkinBought) { pushChat("Você já comprou a Carta Montaria (limite de 1× por conta).", "info"); return s; }
@@ -21262,6 +21293,18 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
           setIdle((s) => ({ ...s, pvpMode: next }));
           if (next === "peace") setPvpTargetUserId(null);
           pushChat(next === "peace" ? "🕊️ PvP: PAZ — não ataca jogadores." : next === "offensive" ? "⚔️ PvP: OFENSIVO — clique no Pokémon e depois AUTO." : "☠️ PvP: PK — AUTO procura Pokémon de jogadores perto.", "info");
+        }}
+        land={{
+          visible: !landPanel && !placingLand && (idle.currentMap === "land_revo" || (idle.lands?.length ?? 0) > 0),
+          hasLand: (idle.lands?.length ?? 0) > 0,
+          redCrystals: Number(idle.items.cr_red ?? 0),
+          onOpen: () => {
+            playClick();
+            const first = idleRef.current.lands?.[0];
+            setLandLegacyOpen(false);
+            setLandPanel(first ? { mode: "manage", id: first.id } : { mode: "build" });
+            setForgeShowOrbit(false);
+          },
         }}
         activeTab={tab} vip={isVip()} questReset={fmtMS(QUEST_WINDOW_MS - (now % QUEST_WINDOW_MS))}
         quests={QUEST_DEFS.map((quest) => ({ ...quest, progress: questProgress[quest.id] ?? 0, claimed: !!questClaimed[quest.id] }))}
@@ -23355,7 +23398,6 @@ A sucata afundou com o casco.
               }}
               onBuyPotion={buyPotion}
               onBuyFood={buyFood}
-              onBuyCertificado={buyCertificado}
               onBuyMountSkin={buyMountSkin}
               mountSkinBought={!!idle.mountSkinBought}
               onBuyBook={(id, quantity) => {
@@ -29550,26 +29592,6 @@ onClick={(e) => {
       )}
       {/* ===== Painel das Lands (construir/gerenciar + barra de confirmação) ===== */}
       {renderLandPanel()}
-      {idle.currentMap === "land_revo" && !landPanel && !placingLand && (
-        <button
-          type="button"
-          onClick={() => { setLandPanel({ mode: "build" }); setForgeShowOrbit(false); playClick(); }}
-          title="Construir ou gerenciar sua Land"
-          style={{
-            position: "fixed", left: "50%", bottom: 104, transform: "translateX(-50%)",
-            zIndex: 4500, display: "flex", alignItems: "center", gap: 8,
-            padding: "10px 16px", borderRadius: 12, cursor: "pointer",
-            border: "2px solid #86efac", background: "linear-gradient(180deg,#14532d,#052e16)",
-            color: "#ecfdf5", fontWeight: 900, fontSize: 12, letterSpacing: 0.4,
-            boxShadow: "0 8px 22px rgba(0,0,0,0.55), 0 0 14px rgba(74,222,128,0.25)",
-          }}
-        >
-          <Home size={17} aria-hidden="true" /> Minha Land
-          <span style={{ fontSize: 10, color: "#bbf7d0", background: "#052e16aa", border: "1px solid #86efac55", borderRadius: 999, padding: "2px 7px" }}>
-            📜 {idle.items.certificado ?? 0}
-          </span>
-        </button>
-      )}
       {stoneForgeOpen && createPortal(
         <div className="sf-modal-backdrop" role="presentation"
           onClick={(event) => { if (event.target === event.currentTarget) setStoneForgeOpen(false); }}>
@@ -33637,7 +33659,7 @@ function TabOverlay({
   onPickTeam: (entry: CollectionEntry) => void;
   onUseItem: (id: string, qty?: number) => void;
   bank: { gold: number; crystals: number };
-  buffs: { atk: number; def: number; expMult: number; expMultUntil?: number; goldMult?: number; goldMultUntil?: number; orbMult?: number; orbUntil?: number; orbId?: string; honeyUntil?: number; honeyRareUntil?: number; teamOrbUntil?: number };
+  buffs: { atk: number; def: number; expMult: number; expMultUntil?: number; fruitXpMult?: number; fruitXpUntil?: number; goldMult?: number; goldMultUntil?: number; orbMult?: number; orbUntil?: number; orbId?: string; honeyUntil?: number; honeyRareUntil?: number; teamOrbUntil?: number };
   onBuyBall: (b: ShopBall, qty?: number) => void;
   onBuyUltraBundle: (qty?: number) => void;
   onBuyTeleportScroll: (qty?: number) => void;
@@ -34195,6 +34217,7 @@ function TabOverlay({
 
       {tab === "mochila" && (() => {
         const NAMES: Record<string, string> = {
+          knowledge_fruit: "Fruta do Conhecimento",
           potion: "Poção", pokeball: "Pokébola", greatball: "Great Ball", ultraball: "Ultra Ball", masterball: "Master Ball",
           slimeball: "Pokébola Slime", slime_pet: "Slime",
           book_atk: "Livro Ataque", book_def: "Livro Defesa", book_exp: "Livro EXP",
@@ -34252,6 +34275,7 @@ function TabOverlay({
           cr_green: "Cristal Verde 🟢", cr_purple: "Cristal Roxo 🟣",
         };
         const ITEM_DESC: Record<string, string> = {
+          knowledge_fruit: "Produzida exclusivamente na Land. Use na Central de Produção para conceder XP ao treinador ou a um Pokémon da Coleção, com validação do servidor.",
            egg_anc_selado: "Ovo Selado Ancestral — escolha UM pokémon na aba ANCESTRAL do Professor para selar. Libera em 3 DIAS (ou já, com 300 Esferas). Nasce com 13 traits DOURADOS.",
            egg_anc_plus: "Ovo Ancestral Plus — mesmo fluxo do Selado, com 13 traits DOURADOS.",
            egg_anc_luck: "Ovo Ancestral Luck — mesmo fluxo do Selado, com 13 traits DOURADOS.",
@@ -37297,7 +37321,7 @@ function SpeciesLore({ species, rarity }: { species: Species; rarity: Rarity }) 
 function ActiveBonuses({ leaderRarity, team, buffs, idle }: {
   leaderRarity: Rarity;
   team: { rarity: Rarity }[];
-  buffs: { atk: number; def: number; expMult: number; expMultUntil?: number; goldMult?: number; goldMultUntil?: number };
+  buffs: { atk: number; def: number; expMult: number; expMultUntil?: number; fruitXpMult?: number; fruitXpUntil?: number; goldMult?: number; goldMultUntil?: number };
   idle: any;
 }) {
 

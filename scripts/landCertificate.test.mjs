@@ -4,16 +4,34 @@ import test from "node:test";
 
 const read = file => readFileSync(new URL(file, import.meta.url), "utf8");
 const idle = read("../src/routes/idle.tsx");
+const hud = read("../src/components/hud/GameHud.tsx");
 const migration = read("../supabase/migrations/20261125225747_land_certificate_code.sql");
 const lands = read("../src/game/lands.ts");
+const shop = read("../src/components/PokemarktNpcShop.tsx");
 
-test("Land Revo tem botão visível e colocação consome certificado", () => {
-  assert.ok(idle.includes('idle.currentMap === "land_revo" && !landPanel && !placingLand'));
-  assert.ok(idle.includes("Minha Land"));
-  assert.ok(idle.includes("setLandPanel({ mode: \"build\" })"));
-  assert.ok(idle.includes("certificado: s.items.certificado - 1"));
+test("HUD expõe Minha Land e a colocação é debitada pelo servidor", () => {
+  assert.ok(hud.includes('data-hud-id="land"'));
+  assert.ok(hud.includes("Minha Land"));
+  assert.ok(hud.includes('useHudCollapsed(hud.layoutAccountId, "land"'));
+  assert.ok(idle.includes('idle.currentMap === "land_revo"'));
+  assert.ok(idle.includes('setLandPanel({ mode: "build" })'));
+  assert.ok(idle.includes('runLandAction("", "create"'));
+  assert.ok(idle.includes('first ? { mode: "manage", id: first.id } : { mode: "build" }'));
+  assert.ok(!idle.includes("certificado: s.items.certificado - 1"));
   assert.ok(lands.includes("LAND_MAX = 3"));
   assert.ok(lands.includes("LAND_MIN_SPACING = 250"));
+});
+
+test("compra de Land 3.0 não exige certificado e oferece as duas categorias", () => {
+  assert.ok(!idle.includes("Certificado (Pokémarkt, 10k cristais)"));
+  assert.ok(idle.includes('runLandAction("", "create", { x, y, category: landBuyCategory })'));
+  assert.ok(idle.includes('setLandBuyCategory(c.id)'));
+  assert.ok(idle.includes('"Land Comum"') && idle.includes('"Land Superior"'));
+  assert.ok(idle.includes("3.000") || idle.includes("price: 3000"));
+  assert.ok(idle.includes("price: 10000"));
+  assert.ok(idle.includes("Modo demonstração"));
+  assert.ok(hud.includes("redCrystals") && !hud.includes("certificateCount"));
+  assert.ok(!shop.includes('id: "certificado"'), "Pokémarkt não vende mais certificado de Land");
 });
 
 test("código de certificado entrega 3 e tem um uso global", () => {

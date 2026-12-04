@@ -48,6 +48,8 @@ try {
     "supabase/migrations/20261129185615_reward_code_black_mitic_4_tickets.sql",
     "supabase/migrations/20261202002449_shiny_main_quest_capture_chests.sql",
     "supabase/migrations/20261202112629_shiny_main_quest_map_seals.sql",
+    "supabase/migrations/20261204142411_land_production_centre.sql",
+    "supabase/migrations/20261205120000_land_system_3.sql",
   ]) await execFile(file);
   for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql", "scripts/rewardCodeBlackMitic4.integration.sql", "scripts/shinyMainQuest.integration.sql"]) {
     const result = await execFile(file);

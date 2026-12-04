@@ -53,6 +53,7 @@ function Preview() {
     onJoystickMove: (x, y) => setJoystick({ x, y }),
     mapBounds: { left: inset, top: inset, width: size.w - inset * 2, height: size.h - inset * 2 },
     viewportWidth: size.w, target: null, captureQuests: [],
+    land: { visible: true, hasLand: true, redCrystals: 12000, onOpen: () => action("land") },
   };
   return <main className="revo-game" style={{ background: `#183a28 url("${mapImage}") center / cover no-repeat` }}>
     <GameHud {...props} />

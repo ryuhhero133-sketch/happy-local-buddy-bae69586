@@ -49,6 +49,7 @@ export function MainMenu({ hud, open, onOpenChange, onResetLayout }: { hud: Game
     { label: "Sinergia", icon: iconSinergia, color: "#f6a6a9", x: 77.5, y: 79.5, action: () => navigate("sinergia") },
   ];
   const extras: { label: string; icon?: string; action: () => void }[] = [
+    ...(hud.land?.visible ? [{ label: hud.land.hasLand ? "Minha Land" : "Construir Land", action: () => act(hud.land!.onOpen) }] : []),
     { label: "Código", action: () => act(hud.onCode) },
     { label: "Salvar", action: () => act(hud.onSave) },
     { label: "Restaurar HUD", action: () => act(onResetLayout) },

@@ -647,6 +647,11 @@ export async function rebaseForPush(localSavedAt?: number | null): Promise<boole
         : null;
     if (sv === null) return false;
     const serverSavedAt = readSnapshotSavedAt(row.data);
+    // Land receipts are a server-issued concurrency fence. A newer local
+    // wall-clock is never permission to overwrite inventory from before one.
+    const officialLandFence = (row.data as { idle?: { landCheckpoint?: unknown } } | null)?.idle?.landCheckpoint;
+    const localLandFence = (memSnapshot as { idle?: { landCheckpoint?: unknown } } | null)?.idle?.landCheckpoint;
+    if (typeof officialLandFence === "string" && officialLandFence !== localLandFence) return false;
     const memSavedAt = readSnapshotSavedAt(memSnapshot);
     const local = localProgressMeta(uid);
     let newestLocal = memSavedAt;
@@ -809,6 +814,12 @@ async function flushInternal(uid: string, immediate = false, fromMutation = fals
     setStatus("error", `checkpoint rejeitado (${res.reason ?? "unknown"})`);
     return false;
   } catch (e) {
+    if (e && typeof e === "object" && "message" in e && String(e.message).includes("land_checkpoint_conflict")) {
+      needsRebase = true;
+      if (isValidSnapshot(memSnapshot)) storeRecovery(uid, memSnapshot, loadVersion(uid), "local");
+      setStatus("conflict", "uma transação da Land atualizou o save — recarregue para sincronizar");
+      return false;
+    }
     if (isNetworkError(e)) {
       scheduleRetry(uid);
       return false;
@@ -1035,6 +1046,20 @@ export async function adoptServerIfNewer(uid: string): Promise<unknown | null> {
     if (svNum < localVersion) {
       storeRecovery(uid, row.data, svNum, "server");
       return null;
+    }
+    // Land transactions have a server-issued fence independent of device
+    // clocks. On reload, adopt that confirmed chain even if an offline device
+    // saved a later local timestamp; retain its full snapshot for recovery.
+    const officialFence = (row.data as { idle?: { landCheckpoint?: unknown } }).idle?.landCheckpoint;
+    const pending = readJson<PendingSlot>(pendingKey(uid));
+    const lastGood = readJson<LastGood>(lastGoodKey(uid));
+    const localSnapshot = memSnapshot && isValidSnapshot(memSnapshot) ? memSnapshot
+      : pending?.snapshot && isValidSnapshot(pending.snapshot) ? pending.snapshot : lastGood?.snapshot;
+    const localFence = (localSnapshot as { idle?: { landCheckpoint?: unknown } } | null)?.idle?.landCheckpoint;
+    if (typeof officialFence === "string" && localSnapshot && officialFence !== localFence) {
+      if (isValidSnapshot(localSnapshot)) storeRecovery(uid, localSnapshot, localVersion, "local");
+      await adoptAuthoritativeCheckpoint(uid, row.data, svNum, "local");
+      return row.data;
     }
     // D) Mesma versão = mesma cadeia; salvo conflito de relógio local.
     if (svNum === localVersion) {

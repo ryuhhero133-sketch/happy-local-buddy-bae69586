@@ -297,6 +297,14 @@ test("service worker força uma única migração para o bundle novo", () => {
   assert.match(sw, /client\.navigate\(client\.url\)/);
 });
 
+test("HTML nunca fica em cache com chunks antigos", () => {
+  const server = read("src/server.ts");
+  assert.match(server, /withFreshHtmlHeaders/);
+  assert.match(server, /Cache-Control", "no-store, max-age=0, must-revalidate/);
+  assert.match(server, /CDN-Cache-Control", "no-store/);
+  assert.match(server, /contentType\.includes\("text\/html"\)/);
+});
+
 test("presença não cai no fallback legado em sessão inválida", () => {
   const presence = idle.slice(
     idle.indexOf("Presença visual: uma única RPC"),

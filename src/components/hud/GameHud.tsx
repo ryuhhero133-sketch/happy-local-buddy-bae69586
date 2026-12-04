@@ -14,6 +14,7 @@ import { TrainerGuide } from "@/components/TrainerGuide";
 import redCrystalIcon from "@/assets/hud-red-crystal.webp";
 import resourceCloud from "@/assets/hud-resource-cloud.webp";
 import { useHudCollapsed, useHudDrag } from "./useHudDrag";
+import { LandGlyph } from "@/components/land-production/LandGlyph";
 import "./hud.css";
 import "./mobile-landscape.css";
 import "./personal-hud.css";
@@ -70,6 +71,8 @@ export type GameHudProps = {
   captureQuestChests?: CaptureChestView[];
   onOpenCaptureChest?: (chestId: string) => CaptureChestReward | null;
   mainQuest?: MainQuestPanelData;
+  /** Acesso rápido à Central de Produção; posição e recolhimento são HUD. */
+  land?: { visible: boolean; hasLand: boolean; redCrystals: number; onOpen: () => void };
 };
 
 function IconButton({ label, children, onClick, active = false, badge = false, className = "", guideTarget }: {
@@ -178,6 +181,26 @@ function MinimapHud({ hud }: { hud: GameHudProps }) {
   </section>;
 }
 
+function LandHud({ hud }: { hud: GameHudProps }) {
+  const [collapsed, toggleCollapsed] = useHudCollapsed(hud.layoutAccountId, "land", false);
+  const land = hud.land;
+  if (!land?.visible) return null;
+  return <section data-hud-id="land" className={`revo-land-hud${collapsed ? " is-collapsed" : ""}`} aria-label="Minha Land">
+    <button type="button" className="revo-land-hud__open" onClick={land.onOpen}
+      title={`${land.hasLand ? "Abrir Central de Produção" : "Construir sua Land"} · Segure e arraste para mover`}>
+      <Home aria-hidden="true" />
+      {!collapsed && <span>{land.hasLand ? "Minha Land" : "Construir Land"}</span>}
+      <b title={`${land.redCrystals} Cristais Vermelhos disponíveis`} aria-label={`${land.redCrystals} Cristais Vermelhos disponíveis`}>
+        <LandGlyph name="mining" size={13} />{land.redCrystals}
+      </b>
+    </button>
+    <button type="button" className="revo-land-hud__toggle" onClick={toggleCollapsed}
+      aria-label={collapsed ? "Expandir Minha Land" : "Recolher Minha Land"} aria-expanded={!collapsed}>
+      {collapsed ? <ChevronRight /> : <ChevronLeft />}
+    </button>
+  </section>;
+}
+
 export function GameHud(hud: GameHudProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const resetLayout = useHudDrag(rootRef, hud.layoutAccountId);
@@ -193,6 +216,7 @@ export function GameHud(hud: GameHudProps) {
     {!menuOpen && <>
     <PlayerHud hud={hud} />
     <ResourceBar hud={hud} />
+    <LandHud hud={hud} />
     <div data-hud-id="systems" className="revo-systems" aria-label="Atalhos do jogo">
       <IconButton label="Ranking" onClick={hud.onRank}><Trophy /></IconButton>
       <IconButton label="Notificações" active={noticesOpen} badge={readyQuests > 0 || hud.forgeNotification} onClick={() => setNoticesOpen(!noticesOpen)}><Bell /></IconButton>

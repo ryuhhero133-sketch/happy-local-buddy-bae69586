@@ -8,5 +8,6 @@ export default defineConfig({
   plugins: [react()],
   define: { __APP_RELEASE_ID__: JSON.stringify("preview-current") },
   resolve: { alias: { "@": fileURLToPath(new URL("../../src", import.meta.url)) } },
-  server: { host: "127.0.0.1", port: 5176, strictPort: true, fs: { allow: [repository] } },
+  server: { host: "127.0.0.1", port: 5176, strictPort: true, fs: { allow: [repository] },
+    proxy: { "/__land-test": "http://127.0.0.1:5177" } },
 });

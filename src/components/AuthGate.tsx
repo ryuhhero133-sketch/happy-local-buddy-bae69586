@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchCloudSave, SAVE_KEY } from "@/lib/cloudSave";
 import { restoreLocalSave } from "@/lib/localSave";
 import { hasStarterProgress } from "@/game/starterGuard";
+import { serverLandFenceWins } from "@/game/landProduction";
 import { claimSnapshotOwner, clearSnapshotOwner } from "@/lib/saveManager";
 import { computeIsExisting, saveShowsProgress } from "@/lib/accountExists";
 import { recoverVaultIdentity, readVault } from "@/lib/emergencyVault";
@@ -211,7 +212,17 @@ async function preloadCloudSave(userId: string) {
       const localSavedAt = Number(localIdle?.savedAt);
       const cloudHasTimestamp = Number.isFinite(cloudSavedAt) && cloudSavedAt > 0;
       const localHasTimestamp = Number.isFinite(localSavedAt) && localSavedAt > 0;
-      const localIsNewer = !!localIdle && (!cloudHasTimestamp || (localHasTimestamp && localSavedAt > cloudSavedAt));
+      // A confirmed Land transaction carries a server-issued receipt. It
+      // outranks a device clock; preserve the whole local copy for recovery.
+      const landFenceWins = serverLandFenceWins(localIdle?.landCheckpoint, cloudIdle?.landCheckpoint);
+      if (landFenceWins) {
+        try {
+          localStorage.setItem(`rubym.land.recovery.v1.${userId}`, JSON.stringify({
+            at: Date.now(), idle: localIdle, save: localStorage.getItem(SAVE_KEY),
+          }));
+        } catch { /* storage unavailable: server adoption still wins */ }
+      }
+      const localIsNewer = !landFenceWins && !!localIdle && (!cloudHasTimestamp || (localHasTimestamp && localSavedAt > cloudSavedAt));
       if (localIsNewer) {
         // Preserva o snapshot inteiro. Mesclar inventários de épocas distintas
         // poderia ressuscitar itens já gastos e desfazer pagamentos de entrada.
@@ -220,7 +231,7 @@ async function preloadCloudSave(userId: string) {
         log("preloadCloudSave: progresso local mais novo mantido");
         return;
       }
-      if (cloudHasTimestamp || !localIdle) {
+      if (cloudHasTimestamp || !localIdle || landFenceWins) {
         if (cloudIdle) {
           const stamped = cloudHasTimestamp ? cloudIdle : { ...cloudIdle, savedAt: Date.now() };
           localStorage.setItem(IDLE_KEY, JSON.stringify(stamped));

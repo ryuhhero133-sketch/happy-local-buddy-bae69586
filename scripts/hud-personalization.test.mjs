@@ -68,7 +68,7 @@ test("drag uses pointer capture and animation frames, saves on drop and suppress
 
 test("all main HUD controls can move; scrolling and the joystick retain their own gestures", () => {
   const game = read("src/components/hud/GameHud.tsx");
-  for (const id of ["profile", "resources", "minimap", "systems", "auto", "potion", "combat-shortcuts"]) assert.ok(game.includes(`data-hud-id="${id}"`), id);
+  for (const id of ["profile", "resources", "land", "minimap", "systems", "auto", "potion", "combat-shortcuts"]) assert.ok(game.includes(`data-hud-id="${id}"`), id);
   const menu = read("src/components/hud/MainMenu.tsx");
   for (const id of ["menu", "bag", "mount"]) assert.ok(menu.includes(`data-hud-id="${id}"`), id);
   assert.ok(menu.includes("Restaurar HUD"));
