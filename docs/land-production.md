@@ -4,15 +4,15 @@
 
 ## Estado da entrega — 04/12/2026
 
-Implementação local integrada à Land existente. **Migration ainda não aplicada no projeto remoto e frontend ainda não publicado.** Nenhum jogador remoto foi alterado nos testes.
+Implementação integrada à Land existente. As migrations 2.0 e 3.0 foram aplicadas no projeto remoto `REVO EMERALD BLESSED` em 04/12/2026; o frontend depende do deploy do commit pelo Lovable.
 
-A publicação precisa coordenar backend e frontend: o novo guard passa a preservar as propriedades oficiais e impede gravações antigas sobre transações da Land. Não publicar apenas uma das partes para jogadores que estejam usando o cliente antigo.
+O guard novo já está ativo no banco e foi testado com `checkpoint_save` de um save real. Ainda assim, o deploy do cliente deve ser coordenado para os jogadores recarregarem e receberem o bundle com o painel 3.0.
 
 ## Como o jogador usa
 
 1. O botão **Minha Land** fica no HUD, no canto inferior direito, e abre a **Central de Produção**.
 2. O botão pode ser segurado e arrastado para qualquer canto; a posição fica salva por conta/dispositivo. O chevron recolhe o botão para uma cápsula compacta.
-3. Se ainda não existir uma Land, o botão mostra **Construir Land** e só aparece na Land Revo; ele abre o painel de certificado/posicionamento existente.
+3. Se ainda não existir uma Land, o botão mostra **Construir Land** e só aparece na Land Revo; ele abre o modal **Comprar Land**, com as opções Comum e Superior e o posicionamento no mapa.
 4. Com uma Land existente, o botão funciona em qualquer mapa e abre a Central diretamente. O mesmo acesso aparece em **Menu → Minha Land**.
 5. O botão **Plantações e evolução** dentro da Central continua abrindo o painel antigo de plantio, evolução e construção.
 

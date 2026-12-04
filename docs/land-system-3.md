@@ -2,9 +2,13 @@
 
 ## Estado
 
-Implementação **local**, sobre a Central existente. A HUD e o desenho visual do painel foram preservados conforme a última orientação. A migration **não foi aplicada no Supabase remoto** e o frontend **não foi publicado**; nenhum jogador remoto foi alterado.
+Implementação sobre a Central existente. A HUD e o desenho visual do painel foram preservados conforme a última orientação.
 
-Não foi feito commit/push desta alteração.
+- Código commitado e enviado para `origin/main` no commit `6e6bb1c1`.
+- Migrations `20261204142411_land_production_centre.sql` e `20261205120000_land_system_3.sql` **aplicadas no Supabase remoto** do projeto `REVO EMERALD BLESSED` (`zdeduwsbzupulomxvfmb`) em 04/12/2026.
+- 18 propriedades antigas foram importadas como **Superior**, preservando ID, nível, coordenadas e plantações.
+- Smoke test remoto: `land_production_action('status')` retornou `ok:true` para um save real e `checkpoint_save` continuou funcionando com o novo guard.
+- O frontend ainda depende do deploy/sync do Lovable a partir do commit; a migration já está ativa.
 
 ## Arquivos
 
@@ -154,6 +158,7 @@ Sequencialmente, em PostgreSQL/PGlite local, com as migrations 2.0 e 3.0:
 - Preservação de propriedade antiga e envio de trabalhador comum ao resgate com XP/fome/energia.
 - Compra 3.0 no cliente sem certificado, com categoria explícita e as duas opções; Pokémarkt sem certificado de Land.
 - Preview local da Central compilado e aberto contra o banco PostgreSQL local, com estado e eventos legíveis.
+- Smoke test remoto com save real: RPC `status` ok, guard de save ok, 18 Lands antigas preservadas como Superior e `checkpoint_save` ainda aceito.
 - Regressões SQL: Farm Offline, Black Mitic Lab, BLACKMITIC4 e Main Quest continuam passando com a migration 3.0 carregada.
 
 ### Comandos
@@ -176,4 +181,4 @@ node --test scripts/landProduction.test.mjs scripts/landCheckpointSync.test.mjs 
 5. **Atratividade voadora.** O bônus é registrado, mas a geração de visitantes ainda usa a atratividade base da tabela antiga.
 6. **Black/Ancestral** dependem da tag `event` e do catálogo server-side. Registros antigos sem tag podem ser classificados como míticos se não tiverem traits/espécie suficientes; o catálogo deve ser regenerado quando novas espécies forem adicionadas.
 7. **Typecheck global** do projeto continua com erros preexistentes (`lucide-react`, espécies, legado); a migration foi validada por execução real no banco, não por `tsc`.
-8. **Não publicar.** A migration 3.0 e o cliente precisam ser aplicados juntos. Clientes antigos ainda têm o painel 2.0 e podem sofrer bloqueios de save; um deploy sem reload coordenado não é seguro.
+8. **Deploy do cliente.** A migration já está aplicada no Supabase. Clientes antigos continuam compatíveis com o guard — `checkpoint_save` foi testado com um save real —, mas o painel 3.0 só aparece depois que o Lovable publicar o commit. O deploy deve ser coordenado para os jogadores recarregarem e receberem o bundle novo.
