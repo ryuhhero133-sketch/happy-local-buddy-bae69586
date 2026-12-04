@@ -29,6 +29,7 @@ export async function createLandTestDb(includeV3 = false) {
   if (includeV3) {
     await db.exec(read("supabase/migrations/20261205120000_land_system_3.sql"));
     await db.exec(read("supabase/migrations/20261205130000_land_common_price_200.sql"));
+    await db.exec(read("supabase/migrations/20261205150000_land_assign_and_feed.sql"));
   }
   return db;
 }

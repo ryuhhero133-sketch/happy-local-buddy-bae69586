@@ -42,7 +42,7 @@ export type LandProductionState = {
   visitors: { species: string; rarity: string; level: number; weight: number; min_land: number }[];
 };
 export type LandAction = "status" | "create" | "assign" | "release" | "plan" | "start" | "stop" |
-  "capture" | "deposit" | "withdraw_balls" | "collect" | "fruit" | "evolve" | "plant" | "harvest_start" | "harvest" | "plan_team" | "cancel_team";
+  "capture" | "deposit" | "withdraw_balls" | "collect" | "fruit" | "evolve" | "plant" | "harvest_start" | "harvest" | "plan_team" | "cancel_team" | "feed";
 type Snapshot = {
   idle: { items: Record<string, number>; bank: { crystals: number; [key: string]: unknown };
     lands?: unknown[]; collection?: LandPet[]; trainerLevel?: number; trainerXp?: number;
@@ -170,7 +170,7 @@ export const LAND_ERRORS: Record<string, string> = {
   land_map_required: "Vá até a Land Revo para adquirir uma propriedade.",
   land_fuel_capacity: "O estoque de abastecimento da Land está cheio.",
   land_insufficient_fuel_resources: "Ouro ou Cristal normal insuficiente para abastecer a Land.",
-  land_insufficient_food: "Este Pokémon precisa de cuidados antes de trabalhar.",
+  land_insufficient_food: "Você não tem Morango ou Limão na Mochila para alimentar este Pokémon.",
   land_invalid_request: "Pedido inválido para a Land.",
   land_insufficient_fruit: "Você não tem essa quantidade de Frutas do Conhecimento.",
   land_fruit_not_ready: "Esta plantação ainda não está pronta.",

@@ -21,6 +21,7 @@ try {
     [uid, common.uid, JSON.stringify(common)]);
   await db.exec(readFileSync("supabase/migrations/20261205120000_land_system_3.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261205130000_land_common_price_200.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261205150000_land_assign_and_feed.sql", "utf8"));
   const property = (await db.query("select category,property from private.land_properties where user_id=$1", [uid])).rows[0];
   assert.equal(property.category, "superior", "legacy property defaults to superior, never repurchased");
   assert.equal(property.property.status, "ready");

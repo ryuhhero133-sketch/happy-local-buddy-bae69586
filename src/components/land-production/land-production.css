@@ -63,6 +63,10 @@
 .lp-condition { color: #276734; font-size: 8px; font-weight: bold; margin: 1px 0; }
 .lp-condition.is-warn { color: #a3472a; }
 .lp-worker.is-resting { filter: saturate(.55); }
+.lp-worker.is-hungry { border-color: #c7833f; box-shadow: 0 0 0 1px #c7833f55; }
+.lp-worker__food { color: #8a5b2a; font-weight: 700; }
+.lp-feed-worker { align-self: flex-start; margin-top: 2px; padding: 3px 6px; border: 1px solid #8a5b2a; border-radius: 3px; background: #f2d49a; color: #5c3a18; font-size: 8px; font-weight: 900; cursor: pointer; }
+.lp-feed-worker:disabled { opacity: .55; cursor: default; }
 .lp-worker__copy small.lp-next { color: #695288; border-top: 1px solid #abb082; padding-top: 2px; margin-top: 2px; }
 .lp-next-team { margin: 0 9px 10px; padding: 7px; border: 1px solid #927c9f; background: #3c3545; border-radius: 3px; font-size: 9px; color: #dcc9eb; }
 .lp-queued-change { display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 7px; margin-top: 6px; border: 1px solid #a892ba; background: #e0d5e8; font-size: 10px; }

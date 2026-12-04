@@ -194,10 +194,12 @@ export function LandProductionPanel(p: Props) {
               <div className="lp-team-grid">{Array.from({ length: 6 }, (_, slot) => {
                 const w = workers.find(m => m.slot === slot);
                 const locked = slot >= rules.slots;
-                return w ? <article className={`lp-worker${w.work.activity === "rest" ? " is-resting" : ""}`} key={slot}>
+                return w ? <article className={`lp-worker${w.work.activity === "rest" ? " is-resting" : ""}${landPetNeedsCare(w.pet) ? " is-hungry" : ""}`} key={slot}>
                   <div className="lp-worker__scene"><Sprite species={w.pet.species} portraits={p.portraits} /><small>{LAND_RARITY_NAMES[w.pet.rarity] ?? w.pet.rarity}</small></div>
                   <div className="lp-worker__copy"><strong>{landSpeciesName(w.pet.species)}</strong><span>Nível {w.pet.level} <b>{elementsOf(w.pet.species as Species).join(" / ")}</b></span>
                     <span className="lp-worker__energy"><Zap /> Energia <b>{w.energy}%</b></span>
+                    <span className="lp-worker__food">🍖 Fome <b>{Math.round(Number(w.pet.fome ?? 100))}/100</b></span>
+                    {landPetNeedsCare(w.pet) && <button type="button" className="lp-feed-worker" disabled={busy || ((p.inventory.morango ?? 0) + (p.inventory.limao ?? 0)) < 1} onClick={() => void run("feed", { uid: w.pet_uid, food: (p.inventory.morango ?? 0) > 0 ? "morango" : "limao" })}>🍖 Alimentar</button>}
                     <span className={w.injured ? "lp-condition is-warn" : "lp-condition"}>{landWorkerCondition(w, running)}</span>
                     <small>{LAND_ACTIVITY_NAMES[w.work.activity ?? w.activity]}</small>
                     {running && <small>Eficiência {Math.round((w.work.efficiency ?? 1) * 100)}% · {cycleClock(remaining)}</small>}

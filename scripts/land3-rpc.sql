@@ -41,7 +41,7 @@ begin
   if p_request_id is null or jsonb_typeof(p_payload) is distinct from 'object' or octet_length(p_payload::text)>12000 then
     return jsonb_build_object('ok',false,'reason','invalid_request'); end if;
   if p_action is null or p_action not in ('status','buy','create','assign','release','plan','plan_team','cancel_team',
-    'start','stop','capture','deposit','withdraw_balls','collect','fruit','evolve','plant','harvest_start','harvest','supply') then
+    'feed','start','stop','capture','deposit','withdraw_balls','collect','fruit','evolve','plant','harvest_start','harvest','supply') then
     return jsonb_build_object('ok',false,'reason','invalid_request'); end if;
   select * into s from public.game_saves where user_id=u for update;
   if not found or jsonb_typeof(s.data#>'{idle,items}') is distinct from 'object'
@@ -113,8 +113,6 @@ begin
           raise exception 'land_pokemon_unavailable'; end if;
         if exists(select 1 from jsonb_array_elements(coalesce(d->'team','[]')||coalesce(d->'restingBench','[]')) e where e->>'uid'=k) then
           raise exception 'land_pokemon_in_team'; end if;
-        if private.land_int(pet->'fome',100)=0 or pet->>'needFeeding'='true' then
-          raise exception 'land_pokemon_needs_care'; end if;
         select * into care from private.land_pet_care where user_id=u and pet_uid=k;
         arr:=jsonb_set(d,'{idle,collection}',coalesce((select jsonb_agg(e) from jsonb_array_elements(d#>'{idle,collection}') e where e->>'uid'<>k),'[]'::jsonb),true);
         if p_action='assign' then
@@ -131,6 +129,24 @@ begin
         end if;
         d:=arr;
       end if;
+    elsif p_action='feed' then
+      k:=p_payload->>'uid'; a:=p_payload->>'food';
+      if k is null or a is null or a not in ('morango','limao') then raise exception 'land_invalid_request'; end if;
+      select * into w from private.land_workers where user_id=u and land_id=id and pet_uid=k for update;
+      if not found then raise exception 'land_pokemon_unavailable'; end if;
+      if private.land_int(items->a)<1 then raise exception 'land_insufficient_food'; end if;
+      items:=private.land_add(items,a,-1);
+      body:=w.pet;
+      n:=case a when 'morango' then 30 else 20 end;
+      body:=jsonb_set(body,'{fome}',to_jsonb(least(100,private.land_num(body->'fome',100)+n)),true);
+      n:=case a when 'morango' then 10 else 5 end;
+      body:=jsonb_set(body,'{lealdade}',to_jsonb(least(100,private.land_num(body->'lealdade',100)+n)),true);
+      body:=jsonb_set(body,'{lastFedAt}',to_jsonb(ms),true);
+      if private.land_num(body->'fome',100)>=30 and private.land_num(body->'lealdade',100)>0 then
+        body:=jsonb_set(body,'{needFeeding}','false'::jsonb,true);
+      end if;
+      update private.land_workers set pet=body where user_id=u and pet_uid=w.pet_uid;
+      d:=jsonb_set(d,'{idle,items}',items);
     elsif p_action='release' then
       if l.cycle_ends_at is not null then raise exception 'land_team_locked'; end if;
       select * into w from private.land_workers where user_id=u and land_id=id and pet_uid=p_payload->>'uid';

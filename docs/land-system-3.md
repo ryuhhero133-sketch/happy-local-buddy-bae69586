@@ -129,6 +129,7 @@ Conforme a última instrução, **não houve reformulação visual da HUD ou da 
 - produção de cristal vermelho na previsão de mineração;
 - relatório usando o cristal vermelho do ciclo;
 - no HUD “Minha Land”, o contador agora mostra Cristais Vermelhos em vez de certificados;
+- Pokémon com fome/lealdade zero **entram na Land mesmo assim**; o card mostra a fome e, se precisar, o botão **🍖 Alimentar** usa Morango/Limão na própria propriedade.
 - na organização de equipe, Pokémon bloqueados por fome/lealdade aparecem marcados com “🍖 alimentar” e há o botão **Alimentar todos**, que usa Morango/Limão da Mochila e desbloqueia a designação.
 
 A aquisição foi ligada ao modal existente de construção, mantendo o mesmo estilo:
@@ -160,6 +161,7 @@ Sequencialmente, em PostgreSQL/PGlite local, com as migrations 2.0 e 3.0:
 - Eventos automáticos sem apagar recursos, com textos de evento em UTF-8 correto.
 - Preservação de propriedade antiga e envio de trabalhador comum ao resgate com XP/fome/energia.
 - Compra 3.0 no cliente sem certificado, com categoria explícita e as duas opções; Pokémarkt sem certificado de Land.
+- Designação de Pokémon com fome/lealdade zero permitida; ação **feed** dentro da Land consome Morango/Limão e atualiza fome/lealdade do trabalhador.
 - Botão **Alimentar todos** no painel de equipe, com consumo real de Morango/Limão e desbloqueio de fome/lealdade.
 - Preview local da Central compilado e aberto contra o banco PostgreSQL local, com estado e eventos legíveis.
 - Smoke test remoto com save real: RPC `status` ok, guard de save ok, 18 Lands antigas preservadas como Superior e `checkpoint_save` ainda aceito.

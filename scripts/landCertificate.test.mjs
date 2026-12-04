@@ -41,6 +41,9 @@ test("Central oferece alimentar todos os Pokémon bloqueados para a Land", () =>
   assert.ok(panel.includes("landPetNeedsCare"));
   assert.ok(panel.includes("Alimentar todos"));
   assert.ok(panel.includes("Sem Morango/Limão"));
+  assert.ok(panel.includes('run("feed"'));
+  assert.ok(panel.includes("lp-feed-worker"));
+  assert.ok(panel.includes("w.pet.fome"));
   assert.ok(idle.includes("feedAllLandPets"));
   assert.ok(idle.includes("onFeedAll={feedAllLandPets}"));
   assert.ok(idle.includes("Morango ou Limão na mochila"));

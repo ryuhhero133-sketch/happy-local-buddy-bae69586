@@ -15,7 +15,7 @@ const pet = (uid, species, rarity, event, level = 20) => ({
 const mkSave = (pets, extra = {}) => ({
   idle: {
     currentMap: "land_revo", trainerLevel: 1, trainerXp: 0,
-    items: { cr_red: 100000, knowledge_fruit: 10, knowledge_fruit_superior: 10 },
+    items: { cr_red: 100000, knowledge_fruit: 10, knowledge_fruit_superior: 10, morango: 10, limao: 10 },
     bank: { gold: 1000000, crystals: 100000 },
     buffs: {}, collection: pets, caughtSpecies: ["pinsir"], lands: [], ...extra,
   },
@@ -86,6 +86,7 @@ try {
     "supabase/migrations/20261204142411_land_production_centre.sql",
     "supabase/migrations/20261205120000_land_system_3.sql",
     "supabase/migrations/20261205130000_land_common_price_200.sql",
+    "supabase/migrations/20261205150000_land_assign_and_feed.sql",
   ]) {
     const source = readFileSync(file, "utf8");
     try { await db.exec(source); } catch (e) {
@@ -122,6 +123,20 @@ try {
   assert.match(assigned.reason, /land_pokemon_tier|land_pokemon/);
   assigned = await action(id, "assign", { uid: "epic", slot: 0, activity: "mining" });
   assert.equal(assigned.ok, true);
+  // A hungry Pokémon enters the Land and can be fed there.
+  const hungry = { ...pet("hungry", "gengar", "epic"), fome: 0, lealdade: 0, needFeeding: true };
+  await setup([hungry]);
+  id = await buyAndLevel("superior", 1);
+  const hungryAssign = await action(id, "assign", { uid: "hungry", slot: 0, activity: "mining" });
+  assert.equal(hungryAssign.ok, true, "hungry pet can be assigned");
+  assert.equal(Number(hungryAssign.state.workers[0].pet.fome), 0);
+  assert.equal(hungryAssign.state.workers[0].pet.needFeeding, true);
+  const fed = await action(id, "feed", { uid: "hungry", food: "morango" });
+  assert.equal(fed.ok, true, JSON.stringify(fed));
+  assert.equal(Number(fed.state.workers[0].pet.fome), 30, "morango feeds inside the Land");
+  assert.equal(Number(fed.state.workers[0].pet.lealdade), 10, "morango restores loyalty");
+  assert.equal(fed.state.workers[0].pet.needFeeding, false, "feed unlocks the worker");
+  assert.equal(Number(fed.snapshot.idle.items.morango), 9, "feed consumes one morango");
   // Six Epic miners
   // : 12 red/day, no red above the cap.
   const epics = Array.from({ length: 6 }, (_, i) => pet(`epic${i}`, "gengar", "epic"));
@@ -316,7 +331,7 @@ try {
   assert.equal(first.ok, true);
   assert.equal(second.reason, "already_applied");
 
-  console.log("LAND 3.0: purchase, balance, caps, rarity, six-class mining, synergy, Black Plus, Ancestral, common efficiency, fuel, fruit timer/expiry, multi-Land XP and idempotency passed");
+  console.log("LAND 3.0: purchase, balance, caps, rarity, hungry assign/feed, six-class mining, synergy, Black Plus, Ancestral, common efficiency, fuel, fruit timer/expiry, multi-Land XP and idempotency passed");
 } finally {
   await db.close();
 }

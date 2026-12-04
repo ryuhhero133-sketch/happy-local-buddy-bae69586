@@ -51,6 +51,7 @@ try {
     "supabase/migrations/20261204142411_land_production_centre.sql",
     "supabase/migrations/20261205120000_land_system_3.sql",
     "supabase/migrations/20261205130000_land_common_price_200.sql",
+    "supabase/migrations/20261205150000_land_assign_and_feed.sql",
   ]) await execFile(file);
   for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql", "scripts/rewardCodeBlackMitic4.integration.sql", "scripts/shinyMainQuest.integration.sql"]) {
     const result = await execFile(file);
