@@ -27,7 +27,7 @@ test("compra de Land 3.0 não exige certificado e oferece as duas categorias", (
   assert.ok(idle.includes('runLandAction("", "create", { x, y, category: landBuyCategory })'));
   assert.ok(idle.includes('setLandBuyCategory(c.id)'));
   assert.ok(idle.includes('"Land Comum"') && idle.includes('"Land Superior"'));
-  assert.ok(idle.includes("3.000") || idle.includes("price: 3000"));
+  assert.ok(idle.includes("price: 200"));
   assert.ok(idle.includes("price: 10000"));
   assert.ok(idle.includes("Modo demonstração"));
   assert.ok(hud.includes("redCrystals") && !hud.includes("certificateCount"));

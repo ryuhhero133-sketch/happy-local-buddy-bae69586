@@ -40,7 +40,7 @@ try {
     create function auth.uid() returns uuid language sql stable as
       $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     create table public.game_saves(user_id uuid primary key,data jsonb not null,save_version bigint not null default 1,updated_at timestamptz default now());`);
-  for (const f of ["supabase/migrations/20261204142411_land_production_centre.sql", "supabase/migrations/20261205120000_land_system_3.sql"]) {
+  for (const f of ["supabase/migrations/20261204142411_land_production_centre.sql", "supabase/migrations/20261205120000_land_system_3.sql", "supabase/migrations/20261205130000_land_common_price_200.sql"]) {
     const src = readFileSync(f, "utf8");
     try { await db.exec(src); } catch (e) {
       const line = src.slice(0, Number(e.position ?? 1) - 1).split("\n").length;

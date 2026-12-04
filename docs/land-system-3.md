@@ -13,6 +13,7 @@ Implementação sobre a Central existente. A HUD e o desenho visual do painel fo
 ## Arquivos
 
 - Migration aditiva: `supabase/migrations/20261205120000_land_system_3.sql`
+- Ajuste de preço da Comum: `supabase/migrations/20261205130000_land_common_price_200.sql`
 - Base anterior preservada: `supabase/migrations/20261204142411_land_production_centre.sql`
 - Catálogo server-side gerado de `systems.tsx`, `synergies.ts` e `movesets.ts`: `scripts/landSpeciesCatalog.generated.sql`
 - Gerador do catálogo: `scripts/generateLandCatalog.mjs`
@@ -26,8 +27,9 @@ Implementação sobre a Central existente. A HUD e o desenho visual do painel fo
 ### Propriedade e compra
 
 - Duas categorias:
-  - Comum: 3.000 Cristais Vermelhos, eficiência 80%, armazém 1.500, limite 5 frutas/dia, mineração máxima 320/dia.
+  - Comum: **200 Cristais Vermelhos** (preço atualizado em 04/12/2026; antes 3.000), eficiência 80%, armazém 1.500, limite 5 frutas/dia, mineração máxima 320/dia.
   - Superior: 10.000 Cristais Vermelhos, eficiência 100%, armazém 3.000, limite 10 frutas/dia, mineração máxima 400/dia, custos de produção -20%.
+- O preço da Comum é atualizado pela migration `20261205130000_land_common_price_200.sql`; o valor é debitado pelo servidor.
 - Compra atômica com `FOR UPDATE`, saldo e posição validados no servidor. Não há certificado no servidor 3.0.
 - Até três propriedades por conta (limite existente preservado).
 - Propriedades antigas recebem categoria `superior` e não são cobradas novamente.
@@ -130,7 +132,7 @@ Conforme a última instrução, **não houve reformulação visual da HUD ou da 
 
 A aquisição foi ligada ao modal existente de construção, mantendo o mesmo estilo:
 
-- modal “Comprar Land” com duas opções: Comum (3.000) e Superior (10.000);
+- modal “Comprar Land” com duas opções: Comum (200) e Superior (10.000);
 - cada opção mostra eficiência, armazém, frutas/dia, teto de mineração e desconto;
 - o botão de posicionar fica bloqueado sem mapa Land Revo ou sem saldo;
 - o certificado não é mais exigido nem vendido no Pokémarkt;
@@ -142,7 +144,7 @@ Ainda não há tela dedicada de abastecimento de combustível, compra de fruta s
 
 Sequencialmente, em PostgreSQL/PGlite local, com as migrations 2.0 e 3.0:
 
-- Compra Superior e Comum, saldo insuficiente, limite de três propriedades e preço em Cristal Vermelho.
+- Compra Superior (10.000) e Comum (200), saldo insuficiente, limite de três propriedades e débito em Cristal Vermelho.
 - Bloqueio de raridade abaixo de Épico.
 - 6 Épicos = 12; 6 Míticos = 36; 6 Black = 150; 6 Black Plus = 157,5; 6 Ancestrais = 400 (arredondamento de coleta).
 - Eficiência Comum de 80% e teto de 320.

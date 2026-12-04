@@ -26,7 +26,10 @@ export async function createLandTestDb(includeV3 = false) {
   if (capsStart < 0 || capsEnd <= capsStart) throw new Error("Caps migration not found");
   await db.exec(caps.slice(capsStart, capsEnd));
   await db.exec(read("supabase/migrations/20261204142411_land_production_centre.sql"));
-  if (includeV3) await db.exec(read("supabase/migrations/20261205120000_land_system_3.sql"));
+  if (includeV3) {
+    await db.exec(read("supabase/migrations/20261205120000_land_system_3.sql"));
+    await db.exec(read("supabase/migrations/20261205130000_land_common_price_200.sql"));
+  }
   return db;
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

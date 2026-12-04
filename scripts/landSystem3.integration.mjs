@@ -85,6 +85,7 @@ try {
   for (const file of [
     "supabase/migrations/20261204142411_land_production_centre.sql",
     "supabase/migrations/20261205120000_land_system_3.sql",
+    "supabase/migrations/20261205130000_land_common_price_200.sql",
   ]) {
     const source = readFileSync(file, "utf8");
     try { await db.exec(source); } catch (e) {
@@ -100,8 +101,12 @@ try {
   assert.equal(result.snapshot.idle.items.cr_red, 90000);
   assert.equal(result.state.category, "superior");
   let id = result.state.land_id;
-  assert.equal((await action("", "buy", { category: "common", x: 900, y: 500 })).ok, true);
-  assert.equal((await action("", "buy", { category: "common", x: 1300, y: 500 })).ok, true);
+  const common1 = await action("", "buy", { category: "common", x: 900, y: 500 });
+  assert.equal(common1.ok, true);
+  assert.equal(Number(common1.snapshot.idle.items.cr_red), 89800, "common costs 200 red crystals");
+  const common2 = await action("", "buy", { category: "common", x: 1300, y: 500 });
+  assert.equal(common2.ok, true);
+  assert.equal(Number(common2.snapshot.idle.items.cr_red), 89600, "second common costs 200 red crystals");
   const fourth = await action("", "buy", { category: "common", x: 1700, y: 500 });
   assert.equal(fourth.reason, "land_limit");
   await setup([]);

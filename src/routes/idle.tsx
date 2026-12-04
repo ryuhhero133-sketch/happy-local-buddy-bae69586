@@ -6291,7 +6291,7 @@ const confirmName = () => {
       const inRevo = idle.currentMap === "land_revo";
       const red = Number(idle.items.cr_red ?? 0);
       const categories = [
-        { id: "common" as const, name: "Land Comum", price: 3000, efficiency: 80, capacity: 1500, fruits: 5, cap: 320, discount: 0 },
+        { id: "common" as const, name: "Land Comum", price: 200, efficiency: 80, capacity: 1500, fruits: 5, cap: 320, discount: 0 },
         { id: "superior" as const, name: "Land Superior", price: 10000, efficiency: 100, capacity: 3000, fruits: 10, cap: 400, discount: 20 },
       ];
       const selected = categories.find((c) => c.id === landBuyCategory) ?? categories[0];
