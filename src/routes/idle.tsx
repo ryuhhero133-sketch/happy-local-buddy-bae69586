@@ -101,6 +101,12 @@ import boboTransicaoGeloColisaoUrl from "@/ambiente/map/colisao/bobo_transicao_g
 import boboViridianColisaoUrl from "@/ambiente/map/colisao/bobo_viridian.jpg";
 import boboG11dsColisaoUrl from "@/ambiente/map/colisao/bobo_g11ds.jpg";
 import boboMmmmColisaoUrl from "@/ambiente/map/colisao/bobo_mmmm.jpg";
+import nissanKlowEColisaoUrl from "@/ambiente/map/colisao/nissan_klow_e.png";
+import nissanKlowNColisaoUrl from "@/ambiente/map/colisao/nissan_klow_n.png";
+import nissanKlowPantano1ColisaoUrl from "@/ambiente/map/colisao/nissan_klow_pantano_1.png";
+import nissanKlow55ColisaoUrl from "@/ambiente/map/colisao/nissan_klow_55.png";
+import nissanKlowIColisaoUrl from "@/ambiente/map/colisao/nissan_klow_i.png";
+import nissanKlowJColisaoUrl from "@/ambiente/map/colisao/nissan_klow_j.png";
 import type { LucideIcon } from "lucide-react";
 import navInicio from "@/assets/icons/nav-inicio.webp";
 import navPokemon from "@/assets/icons/nav-pokemon.webp";
@@ -7553,6 +7559,12 @@ const confirmName = () => {
       if (idle.currentMap === "bobo_viridian") ensureCollision("bobo_viridian", boboViridianColisaoUrl, cw, chh);
       if (idle.currentMap === "bobo_g11ds") ensureCollision("bobo_g11ds", boboG11dsColisaoUrl, cw, chh);
       if (idle.currentMap === "bobo_mmmm") ensureCollision("bobo_mmmm", boboMmmmColisaoUrl, cw, chh);
+      if (idle.currentMap === "nissan_klow_e") ensureCollision("nissan_klow_e", nissanKlowEColisaoUrl, cw, chh);
+      if (idle.currentMap === "nissan_klow_n") ensureCollision("nissan_klow_n", nissanKlowNColisaoUrl, cw, chh);
+      if (idle.currentMap === "nissan_klow_pantano_1") ensureCollision("nissan_klow_pantano_1", nissanKlowPantano1ColisaoUrl, cw, chh);
+      if (idle.currentMap === "nissan_klow_55") ensureCollision("nissan_klow_55", nissanKlow55ColisaoUrl, cw, chh);
+      if (idle.currentMap === "nissan_klow_i") ensureCollision("nissan_klow_i", nissanKlowIColisaoUrl, cw, chh);
+      if (idle.currentMap === "nissan_klow_j") ensureCollision("nissan_klow_j", nissanKlowJColisaoUrl, cw, chh);
     };
     return () => { cancelled = true; };
   }, [idle.currentMap]);

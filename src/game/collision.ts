@@ -77,10 +77,20 @@ const PINK_MASK_MAPS = new Set([
   "bobo_t2", "bobo_templo", "bobo_transicao", "bobo_transicao_gelo", "bobo_viridian",
   "bobo_g11ds", "bobo_mmmm",
 ]);
+// Máscaras privadas da conta Nissan Klow: magenta e preto são parede; o resto anda.
+const NISSAN_KLOW_MASK_MAPS = new Set([
+  "nissan_klow_e", "nissan_klow_n", "nissan_klow_pantano_1",
+  "nissan_klow_55", "nissan_klow_i", "nissan_klow_j",
+]);
 
 function pixelWalk(mapId: CollisionMapId, r: number, g: number, b: number, x = 0, y = 0): boolean {
   // Mapas novos: rosa = parede; qualquer outra cor = chão livre.
   if (PINK_MASK_MAPS.has(mapId)) return !(r > 165 && b > 135 && g < 145);
+  if (NISSAN_KLOW_MASK_MAPS.has(mapId)) {
+    const pink = r > 165 && b > 135 && g < 145;
+    const black = r < 35 && g < 35 && b < 35;
+    return !(pink || black);
+  }
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const l = (max + min) / 510;
@@ -386,7 +396,7 @@ async function buildGrid(mapId: CollisionMapId, src: string, w: number, h: numbe
             // Cave1: precisa de quase todos pixels escuros pra bloquear — escadas de
             // madeira têm rungs pretos misturados com chão amarelo e devem ser caminháveis.
             // Máscara rosa: exige TODOS os 4 cantos livres — parede fina não vaza.
-            const neededHits = PINK_MASK_MAPS.has(mapId) ? 4 : mapId === "palletRoute" ? 4 : mapId === "cave1" ? 3 : hasFootprintCollision(mapId) ? 5 : 2;
+            const neededHits = PINK_MASK_MAPS.has(mapId) || NISSAN_KLOW_MASK_MAPS.has(mapId) ? 4 : mapId === "palletRoute" ? 4 : mapId === "cave1" ? 3 : hasFootprintCollision(mapId) ? 5 : 2;
             walk[cy * cols + cx] = hits >= neededHits
               && (mapId !== "arv" || (redHits < 2 && pinkHits < 3 && orangeHits < 3)) ? 1 : 0;
             if (mapId === "arv" && redHits >= 1) zone[cy * cols + cx] = 3;
