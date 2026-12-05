@@ -45,8 +45,10 @@ const overrides = {
 const rows = Object.keys(base).sort().map(s => {
   const types = [...new Set([...(elems[s] ?? []), ...(dexTypes[s] ?? []), ...(overrides[s] ?? [])].filter(Boolean))];
   return { species: s, rarity: base[s].rarity, elements: types.length ? types : ["normal"], shiny: s.includes("_shiny") };
-}).filter(r => ["epic","mythic","mythic_shiny"].includes(r.rarity));
+});
 const esc = s => s.replaceAll("'", "''");
 const values = rows.map(r => ` ('${esc(r.species)}','${r.rarity}','{${r.elements.join(",")}}',${r.shiny ? "true" : "false"})`).join(",\n");
-writeFileSync("scripts/landSpeciesCatalog.generated.sql", `-- Generated from systems.tsx, synergies.ts, movesets.ts and the explicit overrides in generateLandCatalog.mjs.\ninsert into private.land_species_catalog(species,base_rarity,elements,shiny) values\n${values}\non conflict (species) do update set base_rarity=excluded.base_rarity,elements=excluded.elements,shiny=excluded.shiny;\n`, "utf8");
+// Catalog identity is independent of instance rarity: a captured rare individual
+// of a normally common species can mine gold. land_pet_class still gates work.
+writeFileSync(process.argv[2] ?? "scripts/landSpeciesCatalog.generated.sql", `-- Generated from systems.tsx, synergies.ts, movesets.ts and the explicit overrides in generateLandCatalog.mjs.\n-- Identity catalog only: eligibility is checked using the individual Pokemon.\ninsert into private.land_species_catalog(species,base_rarity,elements,shiny) values\n${values}\non conflict (species) do update set base_rarity=excluded.base_rarity,elements=excluded.elements,shiny=excluded.shiny;\n`, "utf8");
 console.log({ count: rows.length, withTypes: rows.filter(r => r.elements[0] !== "normal" || r.elements.length > 1).length });

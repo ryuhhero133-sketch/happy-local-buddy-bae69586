@@ -10,7 +10,10 @@ import { attemptStoneFusion, STONE_FUSION_META, type StoneFusionId, type StoneFu
 import { StoneFusionForge } from "@/components/quests/StoneFusionForge";
 import { LandProductionPanel } from "@/components/land-production/LandProductionPanel";
 import knowledgeFruitImg from "@/assets/icons/knowledge-fruit.svg";
-import { LAND_ERRORS, patchLandSnapshot, validLandResult, type LandAction, type LandProductionResult, type LandProductionState } from "@/game/landProduction";
+import knowledgeFruitSuperiorImg from "@/assets/icons/knowledge-fruit-superior.svg";
+import { KnowledgeFruitDialog, KnowledgeFruitBuff } from "@/components/land-production/KnowledgeFruit";
+import { isKnowledgeFruit, type KnowledgeFruitId } from "@/game/knowledgeFruit";
+import { LAND_ERRORS, patchLandSnapshot, validLandReceipt, validLandResult, type LandAction, type LandReceipt, type LandProductionState } from "@/game/landProduction";
 import { MAIN_QUEST_SEAL_DROP_CHANCE, MAIN_QUEST_SEALS, canDropMainQuestSeal, mainQuestSealForMap } from "@/game/mainQuestSeals";
 import { GameRestartPrompt } from "@/components/GameRestartPrompt";
 import { ClientUpdateGate } from "@/components/ClientUpdateGate";
@@ -2684,6 +2687,7 @@ const ITEM_COLORS: Record<string, string> = {
 };
 const ITEM_IMG: Record<string, string> = {
   knowledge_fruit: knowledgeFruitImg,
+  knowledge_fruit_superior: knowledgeFruitSuperiorImg,
   potion: potionNewImg,
   pokeball: ballPokeImg, greatball: ballGreatImg, ultraball: ballUltraImg, masterball: ballMasterImg, safariball: safariBallImg,
   slimeball: slimeBallImg, slime_pet: slimeBallImg,
@@ -5442,14 +5446,16 @@ const confirmName = () => {
   const [landBuyCategory, setLandBuyCategory] = useState<"common" | "superior">("common");
   const [landLegacyOpen, setLandLegacyOpen] = useState(false);
   const [landBusy, setLandBusy] = useState(false);
+  const [knowledgeFruitOpen, setKnowledgeFruitOpen] = useState<KnowledgeFruitId | null>(null);
   const landActionBusy = useRef(false);
   const landAccount = useRef(identity?.id); landAccount.current = identity?.id;
-  const runLandAction = async (id: string, action: LandAction, payload: Record<string, unknown> = {}): Promise<LandProductionState> => {
+  useEffect(() => { setKnowledgeFruitOpen(null); setLandPanel(null); setLandBusy(false); }, [identity?.id]);
+  const runLandTransaction = async (id: string, action: LandAction, payload: Record<string, unknown> = {}): Promise<LandReceipt> => {
     if (!cloudBlobReady || !identity?.id || isOfflineTest()) throw new Error("Conecte sua conta para consultar a produção oficial.");
     if (landActionBusy.current) throw new Error("Aguarde a confirmação da ação anterior.");
     const account = identity.id;
     landActionBusy.current = true; setLandBusy(true);
-    let confirmed: LandProductionResult | null = null;
+    let confirmed: LandReceipt | null = null;
     let checkpointSnapshot: unknown;
     try {
       const request = crypto.randomUUID();
@@ -5463,7 +5469,7 @@ const confirmName = () => {
           return { ok: false, reason: Object.keys(LAND_ERRORS).find(key => reason.includes(key)) ?? reason };
         }
         if (!data?.ok) return { ok: false, reason: data?.reason ?? "request_failed" };
-        if (!validLandResult(data) || data.server_version !== expectedVersion + 1) throw new Error("invalid_land_confirmation");
+        if (!validLandReceipt(data) || (id && !validLandResult(data)) || data.server_version !== expectedVersion + 1) throw new Error("invalid_land_confirmation");
         confirmed = data;
         return { ok: true, server_version: data.server_version, value: data.saved_at };
       }, (snapshot, _value, checkpoint) => {
@@ -5472,20 +5478,38 @@ const confirmName = () => {
         return patchLandSnapshot(snapshot, checkpoint, confirmed);
       });
       if (landAccount.current !== account) throw new Error("A conta mudou. Reabra a Land na conta atual.");
-      const response = confirmed as LandProductionResult | null;
+      const response = confirmed as LandReceipt | null;
       if (!result.ok || !response || !checkpointSnapshot) {
         throw new Error(LAND_ERRORS[result.reason ?? ""] ?? "Não foi possível confirmar a ação. Reabra a Land para consultar o resultado oficial.");
       }
       setIdle(current => {
+        if (landAccount.current !== account) return current;
         const patched = patchLandSnapshot({ idle: current, team: teamRef.current, restingBench: benchRef.current }, checkpointSnapshot, response);
         idleRef.current = patched.idle as IdleState;
         return patched.idle as IdleState;
       });
-      return response.state;
+      setTeam(current => {
+        if (landAccount.current !== account) return current;
+        const patched = patchLandSnapshot({ idle: idleRef.current, team: current, restingBench: benchRef.current }, checkpointSnapshot, response);
+        teamRef.current = patched.team;
+        return patched.team;
+      });
+      setRestingBench(current => {
+        if (landAccount.current !== account) return current;
+        const patched = patchLandSnapshot({ idle: idleRef.current, team: teamRef.current, restingBench: current }, checkpointSnapshot, response);
+        benchRef.current = patched.restingBench;
+        return patched.restingBench;
+      });
+      return response;
     } finally {
       landActionBusy.current = false;
       if (landAccount.current === account) setLandBusy(false);
     }
+  };
+  const runLandAction = async (id: string, action: LandAction, payload: Record<string, unknown> = {}): Promise<LandProductionState> => {
+    const receipt = await runLandTransaction(id, action, payload);
+    if (!receipt.state) throw new Error("A Land não retornou seu estado. Reabra para sincronizar.");
+    return receipt.state;
   };
   const [plantSlot, setPlantSlot] = useState<number | null>(null);
   useEffect(() => { setLandLegacyOpen(false); }, [landPanel?.mode === "manage" ? landPanel.id : null]);
@@ -6421,7 +6445,8 @@ const confirmName = () => {
       : [];
     if (!landLegacyOpen) return <LandProductionPanel
       key={land.id} landId={land.id} name={def.name}
-      collection={idle.collection ?? []} inventory={idle.items} portraits={GIF}
+      collection={idle.collection ?? []} inventory={idle.items} portraits={GIF} sheets={SPRITE_SHEET}
+      gold={idle.bank.gold} crystals={idle.bank.crystals} activePets={[...team, ...restingBench]}
       onClose={closePanel} onLegacy={() => setLandLegacyOpen(true)} onAction={runLandAction}
       onFeedAll={feedAllLandPets}
     />;
@@ -9292,6 +9317,7 @@ const confirmName = () => {
   const blackMiticCodeBusyRef = useRef(false);
   const landCertCodeBusyRef = useRef(false);
   const landTicketCodeBusyRef = useRef(false);
+  const redCrystalCodeBusyRef = useRef(false);
   type NevenatalinosResponse = {
     ok?: boolean;
     reason?: string;
@@ -9329,6 +9355,9 @@ const confirmName = () => {
     item_id?: string;
     item_qty?: number;
     uses_remaining?: number;
+  };
+  type RedCrystalCodeResponse = LandCertificateResponse & {
+    reward_qty?: number;
   };
   type VipGold60Response = {
     ok?: boolean;
@@ -9505,6 +9534,112 @@ const confirmName = () => {
           setCodeMsg({ kind: "err", text: error instanceof Error ? error.message : "Falha ao resgatar o ticket de Land Comum." });
         } finally {
           landTicketCodeBusyRef.current = false;
+        }
+      })();
+      return;
+    }
+
+    // Dois códigos globais de Cristais Vermelhos (200 e 12.000), de uso único.
+    // O servidor guarda só os hashes e consome o código na mesma transação do
+    // save; o cliente nunca inventa a quantidade a partir do texto digitado.
+    if (/^(CRISTAL200|CRISTAL12K)[A-Z2-9]{20}$/.test(raw)) {
+      if (redCrystalCodeBusyRef.current) return;
+      if (!cloudBlobReady) {
+        setCodeMsg({ kind: "err", text: "Aguarde o save da nuvem carregar antes de resgatar." });
+        return;
+      }
+      redCrystalCodeBusyRef.current = true;
+      setCodeMsg({ kind: "ok", text: "Validando os Cristais Vermelhos no servidor…" });
+      void (async () => {
+        try {
+          let confirmed: RedCrystalCodeResponse | null = null;
+          let checkpointIdle: IdleState | null = null;
+          let confirmedSavedAt = 0;
+          const expectedReward = raw.startsWith("CRISTAL200") ? 200 : 12_000;
+          const result = await runCheckpointMutation(
+            buildFullBlob(),
+            async (expectedVersion) => {
+              const { data, error } = await (supabase as any).rpc("redeem_red_crystal_code", {
+                p_code: raw,
+                p_expected_version: expectedVersion,
+              });
+              if (error) return { ok: false, reason: error.message };
+              const response = data as RedCrystalCodeResponse | null;
+              if (response?.ok !== true) return { ok: false, reason: response?.reason ?? "mutation_failed" };
+              const itemQty = redCrystalCashAmount(response.item_qty);
+              if (response.server_version !== expectedVersion + 1
+                || response.item_id !== "cr_red"
+                || itemQty === null
+                || Number(response.reward_qty) !== expectedReward
+                || typeof response.uses_remaining !== "number") {
+                throw new Error("red_crystal_invalid_server_response");
+              }
+              confirmed = response;
+              confirmedSavedAt = Number(response.saved_at) || 0;
+              return { ok: true, server_version: response.server_version, value: itemQty };
+            },
+            (snapshot, _value, checkpoint) => {
+              if (!confirmed) throw new Error("red_crystal_confirmation_missing");
+              checkpointIdle = (checkpoint as { idle?: IdleState }).idle ?? null;
+              const patched = patchServerItemsSnapshot(
+                snapshot,
+                { cr_red: confirmed.item_qty ?? 0 },
+                checkpoint,
+                ["cr_red"],
+                confirmedSavedAt,
+                "red_crystal",
+              ) as { idle: IdleState };
+              return {
+                ...patched,
+                idle: {
+                  ...patched.idle,
+                  redeemedCodes: { ...(patched.idle.redeemedCodes ?? {}), [raw]: true },
+                },
+              };
+            },
+          );
+          const confirmedReward = confirmed as RedCrystalCodeResponse | null;
+          const confirmedCheckpoint = checkpointIdle as IdleState | null;
+          if (!result.ok || !confirmedReward || !confirmedCheckpoint) {
+            const messages: Record<string, string> = {
+              invalid_or_used: "Código de Cristais Vermelhos inválido ou já utilizado por outra conta.",
+              inventory_cap: "Sua mochila atingiu o limite de Cristais Vermelhos.",
+              stale: "Seu save mudou em outra aba. Recarregue antes de tentar novamente.",
+              save_conflict: "Seu save mudou em outra aba. Recarregue antes de tentar novamente.",
+              save_unavailable: "O save não está pronto. Aguarde carregar e tente novamente.",
+              checkpoint_unavailable: "Não foi possível confirmar o save. Recarregue e tente novamente.",
+              confirmation_unknown: "Não foi possível confirmar o resgate. Recarregue antes de repetir.",
+              unauthenticated: "Entre em sua conta para resgatar este código.",
+              save_incomplete: "Seu save na nuvem está incompleto. Jogue um pouco e tente novamente.",
+            };
+            throw new Error(messages[result.reason ?? ""] ?? "Não foi possível resgatar os Cristais Vermelhos. Tente novamente.");
+          }
+          setIdle((current) => {
+            const patched = patchServerItemsSnapshot(
+              { idle: current },
+              { cr_red: confirmedReward.item_qty ?? 0 },
+              { idle: confirmedCheckpoint },
+              ["cr_red"],
+              confirmedSavedAt,
+              "red_crystal",
+            ) as { idle: IdleState };
+            const next = {
+              ...patched.idle,
+              redeemedCodes: { ...(patched.idle.redeemedCodes ?? {}), [raw]: true },
+            };
+            idleRef.current = next;
+            saveIdle(next);
+            return next;
+          });
+          setCodeInput("");
+          const amount = Number(confirmedReward.reward_qty ?? expectedReward);
+          const message = `💎 ${amount.toLocaleString("pt-BR")} Cristais Vermelhos entregues! Código único consumido no servidor.`;
+          setCodeMsg({ kind: "ok", text: message });
+          pushChat(message, "cap");
+        } catch (error) {
+          setCodeMsg({ kind: "err", text: error instanceof Error ? error.message : "Falha ao resgatar os Cristais Vermelhos." });
+        } finally {
+          redCrystalCodeBusyRef.current = false;
         }
       })();
       return;
@@ -16809,6 +16944,10 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
     const have = (idle.items[id] ?? 0);
     if (have <= 0) { pushChat(`Você não tem ${id}.`, "info"); return; }
     const useQty = Math.max(1, Math.min(qty, have));
+    if (isKnowledgeFruit(id)) {
+      setKnowledgeFruitOpen(id);
+      return;
+    }
     const food = TRAINER_FOOD_VALUES[id];
 
     // Alimentos restauram recursos do TREINADOR, não do líder. Portanto eles
@@ -25998,7 +26137,11 @@ A sucata afundou com o casco.
                   })}
                   {/* Chuva: usa o clima pixel-RPG do jogo (wx-rain-*) */}
 
-                  {shipTier && !shipSunk && shipHp > 0 && shipFuel > 0 && (
+                  {shipTier && !shipSunk && shipHp > 0 && shipFuel > 0 && (<>
+                    <div style={{ position: "absolute", left: renderTrainerX, top: renderTrainerY, width: 128, height: 128,
+                      transform: "translate(-50%,-50%)", zIndex: Math.round(trainerPos.y) + 2, pointerEvents: "none" }}>
+                      <KnowledgeFruitBuff value={idle.buffs} now={now} />
+                    </div>
                     <div
                       style={{
                         position: "absolute",
@@ -26021,7 +26164,7 @@ A sucata afundou com o casco.
                         }}
                       />
                     </div>
-                  )}
+                  </>)}
                 </>
               );
             })()}
@@ -26054,6 +26197,7 @@ A sucata afundou com o casco.
               zIndex: Math.round(trainerPos.y),
               willChange: "left, top",
             }}>
+              <KnowledgeFruitBuff value={idle.buffs} now={now} />
               {/* Nickname acima da cabeça */}
               {identity?.name && (
                 <div style={{
@@ -26449,6 +26593,7 @@ A sucata afundou com o casco.
                   opacity: fainted ? 0.5 : 1,
                   zIndex: Math.round(leaderY),
                 }}>
+                  <KnowledgeFruitBuff value={leader} now={now} />
                   {pvpFainted && <span aria-label="Pokémon derrotado" style={{ position: "absolute", left: 11, top: 8, fontSize: 34, zIndex: 20, filter: "drop-shadow(0 2px 3px #000)" }}>💀</span>}
                     {(isBMP || isAncestral) && (
                      <div style={{ pointerEvents: "none" }}>
@@ -29757,6 +29902,12 @@ onClick={(e) => {
       )}
       {/* ===== Painel das Lands (construir/gerenciar + barra de confirmação) ===== */}
       {renderLandPanel()}
+      {knowledgeFruitOpen && <KnowledgeFruitDialog
+        initialFruit={knowledgeFruitOpen} inventory={idle.items} gold={idle.bank.gold} disabled={landBusy}
+        pets={[...team, ...restingBench, ...(idle.collection ?? [])]}
+        onClose={() => setKnowledgeFruitOpen(null)}
+        onAction={async (action, payload) => { await runLandTransaction("", action, payload); }}
+      />}
       {stoneForgeOpen && createPortal(
         <div className="sf-modal-backdrop" role="presentation"
           onClick={(event) => { if (event.target === event.currentTarget) setStoneForgeOpen(false); }}>
@@ -34382,7 +34533,8 @@ function TabOverlay({
 
       {tab === "mochila" && (() => {
         const NAMES: Record<string, string> = {
-          knowledge_fruit: "Fruta do Conhecimento",
+          knowledge_fruit: "Fruta do Conhecimento · +20% XP",
+          knowledge_fruit_superior: "Fruta do Conhecimento Superior · +30% XP",
           potion: "Poção", pokeball: "Pokébola", greatball: "Great Ball", ultraball: "Ultra Ball", masterball: "Master Ball",
           slimeball: "Pokébola Slime", slime_pet: "Slime",
           book_atk: "Livro Ataque", book_def: "Livro Defesa", book_exp: "Livro EXP",
@@ -34440,7 +34592,8 @@ function TabOverlay({
           cr_green: "Cristal Verde 🟢", cr_purple: "Cristal Roxo 🟣",
         };
         const ITEM_DESC: Record<string, string> = {
-          knowledge_fruit: "Produzida exclusivamente na Land. Use na Central de Produção para conceder XP ao treinador ou a um Pokémon da Coleção, com validação do servidor.",
+          knowledge_fruit: "Buff de +20% XP de aventura por 1 hora no treinador ou Pokémon escolhido. Não dá XP instantâneo, não alimenta e não acumula. Negociável no Mercado. Fusão: 3 comuns + 5.000 ouro = 1 Superior.",
+          knowledge_fruit_superior: "Buff de +30% XP de aventura por 1 hora. Produzida por agricultores Shiny ou pela fusão. Escolha treinador ou Pokémon. Não acumula. Pode vender no Mercado.",
            egg_anc_selado: "Ovo Selado Ancestral — escolha UM pokémon na aba ANCESTRAL do Professor para selar. Libera em 3 DIAS (ou já, com 300 Esferas). Nasce com 13 traits DOURADOS.",
            egg_anc_plus: "Ovo Ancestral Plus — mesmo fluxo do Selado, com 13 traits DOURADOS.",
            egg_anc_luck: "Ovo Ancestral Luck — mesmo fluxo do Selado, com 13 traits DOURADOS.",
@@ -34601,6 +34754,7 @@ function TabOverlay({
 
         // Only IDs with actual useItem effects; upgrade books/ancestral eggs belong to other systems.
         const directUse = new Set([
+          "knowledge_fruit", "knowledge_fruit_superior",
            "potion", "berry", "revive", "antidoto", "rare_candy", "premium_box", "bau_esmeralda", "stone_pack_all", "chest_amulet", "nevezinha_doll",
            "book_vip", "book_vip_30", "book_vip_60", "book_vip_gold_30", "book_atk", "book_def", "book_exp", "book_exp_big", "book_exp_max",
            "egg_sprigatito", "egg_common", "egg_rare", "egg_epic", "egg_mystic", "egg_aura", "egg_charizard", "egg_charizard_epic", "egg_gengar_epic", "egg_lugia", "egg_dragonite", "egg_mew_7", "egg_lucario_7", "egg_ditto_shiny_1", ...(import.meta.env.DEV ? ["egg_pinsir", "egg_venusaur_shiny"] : []),

@@ -22,6 +22,8 @@ export const MARKET_CURRENCIES: Record<MarketCurrency, { label: string; symbol: 
 };
 // Mesma lista explícita do RPC. Moedas e contadores internos não são mercadorias.
 export const MARKET_ITEM_NAMES: Record<string, string> = {
+  knowledge_fruit: "Fruta do Conhecimento · XP +20% / 1h",
+  knowledge_fruit_superior: "Fruta do Conhecimento Superior · XP +30% / 1h",
   pokeball: "Pokébola", greatball: "Great Ball", ultraball: "Ultra Ball", masterball: "Master Ball",
   safariball: "Safari Ball", slimeball: "Pokébola Slime", slime_pet: "Slime",
   potion: "Poção", revive: "Revive", berry: "Baga", key: "Chave", chest_amulet: "Amuleto do Baú",

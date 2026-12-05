@@ -1,18 +1,18 @@
 // Local QA only. Calls the real migration in an in-memory PostgreSQL engine.
 // No Supabase credentials, production accounts or fabricated reward handlers.
 import { createServer } from "node:http";
-import { createLandTestDb } from "./landProduction.integration.mjs";
-const db = await createLandTestDb(true);
+import { createLandLiveTestDb } from "./landLiveDb.mjs";
+const db = await createLandLiveTestDb();
 const uid = "11111111-2222-4333-8444-555555555555";
 await db.query("select set_config('request.jwt.claim.sub',$1,false)", [uid]);
 await db.query("insert into auth.users values($1)", [uid]);
 const pets = [
   { species: "gengar", rarity: "mythic_shiny", event: "black_mitic:reward_egg:gengar" },
   { species: "gengar", rarity: "mythic_shiny", event: "black_mitic_plus:fire" },
-  { species: "arcanine", rarity: "epic" },
-  { species: "mew", rarity: "mythic" },
+  { species: "onix", rarity: "rare" },
+  { species: "feraligatr", rarity: "epic" },
   { species: "mewtwo_ancestral", rarity: "mythic_shiny", event: "ancestral" },
-  { species: "gengar", rarity: "epic" },
+  { species: "venusaur_shiny", rarity: "epic" },
 ].map((entry, i) => ({
   ...entry, uid: `preview-${i}`, level: 20, xp: 0, capturedAt: Date.now(), traits: [], fome: 100, lealdade: 100,
 }));
@@ -33,15 +33,21 @@ async function action(id, kind, payload = {}, expectedVersion) {
 let result = await action("", "buy", { category: "superior", x: 500, y: 500 });
 const id = result.state.land_id;
 await db.query("update private.land_properties set level=3,property=property||'{\"level\":3,\"status\":\"ready\",\"readyAt\":1}' where user_id=$1", [uid]);
-for (const [slot, activity] of ["mining", "mining", "mining", "mining", "training", "cultivation"].entries()) {
+for (const [slot, activity] of ["mining", "mining", "mining", "irrigation", "training", "cultivation"].entries()) {
   await action(id, "assign", { uid: pets[slot].uid, slot, activity });
 }
 await action(id, "supply", { gold: 100000, crystals: 1000 });
+await db.exec(`begin;
+  insert into private.land_write_permits values('${uid}',txid_current());
+  update public.game_saves set data=jsonb_set(data,'{idle,items}',data#>'{idle,items}'||'{"knowledge_fruit":8,"knowledge_fruit_superior":2}') where user_id='${uid}';
+  delete from private.land_write_permits where user_id='${uid}';
+commit;`);
 await action(id, "deposit", { ball: "pokeball", qty: 30 });
 await action(id, "capture", { enabled: true, minRarity: "common", targets: [], priority: ["pokeball"] });
 await action(id, "start");
 await db.query("update private.land_properties set cycle_started_at=now()-interval '10 hours',cycle_ends_at=now()-interval '6 hours' where user_id=$1", [uid]);
 await action(id, "status");
+await db.query("update private.land_properties set cycle_started_at=now()-interval '3 hours',cycle_ends_at=now()+interval '1 hour' where user_id=$1", [uid]);
 let queue = Promise.resolve();
 const server = createServer((req, res) => {
   if (!req.url.startsWith("/__land-test")) { res.writeHead(404); res.end(); return; }

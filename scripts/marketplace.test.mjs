@@ -56,6 +56,9 @@ test("catálogo de itens do cliente coincide com a lista explícita do servidor 
   const sql = read("supabase/migrations/20261125111543_public_pokemon_marketplace.sql");
   const list = sql.slice(sql.indexOf("create function private.market_item_ids"), sql.indexOf("revoke all on function private.market_item_ids"));
   const server = [...list.matchAll(/'([a-z0-9_]+)'/g)].map(match => match[1]);
+  const live = read("supabase/migrations/20261205190000_land_live_fruits_and_supplies.sql");
+  const extension = live.slice(live.indexOf("execute replace(code,'select array['"), live.indexOf("foreach fn in array"));
+  server.push(...[...extension.matchAll(/''([a-z0-9_]+)''/g)].map(match => match[1]));
   assert.deepEqual(Object.keys(market.MARKET_ITEM_NAMES).sort(), server.sort());
   assert.ok(!market.MARKET_ITEM_NAMES.safira_verde);
   assert.ok(!market.MARKET_ITEM_NAMES.cristal_vermelho);

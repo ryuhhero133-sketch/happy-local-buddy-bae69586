@@ -18,7 +18,9 @@ const execFile = async file => {
 try {
   await db.exec(`
     create schema auth; create schema private;
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role;
+    create table public.profiles(id uuid primary key,username text);
+    create table public.ranked_leaderboard(id int); create table public.ranked_seasons(id int);
     create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb, raw_app_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as
       $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
@@ -39,6 +41,9 @@ try {
       code text not null, uses integer not null default 0, primary key(user_id, code));
   `);
   for (const file of [
+    "supabase/migrations/20261121170000_secure_marketplace_and_global_ranking.sql",
+    "supabase/migrations/20261125111543_public_pokemon_marketplace.sql",
+    "supabase/migrations/20261202112635_market_red_crystal_currency.sql",
     "supabase/migrations/20261129114215_offline_farm_claim_guard.sql",
     "supabase/migrations/20261129160000_offline_farm_gold.sql",
     "supabase/migrations/20261129114218_black_mitic_lab_shop.sql",
@@ -52,7 +57,12 @@ try {
     "supabase/migrations/20261205120000_land_system_3.sql",
     "supabase/migrations/20261205130000_land_common_price_200.sql",
     "supabase/migrations/20261205150000_land_assign_and_feed.sql",
+    "supabase/migrations/20261205160000_land_common_ticket.sql",
+    "supabase/migrations/20261205190000_land_live_fruits_and_supplies.sql",
+    "supabase/migrations/20261205200000_land_species_identity_catalog.sql",
+    "supabase/migrations/20261205210000_red_crystal_reward_codes.sql",
   ]) await execFile(file);
+  // The reward-code RPC is additive; keep the existing SQL suites running with it.
   for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql", "scripts/rewardCodeBlackMitic4.integration.sql", "scripts/shinyMainQuest.integration.sql"]) {
     const result = await execFile(file);
     console.log(file, result.flatMap((entry) => entry.rows).filter(Boolean));

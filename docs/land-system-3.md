@@ -1,6 +1,47 @@
-# LAND SYSTEM 3.0 — relatório de implementação
+# LAND SYSTEM 3.0 — produção ao vivo
 
-## Estado
+## Atualização de 05/12/2026
+
+Ampliação da Central existente, sem resetar saves, propriedades, Pokémon ou estoques:
+
+- **Produção ao vivo**, **Como funciona** (segunda aba) e **Loja e suprimentos**.
+- GIFs existentes e sprites 4×4 animados, efeitos aquáticos, mineração de ouro/cristais, barras de tempo e previsões separadas do saldo já confirmado.
+- Estoque de combustível, custo de cada trabalhador e motivo de descanso/pausa visíveis. A Central continua acessível pelo botão Minha Land em qualquer mapa.
+- Raros aceitos **somente na mineração de ouro ou descanso**, sem cristais, loot raro ou suporte elemental. Base: 400 ouro/dia na Superior ou 320 na Comum, em quatro ciclos, antes de eventos; custo-base 100 ouro/dia, com desconto da categoria aplicável.
+- Catálogo de identidade ampliado para 300 espécies; a raridade elegível é a do indivíduo, não a raridade típica da espécie.
+- **Fruta comum +20% XP / 1h** e **Superior +30% XP / 1h**, sem XP instantâneo. Aplicação pela mochila ou Central ao treinador, time, descanso ou Coleção. A fruta não alimenta e não acumula no mesmo alvo.
+- Ícone brilhante e tempo restante sobre o treinador (inclusive barco) ou Pokémon líder; o efeito acompanha o indivíduo em trocas de equipe, sem apagar XP de batalhas durante a confirmação.
+- Fusão confirmada de **3 comuns + 5.000 ouro → 1 Superior**. Agricultores Shiny Épicos ou superiores podem produzir Superior; agricultores normais não herdam essa chance.
+- Ambas as frutas negociáveis no Mercado existente, com custódia, compra e cancelamento protegidos pelo guard de inventário. Não foi criado um mercado paralelo.
+- Dois **códigos globais de Cristais Vermelhos**, de uso único: um entrega **200** e outro **12.000** `cr_red`. O repositório guarda somente os hashes; o resgate é atômico, grava `redeemedCodes` e não permite repetição nem recompensa parcial.
+- Loja: **Ferramentas 2.000**, **Ração 5.000**, **Manutenção 10.000 ouro**. São pacotes do mesmo estoque operacional, não multiplicadores adicionais nem itens negociáveis. Só debitam após confirmação e são consumidos nos custos dos ciclos.
+- **Removida a reserva automática de 20.000 ouro / 200 cristais ao ativar.** Cristais normais são depositados explicitamente; suprimentos existentes continuam na propriedade. Sem combustível, o trabalhador descansa até um próximo ciclo abastecido.
+- Captura automática com checklist, botão de configuração rápida, estoque de bolas e catálogo visual dos visitantes.
+
+### Arquivos e validação desta atualização
+
+- `20261205190000_land_live_fruits_and_supplies.sql`: ampliação do motor/RPC/guard/mercado, sem alteração dos saves existentes.
+- `20261205200000_land_species_identity_catalog.sql`: catálogo gerado, sem apagar espécies antigas.
+- `20261205210000_red_crystal_reward_codes.sql`: dois códigos globais single-use de 200/12.000 Cristais Vermelhos, com apenas hashes versionados.
+- `scripts/landLive.integration.mjs`: PostgreSQL/PGlite descartável com as migrations reais; testa Raro, loja, custo explícito, Shiny, buffs, expiração, fusão, custódia e permissões.
+- `scripts/landLive.test.mjs`: contratos, receita de fusão, buffs e merge concorrente.
+- `scripts/landLiveDb.mjs`, `scripts/landProduction.preview.mjs`: preview isolado, sem credenciais nem contas reais.
+
+Validação final:
+
+- As três migrations foram aplicadas no Supabase `REVO EMERALD BLESSED`, com versões alinhadas aos arquivos locais. Permaneceram **22 propriedades e 13 trabalhadores**; o catálogo passou de 141 para 300 espécies.
+- Smoke test remoto executou a RPC oficial em subtransação revertida e verificou que save, propriedades e trabalhadores permaneceram idênticos. Nenhuma fruta/suprimento de jogador foi consumido no teste.
+- Os dois códigos de Cristal Vermelho foram aplicados com **0 usos**: 200 e 12.000. Um smoke test transacional sintético verificou os dois valores e o rollback, sem consumir os códigos reais.
+- **26 testes focados passaram**, incluindo Land, merge de save, códigos de cristal, Rotas Continental, níveis, colisão e chegada no mato.
+- `landLive.integration.mjs` passou; regressões SQL de Farm Offline, Black Mitic Lab, BLACKMITIC4 e Main Quest passaram com esta atualização carregada.
+- `npm run build` passou. Comparação TypeScript com `HEAD`: **202 diagnósticos antes/depois, nenhum novo**.
+- Há falhas anteriores fora desta mudança: teste da grade da mochila espera 24 itens, mas a configuração atual usa 30; allowlist de Mercado já difere para `carta_montaria_30`; testes antigos de mapas privados ainda esperam o bloqueio que a publicação das Rotas Continental removeu. Não foram alteradas regras do jogo para satisfazer essas expectativas antigas.
+- Advisors com cobertura completa de segurança, desempenho e saúde. O novo RPC autenticado soma **1 aviso esperado** de função `SECURITY DEFINER` pública (86 no total), o mesmo padrão dos RPCs existentes; o `anon` continua sem permissão. Também permanecem [RLS initplan](https://supabase.com/docs/guides/database/database-linter?lint=0003_auth_rls_initplan), [índice duplicado](https://supabase.com/docs/guides/database/database-linter?lint=0009_duplicate_index) e [proteção de senhas vazadas](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+- A interface nova ainda requer **Publicar/Publish no Lovable** e recarregamento dos clientes. O backend já está atualizado.
+
+Os testes de versões anteriores abaixo descrevem a implantação 3.0 original. As regras desta atualização prevalecem sobre os percentuais e a ponte de abastecimento antigos.
+
+## Histórico da implantação 3.0
 
 Implementação sobre a Central existente. A HUD e o desenho visual do painel foram preservados conforme a última orientação.
 
@@ -45,7 +86,7 @@ O servidor classifica o indivíduo pelo save real, não pelo payload:
 - Black Mítico Plus: eventos `black_mitic_plus:*`, `*:plus`, `governante` ou `brilhant`.
 - Ancestral: evento `ancestral` ou registro ancestral com 13 traits e espécie do catálogo.
 
-Comuns, incomuns, raros e espécies sem catálogo são rejeitados. Trabalhadores legados inelegíveis foram movidos para o resgate seguro, mantendo XP, fome, lealdade, energia e traits.
+Comuns, incomuns e espécies sem catálogo são rejeitados. Raros agora são aceitos apenas para ouro/descanso. Trabalhadores legados inelegíveis foram movidos para o resgate seguro, mantendo XP, fome, lealdade, energia e traits.
 
 ### Ciclo e limites
 
@@ -61,6 +102,7 @@ Base diária por trabalhador na Land Superior, dividida em quatro ciclos:
 
 | Classe | Cristal Vermelho | Ouro | Cristal normal | Custo ouro/dia | Custo cristal normal/dia | Chance rara |
 |---|---:|---:|---:|---:|---:|---:|
+| Raro | 0 | 400 | 0 | 100 | 0 | 0% |
 | Épico | 2 | 200 | 4 | 500 | 8 | 2% |
 | Mítico | 6 | 400 | 8 | 1.000 | 15 | 4% |
 | Black | 16 | 800 | 12 | 2.000 | 25 | 8% |
@@ -81,7 +123,7 @@ Base diária por trabalhador na Land Superior, dividida em quatro ciclos:
 - Custos por ciclo: mineração pela classe, agricultura 300, irrigação 200, defesa 200, treinamento 500 de ouro; Superior aplica 20% de desconto.
 - Sem combustível, a atividade não começa e não cobra energia. O trabalhador descansa.
 - O abastecimento explícito existe via ação `supply`.
-- **Ponte de compatibilidade:** como a HUD atual não tem uma tela de combustível e foi solicitado não alterar a interface, ao apertar **Ativar produção** o servidor reserva até 20.000 de ouro e 200 cristais normais do Banco para o estoque da Land. É consumo real, não presente; o restante continua exigindo `supply`. Essa é uma decisão temporária que deve ser revista quando a tela de abastecimento for adicionada.
+- A antiga ponte de compatibilidade de reserva automática foi removida. Loja e depósito são explícitos; ativar a produção não debita o Banco.
 
 ### Agricultura
 
@@ -89,15 +131,15 @@ Base diária por trabalhador na Land Superior, dividida em quatro ciclos:
 - Oito pontos de referência; cada agricultor ativo gera um ponto com bônus de crescimento.
 - Bônus combinados: Água 15%/Shiny 25%, Inseto 10%, chuva 15%; limite 45%.
 - Planta: +10% de eficiência agrícola.
-- Shiny Planta: chance de Fruta do Conhecimento Superior de 15% sem água, 20% com água normal, 25% com água Shiny. A fruta superior substitui a normal, não duplica.
+- Agricultor Shiny Épico ou superior: chance de Fruta do Conhecimento Superior de 15% sem água, 20% com água normal, 25% com água Shiny. A fruta superior substitui a normal, não duplica.
 - Teto diário inclui frutas normais + superiores.
 - O sorteio não reinicia por refresh, troca de equipe ou dispositivo.
 
 ### Frutas
 
-- `knowledge_fruit`: efeito de +10% XP por 60 minutos.
-- `knowledge_fruit_superior`: +20% XP por 60 minutos.
-- Aplicação ao treinador ou a um Pokémon da Coleção.
+- `knowledge_fruit`: efeito de +20% XP por 60 minutos.
+- `knowledge_fruit_superior`: +30% XP por 60 minutos.
+- Aplicação ao treinador ou a um Pokémon do time, descanso ou Coleção.
 - Servidor recusa aplicar outra fruta enquanto a anterior estiver ativa.
 - Efeito não altera XP passivo da Land; no cliente, multiplica XP de aventura do treinador e do pet.
 - O antigo ganho instantâneo de XP foi removido.
@@ -122,7 +164,7 @@ Base diária por trabalhador na Land Superior, dividida em quatro ciclos:
 
 ## Interface
 
-Conforme a última instrução, **não houve reformulação visual da HUD ou da Central**. O painel atual continua com o desenho anterior; foram apenas ajustadas compatibilidades de dados para exibir:
+Na implantação original, o desenho da Central foi preservado. A atualização de produção ao vivo mantém esse estilo e acrescenta abas, animações e detalhamento. Os controles anteriores continuam disponíveis:
 
 - cristal vermelho no card “Cristais” do armazém;
 - frutas normais + superiores no card “Frutas”;
@@ -140,7 +182,7 @@ A aquisição foi ligada ao modal existente de construção, mantendo o mesmo es
 - o certificado não é mais exigido nem vendido no Pokémarkt;
 - sem Land, o modal mostra o aviso de **modo demonstração** e permite visualizar as categorias e comprar, mas não inicia atividades.
 
-Ainda não há tela dedicada de abastecimento de combustível, compra de fruta superior ou detalhamento de sinergia; esses controles permanecem via servidor/estado e a reserva automática de combustível continua ativa como ponte.
+A nova aba Loja e suprimentos substitui a ponte automática de combustível. As duas frutas têm uso/fusão pela mochila e pela Central e negociação no Mercado.
 
 ## Testes executados
 
@@ -174,14 +216,15 @@ $env:PGLITE_MODULE="C:/caminho/temporario/node_modules/@electric-sql/pglite/dist
 node scripts/landSystem3.integration.mjs
 node scripts/landSystem3Edge.integration.mjs
 node scripts/landSystem3Migration.integration.mjs
+node scripts/landLive.integration.mjs
 node scripts/gameSql.integration.mjs
-node --test scripts/landProduction.test.mjs scripts/landCheckpointSync.test.mjs scripts/gameRestart-save.test.mjs scripts/landCertificate.test.mjs scripts/hud-personalization.test.mjs
+node --test scripts/landLive.test.mjs scripts/landProduction.test.mjs scripts/landCheckpointSync.test.mjs scripts/gameRestart-save.test.mjs scripts/landCertificate.test.mjs scripts/hud-personalization.test.mjs
 ```
 
 ## Riscos econômicos e pendências
 
-1. **Interface parcial.** Compra por categoria e demonstração sem Land já estão no modal existente. Combustível, fruta superior e alguns indicadores de sinergia ainda não têm tela dedicada; o abastecimento explícito continua disponível pela API e a reserva automática cobre o primeiro ciclo.
-2. **Ponte de combustível automática.** A reserva inicial de 20.000/200 ao ativar é uma solução de compatibilidade, não a regra ideal de depósito manual. Deve ser removida quando houver UI de abastecimento.
+1. **Saldos e previsões.** Barras animadas não distribuem materiais por segundo. Os ganhos só são confirmados no fechamento do ciclo e coletados pela API.
+2. **Abastecimento.** Comprar/depositar durante um ciclo não o reinicia. Trabalhadores sem combustível nesse ciclo descansam e tentam novamente no próximo.
 3. **Armazém.** Ouro e cristal normal são armazenados para coleta, mas não contam no limite de unidades de alto valor (cristal vermelho, frutas e loot). Isso evita que 6 mineradores parem por causa do ouro, mas não é uma interpretação literal de “todas as unidades”.
 4. **Itens raros.** Não existe item de “semente” no catálogo atual; foram usados stones, minérios/cristal prismático e bolas existentes. Nenhum item novo foi inventado.
 5. **Atratividade voadora.** O bônus é registrado, mas a geração de visitantes ainda usa a atratividade base da tabela antiga.

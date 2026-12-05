@@ -1,18 +1,24 @@
 // Presentation contract only. Production, RNG, locks and rewards live in SQL.
-export const LAND_ACTIVITIES = ["mining", "training", "cultivation", "defense", "rest"] as const;
+export const LAND_ACTIVITIES = ["mining", "training", "cultivation", "irrigation", "defense", "rest"] as const;
 export type LandActivity = typeof LAND_ACTIVITIES[number];
 export const LAND_ACTIVITY_NAMES: Record<LandActivity, string> = {
-  mining: "Mineração de cristais", training: "Treinamento e XP",
-  cultivation: "Fruta do Conhecimento", defense: "Proteção da propriedade", rest: "Descanso",
+  mining: "Mineração de recursos", training: "Treinamento e XP",
+  cultivation: "Fruta do Conhecimento", irrigation: "Irrigação e suporte", defense: "Proteção da propriedade", rest: "Descanso",
 };
 export type LandPet = {
   uid: string; species: string; level: number; rarity: string; xp?: number;
-  capturedAt?: number; [key: string]: unknown;
+  capturedAt?: number; event?: string; traits?: unknown[];
+  fome?: number; lealdade?: number; needFeeding?: boolean;
+  fruitXpMult?: number; fruitXpUntil?: number;
 };
 export type LandWorker = {
   pet_uid: string; slot: number; pet: LandPet; energy: number;
   activity: LandActivity; next_activity: LandActivity | null; injured: boolean;
-  work: { activity?: LandActivity; efficiency?: number; crystals?: number; knowledge_fruit?: number; xp?: number; energyBefore?: number; restReason?: string };
+  pet_class?: string; pet_elements?: string[]; pet_shiny?: boolean;
+  work: { activity?: LandActivity; efficiency?: number; red?: number; gold?: number; normalCrystals?: number;
+    crystals?: number; knowledge_fruit?: number; xp?: number; points?: number; superiorChance?: number;
+    trainingLevels?: number; costGold?: number; costCrystals?: number; requiredGold?: number; requiredCrystals?: number;
+    energyBefore?: number; restReason?: string };
 };
 export type LandVisitor = {
   species: string; level: number; rarity: string; at: string;
@@ -21,6 +27,7 @@ export type LandVisitor = {
 };
 export type LandReport = {
   cycle: number; endedAt: string; crystals: number; fruit: number; xp: number;
+  gold?: number; normalCrystals?: number; normalFruit?: number; superiorFruit?: number;
   visitors: LandVisitor[]; events: { kind: string; text: string }[];
   integrity: number; defended: boolean; storageFull: boolean;
 };
@@ -29,12 +36,14 @@ export type LandRules = {
   cycle_seconds: number; energy_cost: number; rest_gain: number; ball_capacity: number;
   rescue_capacity: number; allowed_balls: string[]; knowledge_pet_xp: number; knowledge_trainer_xp: number;
   attractiveness: number; category?: "common" | "superior"; efficiency?: number; fruit_cap?: number; mining_cap?: number;
+  cost_reduction?: number; fuel_gold_cap?: number; fuel_crystal_cap?: number;
 };
 export type LandCaptureConfig = { enabled: boolean; minRarity: string; targets: string[]; priority: string[] };
 export type LandProductionState = {
   land_id: string; level: number; enabled: boolean; biome: string; property: { id: string; status: string; [key: string]: unknown };
   cycle_started_at: string | null; cycle_ends_at: string | null; last_processed_at: string;
   cycle_number: number; storage: Record<string, number>; ball_stock: Record<string, number>;
+  fuel?: { gold?: number; crystals?: number };
   capture_config: LandCaptureConfig; integrity: number; rules: LandRules;
   workers: LandWorker[]; history: LandReport[]; rescue: LandPet[];
   team_plan: { slot: number; pet_uid: string | null; pet: LandPet | null; activity: LandActivity }[];
@@ -42,21 +51,26 @@ export type LandProductionState = {
   visitors: { species: string; rarity: string; level: number; weight: number; min_land: number }[];
 };
 export type LandAction = "status" | "create" | "ticket" | "assign" | "release" | "plan" | "start" | "stop" |
-  "capture" | "deposit" | "withdraw_balls" | "collect" | "fruit" | "evolve" | "plant" | "harvest_start" | "harvest" | "plan_team" | "cancel_team" | "feed";
+  "capture" | "deposit" | "withdraw_balls" | "collect" | "fruit" | "fuse" | "shop" | "supply" | "evolve" | "plant" | "harvest_start" | "harvest" | "plan_team" | "cancel_team" | "feed";
 type Snapshot = {
   idle: { items: Record<string, number>; bank: { crystals: number; [key: string]: unknown };
     lands?: unknown[]; collection?: LandPet[]; trainerLevel?: number; trainerXp?: number;
     buffs?: Record<string, unknown>; savedAt?: number; [key: string]: unknown };
   team?: LandPet[]; restingBench?: LandPet[]; savedAt?: number;
 };
-export type LandProductionResult = {
+export type LandReceipt = {
   ok: boolean; reason?: string; server_version: number; saved_at: number;
-  snapshot: Snapshot; state: LandProductionState;
+  snapshot: Snapshot; state: LandProductionState | null;
 };
+export type LandProductionResult = LandReceipt & { state: LandProductionState };
+export function validLandReceipt(value: unknown): value is LandReceipt {
+  const r = value as LandReceipt;
+  return !!r && r.ok === true && Number.isSafeInteger(r.server_version) && Number.isFinite(r.saved_at)
+    && !!r.snapshot?.idle?.items && Array.isArray(r.snapshot?.idle?.lands);
+}
 export function validLandResult(value: unknown): value is LandProductionResult {
   const r = value as LandProductionResult;
-  return !!r && r.ok === true && Number.isSafeInteger(r.server_version) && Number.isFinite(r.saved_at)
-    && !!r.snapshot?.idle?.items && Array.isArray(r.snapshot?.idle?.lands)
+  return validLandReceipt(r)
     && typeof r.state?.land_id === "string" && Number.isFinite(Date.parse(r.state.server_now))
     && Array.isArray(r.state.workers) && r.state.workers.length <= 6
     && Array.isArray(r.state.history) && Array.isArray(r.state.team_plan) && !!r.state.rules;
@@ -79,9 +93,24 @@ export function landWorkerCondition(worker: LandWorker, running: boolean) {
   if (worker.injured) return "Ferido · descanso no próximo ciclo";
   if (!running) return "Aguardando próximo ciclo";
   if (worker.work.restReason === "storage") return "Descansando · aguardando espaço";
+  if (worker.work.restReason === "fuel") return "Sem suprimentos · abasteça a Land";
+  if (worker.work.restReason === "daily_limit") return "Descanso obrigatório · limite diário";
+  if (worker.work.restReason === "yield_cap") return "Descansando · teto de produção atingido";
+  if (worker.work.restReason === "xp_cap") return "Descansando · teto de XP atingido";
+  if (worker.work.restReason === "ineligible") return "Descansando · trabalhador inelegível";
   if (worker.work.activity === "rest") return worker.energy < 20 ? "Cansado · descansando" : "Descansando";
-  return { training: "Treinando", defense: "Protegendo", mining: "Trabalhando", cultivation: "Trabalhando", rest: "Descansando" }[worker.work.activity ?? worker.activity];
+  return { training: "Treinando", defense: "Protegendo", mining: "Minerando", cultivation: "Cultivando", irrigation: "Irrigando", rest: "Descansando" }[worker.work.activity ?? worker.activity];
 }
+export function landPetClass(pet: LandPet): string | null {
+  const event = String(pet.event ?? "");
+  if (event === "ancestral") return "ancestral";
+  if (/black_mitic_plus|:plus|governante|brilhant/.test(event)) return "black_plus";
+  if (/black_mitic/.test(event)) return "black";
+  if (["mythic", "mythic_shiny"].includes(pet.rarity)) return "mythic";
+  return ["rare", "epic"].includes(pet.rarity) ? pet.rarity : null;
+}
+export const landAllowedActivities = (pet: LandPet): readonly LandActivity[] =>
+  landPetClass(pet) === "rare" ? LAND_ACTIVITIES.filter(a => a === "mining" || a === "rest") : LAND_ACTIVITIES;
 export const landSpeciesName = (species: string) => species.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 export const LAND_RARITY_NAMES: Record<string, string> = {
   common: "Comum", uncommon: "Incomum", rare: "Raro", epic: "Épico", legendary: "Lendário", mythic: "Mítico", mythic_shiny: "Mítico shiny",
@@ -92,15 +121,25 @@ function mergePets(current: LandPet[] = [], checkpoint: LandPet[] = [], server: 
   const after = new Map(server.map(p => [p.uid, p]));
   const result = current.filter(p => !before.has(p.uid) || after.has(p.uid));
   for (const p of server) {
-    if (JSON.stringify(p) === JSON.stringify(before.get(p.uid))) continue;
+    const prior = before.get(p.uid);
+    if (JSON.stringify(p) === JSON.stringify(prior)) continue;
+    const withoutFruit = (value: LandPet | undefined) => {
+      if (!value) return null;
+      const { fruitXpMult: _mult, fruitXpUntil: _until, ...other } = value;
+      return other;
+    };
+    // Buff-only changes are applied by UID across all current locations below.
+    // Never resurrect a Pokémon in its old array after a concurrent team swap.
+    if (prior && JSON.stringify(withoutFruit(prior)) === JSON.stringify(withoutFruit(p))) continue;
     const index = result.findIndex(e => e.uid === p.uid);
-    if (index < 0) result.push(p); else result[index] = p;
+    if (index < 0) result.push(p);
+    else result[index] = p;
   }
   return result;
 }
 /** Merge the acknowledged server delta, not a whole stale snapshot over combat. */
-export function patchLandSnapshot<T>(currentValue: T, checkpointValue: unknown, response: LandProductionResult): T {
-  if (!validLandResult(response)) throw new Error("invalid_land_confirmation");
+export function patchLandSnapshot<T>(currentValue: T, checkpointValue: unknown, response: LandReceipt): T {
+  if (!validLandReceipt(response)) throw new Error("invalid_land_confirmation");
   const cur = currentValue as Snapshot, base = checkpointValue as Snapshot, srv = response.snapshot;
   if (!cur?.idle || !base?.idle) throw new Error("invalid_land_snapshot");
   const items = { ...(cur.idle.items ?? {}) };
@@ -118,6 +157,8 @@ export function patchLandSnapshot<T>(currentValue: T, checkpointValue: unknown, 
   const currentCrystals = Number(cur.idle.bank?.crystals ?? 0);
   const serverCrystals = Number(srv.idle.bank?.crystals ?? 0);
   const crystals = Math.max(0, Math.min(1_000_000, currentCrystals + serverCrystals - baseCrystals));
+  const gold = Math.max(0, Math.min(50_000_000, Number(cur.idle.bank?.gold ?? 0)
+    + Number(srv.idle.bank?.gold ?? 0) - Number(base.idle.bank?.gold ?? 0)));
   const localCaught = Array.isArray(cur.idle.caughtSpecies) ? cur.idle.caughtSpecies as string[] : [];
   const serverCaught = Array.isArray(srv.idle.caughtSpecies) ? srv.idle.caughtSpecies as string[] : [];
   const buffs: Record<string, unknown> = { ...(cur.idle.buffs ?? {}) };
@@ -127,10 +168,24 @@ export function patchLandSnapshot<T>(currentValue: T, checkpointValue: unknown, 
       else buffs[key] = srv.idle.buffs[key];
     }
   }
+  const allPets = (snapshot: Snapshot) => [...(snapshot.team ?? []), ...(snapshot.restingBench ?? []), ...(snapshot.idle.collection ?? [])];
+  const priorPets = new Map(allPets(base).map(pet => [pet.uid, pet]));
+  const officialPets = new Map(allPets(srv).map(pet => [pet.uid, pet]));
+  const reservedPets = new Set([...priorPets.keys()].filter(uid => !officialPets.has(uid)));
+  const fruitChanges = new Map(allPets(srv).filter(pet => {
+    const prior = priorPets.get(pet.uid);
+    return !!prior && (prior.fruitXpMult !== pet.fruitXpMult || prior.fruitXpUntil !== pet.fruitXpUntil);
+  }).map(pet => [pet.uid, pet]));
+  const applyFruit = (pets: LandPet[]) => pets.filter(pet => !reservedPets.has(pet.uid)).map(pet => {
+    const official = fruitChanges.get(pet.uid);
+    return official ? { ...pet, fruitXpMult: official.fruitXpMult, fruitXpUntil: official.fruitXpUntil } : pet;
+  });
   return {
     ...cur, savedAt: Math.max(cur.savedAt ?? 0, response.saved_at),
-    idle: { ...cur.idle, items, bank: { ...cur.idle.bank, crystals }, lands: srv.idle.lands, buffs,
-      collection: mergePets(cur.idle.collection, base.idle.collection, srv.idle.collection),
+    team: applyFruit(mergePets(cur.team, base.team, srv.team)),
+    restingBench: applyFruit(mergePets(cur.restingBench, base.restingBench, srv.restingBench)),
+    idle: { ...cur.idle, items, bank: { ...cur.idle.bank, crystals, gold }, lands: srv.idle.lands, buffs,
+      collection: applyFruit(mergePets(cur.idle.collection, base.idle.collection, srv.idle.collection)),
       landCheckpoint: srv.idle.landCheckpoint,
       caughtSpecies: [...new Set([...localCaught, ...serverCaught])],
       trainerLevel, trainerXp, savedAt: Math.max(cur.idle.savedAt ?? 0, response.saved_at) },
@@ -166,7 +221,10 @@ export const LAND_ERRORS: Record<string, string> = {
   land_materials_required: "Faltam materiais na Mochila para evoluir. Recursos do cofre local não são debitados pelo servidor.",
   land_pinsir_required: "Capture um Pinsir para liberar a evolução.",
   land_bugs_required: "Complete os requisitos de espécies de Pokémon inseto.",
-  land_pokemon_tier: "A Land 3.0 aceita apenas Épicos, Míticos, Black Míticos e Ancestrais.",
+  land_pokemon_tier: "A Land aceita Raros (só ouro), Épicos, Míticos, Black Míticos e Ancestrais.",
+  land_rare_gold_only: "Pokémon Raro só pode minerar ouro ou descansar. Use Épico ou superior nas outras atividades.",
+  fruit_effect_active: "Esse alvo já tem buff de fruta. Aguarde terminar: não acumula nem renova antes da hora.",
+  land_fusion_gold_required: "A fusão requer 3 frutas comuns e 5.000 de ouro.",
   land_red_crystals_required: "Cristais Vermelhos insuficientes para comprar esta Land.",
   land_map_required: "Vá até a Land Revo para adquirir uma propriedade.",
   land_fuel_capacity: "O estoque de abastecimento da Land está cheio.",
