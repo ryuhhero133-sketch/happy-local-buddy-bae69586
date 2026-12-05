@@ -1410,6 +1410,9 @@ const MAP_XP_MULT: Partial<Record<string, number>> = {
   mapinha7: 1.0,
 };
 const NISSAN_KLOW_XP_MULT = 5;
+// O treinador usa uma fração do bônus dos mapas (30% do ×5). A curva dele é
+// separada e ainda recebe XP de captura; o ×5 completo aceleraria demais.
+const NISSAN_KLOW_TRAINER_XP_MULT = 1.5;
 function mapXpMult(mapId: string): number {
   if (isNissanKlowMap(mapId)) return NISSAN_KLOW_XP_MULT;
   return MAP_XP_MULT[mapId] ?? 1.0;
@@ -15851,20 +15854,24 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
             // Escala por diferença de nível: cada nv acima do inimigo reduz 8% (mín 10%).
             const trLv = s.trainerLevel ?? 1;
             const lvDiff = trLv - target.level;
-            const lvScale = lvDiff <= 0 ? 1 : Math.max(0.1, 1 - lvDiff * 0.08);
+            // Rotas Continental são endgame: o treinador também recebe o XP
+            // completo, como o Pokémon, em vez de sofrer o corte de nível/teto.
+            const continental = isNissanKlowMap(idle.currentMap);
+            const lvScale = continental || lvDiff <= 0 ? 1 : Math.max(0.1, 1 - lvDiff * 0.08);
             // Penalidade extra: se o treinador ultrapassou o teto do mapa, XP colapsa
             // (força migrar de mapa). Teto = maxLevel do mapa (fonte única: IDLE_MAPS).
             const mapCap = IDLE_MAPS[idle.currentMap]?.maxLevel ?? Infinity;
             const overCap = Math.max(0, trLv - mapCap);
-            const capPenalty = overCap > 0 ? Math.max(0.05, 1 - overCap * 0.2) : 1;
+            const capPenalty = continental ? 1 : overCap > 0 ? Math.max(0.05, 1 - overCap * 0.2) : 1;
             const finalScale = lvScale * capPenalty;
+            const trainerMapMult = continental ? NISSAN_KLOW_TRAINER_XP_MULT : 1;
             const mythEvKillMult = idle.currentMap === "arena" ? 6 : 1;
-            
+
             const tStats = getTrainerStats();
             const trXpMult = 1 + tStats.xpBonus;
 
-            const killTrainerXp = Math.max(1, Math.round((8 + target.level * 2.5) * rMult * finalScale * (1 + (expActive ? idle.buffs.expMult : 0)) * 0.3 * mythEvKillMult * trXpMult));
-            const captureTrainerXp = captured ? Math.max(2, Math.round((25 + target.level * 6) * rMult * finalScale * 0.3 * trXpMult)) : 0;
+            const killTrainerXp = Math.max(1, Math.round((8 + target.level * 2.5) * rMult * finalScale * trainerMapMult * (1 + (expActive ? idle.buffs.expMult : 0)) * 0.3 * mythEvKillMult * trXpMult));
+            const captureTrainerXp = captured ? Math.max(2, Math.round((25 + target.level * 6) * rMult * finalScale * trainerMapMult * 0.3 * trXpMult)) : 0;
             const totalTrainerXp = Math.max(1, Math.round(
               (killTrainerXp + captureTrainerXp)
               * partyRewardMult
