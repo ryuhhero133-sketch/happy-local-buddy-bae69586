@@ -64,6 +64,17 @@ export function buildGrassPatches(objects: GrassTile[]): GrassPatch[] {
   return patches;
 }
 
+/** Ponto de chegada dentro do maior mato do mapa; null quando o mapa não tem mato. */
+export function bestGrassArrival(objects: GrassTile[]): Point | null {
+  const patches = buildGrassPatches(objects);
+  if (patches.length === 0) return null;
+  const largest = patches.reduce(
+    (best, patch) => patch.tiles.length > best.tiles.length ? patch : best,
+    patches[0],
+  );
+  return largest.center;
+}
+
 export function nearestGrassPatch(patches: GrassPatch[], point: Point, radius: number): GrassPatch | null {
   let best: GrassPatch | null = null, bestDistance = radius;
   for (const patch of patches) {

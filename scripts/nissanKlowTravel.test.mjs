@@ -9,6 +9,7 @@ const world = read("src/components/WorldMapV2.tsx");
 const idle = read("src/routes/idle.tsx");
 const maps = read("src/game/nissanKlowMaps.ts");
 const css = read("src/components/worldmap-v2.css");
+const hunt = read("src/game/grassHunt.ts");
 
 test("mapas Nissan Klow ficam visíveis para todos", () => {
   assert.match(access, /canSeeNissanKlowMaps[^=]*=\s*\([^)]*\)\s*=>\s*true/);
@@ -44,6 +45,13 @@ test("Rotas Continental usa numerais romanos e botões neon", () => {
   assert.ok(world.includes("map.levelMax"));
   assert.ok(maps.includes("LEVEL_RANGE_BY_ID"));
   assert.ok(idle.includes("Pokémon Nv."));
+});
+
+test("teleporte pelo mapa mundial chega dentro do mato do destino", () => {
+  assert.ok(hunt.includes("export function bestGrassArrival"));
+  assert.ok(idle.includes("bestGrassArrival(mapEditorObjectsRef.current[mapId] ?? [])"));
+  assert.ok(idle.includes("houseArrivalRef.current = { map: mapId as IdleMapId"));
+  assert.ok(idle.includes("grassArrival"));
 });
 
 test("viagem pelo mapa mundial cobra 5.000 de ouro nos mapas Nissan Klow", () => {

@@ -87,7 +87,7 @@ import {
 } from "@/game/captureQuests";
 import { starsOf } from "@/game/systems";
 import { GRASS_RARE_SPAWNS, zoneForMap, zoneSheet, type ZoneRareSpawn, type ZoneSpawn } from "@/game/grassZones";
-import { buildGrassPatches, createGrassHuntState, GRASS_ARRIVAL_RADIUS, GRASS_SPOT_RADIUS, grassHuntEnemies, grassTileCenter, isInGrassPatch, isOnGrassTile, nearestGrassPatch, tickGrassHunt } from "@/game/grassHunt";
+import { bestGrassArrival, buildGrassPatches, createGrassHuntState, GRASS_ARRIVAL_RADIUS, GRASS_SPOT_RADIUS, grassHuntEnemies, grassTileCenter, isInGrassPatch, isOnGrassTile, nearestGrassPatch, tickGrassHunt } from "@/game/grassHunt";
 import emeraldColisaoUrl from "@/ambiente/map/colisao/emerald.jpg";
 import rota1ColisaoUrl from "@/ambiente/map/colisao/rota1.jpg";
 import boboRota1ColisaoUrl from "@/ambiente/map/colisao/bobo_rota1.jpg";
@@ -13061,24 +13061,40 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
         teleportTimerRef.current = null;
         return;
       }
+      // Chegada: prioriza o mato do mapa de destino; depois os pontos
+      // especiais/teleportes; por último deixa o efeito do mapa centralizar.
+      const specialArrival = mapId === "laboratorio"
+        ? { x: 499, y: 416 }
+        : mapId === "land_revo"
+          ? { x: 700, y: 560 }
+          : null;
+      const grassArrival = specialArrival
+        ? null
+        : bestGrassArrival(mapEditorObjectsRef.current[mapId] ?? []);
+      const chosenArrival = specialArrival
+        ?? grassArrival
+        ?? (incoming ? { x: incoming.toX, y: incoming.toY } : null);
+      if (chosenArrival) {
+        const rounded = { x: Math.round(chosenArrival.x), y: Math.round(chosenArrival.y) };
+        // O efeito de troca de mapa também usa houseArrivalRef; sem isso ele
+        // sobrescreveria a chegada do mato com o centro do mapa.
+        houseArrivalRef.current = { map: mapId as IdleMapId, x: rounded.x, y: rounded.y };
+        trainerPositionRestoredRef.current = true;
+        liveTrainerPositionRef.current = rounded;
+        trainerPosRef.current = rounded;
+      }
       setIdle((state) => {
         const next = applyMapEntry(state, mapId as IdleMapId, identity?.id);
         if (next.currentMap !== mapId || goldCost <= 0) return next;
         return { ...next, bank: { ...next.bank, gold: Math.max(0, next.bank.gold - goldCost) } };
       });
-      if (mapId === "laboratorio") {
-        const arrival = { x: 499, y: 416 };
-        trainerPosRef.current = arrival;
-        setTrainerPos(arrival);
-      } else if (mapId === "land_revo") {
-        const arrival = { x: 700, y: 560 };
-        trainerPosRef.current = arrival;
-        setTrainerPos(arrival);
-      } else if (incoming) {
-        const arrival = { x: incoming.toX, y: incoming.toY };
-        trainerPosRef.current = arrival;
-        setTrainerPos(arrival);
+      if (chosenArrival) {
+        const rounded = { x: Math.round(chosenArrival.x), y: Math.round(chosenArrival.y) };
+        trainerPosRef.current = rounded;
+        setTrainerPos(rounded);
       } else {
+        // Sem mato/ponto conhecido: o efeito de troca de mapa centraliza
+        // usando as dimensões do destino, não as do mapa anterior.
         setTrainerPos({ x: curWorldW / 2, y: curWorldH / 2 });
       }
       walkTargetRef.current = null;
