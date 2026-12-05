@@ -1291,7 +1291,7 @@ const NISSAN_KLOW_IDLE_MAPS = Object.fromEntries(
     bg: map.bg,
     rate: 1.0,
     minLevel: 1,
-    maxLevel: 1,
+    maxLevel: 280,
     element: "Normal",
     stars: 1,
   } satisfies IdleMapDef]),
@@ -1406,7 +1406,9 @@ const MAP_XP_MULT: Partial<Record<string, number>> = {
   arena: 1.0,
   mapinha7: 1.0,
 };
+const NISSAN_KLOW_XP_MULT = 4;
 function mapXpMult(mapId: string): number {
+  if (isNissanKlowMap(mapId)) return NISSAN_KLOW_XP_MULT;
   return MAP_XP_MULT[mapId] ?? 1.0;
 }
 
@@ -1417,6 +1419,9 @@ function mapXpMult(mapId: string): number {
 const SYNC_OVER_MAP = 5;
 const SYNC_XP_MULT = 0.12;
 function regionSyncFor(leaderLv: number, mapId: string): { synced: boolean; effLv: number; xpMult: number } {
+  // Mapas Nissan Klow são endgame: o nível alto do Pokémon é recompensado,
+  // não cortado pelo teto dos mapas normais.
+  if (isNissanKlowMap(mapId)) return { synced: false, effLv: leaderLv, xpMult: 1 };
   const cap = IDLE_MAPS[mapId]?.maxLevel;
   if (cap == null || leaderLv <= cap + SYNC_OVER_MAP) return { synced: false, effLv: leaderLv, xpMult: 1 };
   return { synced: true, effLv: cap + SYNC_OVER_MAP, xpMult: SYNC_XP_MULT };
@@ -15042,7 +15047,9 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
           const leaderLvKill = team[0]?.level ?? 1;
           const lvGap = leaderLvKill - (target.level ?? leaderLvKill);
           const isRiderKill = !!target.rider;
-          const overLvlPenalty = isRiderKill ? 1 : (lvGap >= 15 ? Math.max(0.02, 1 - (lvGap - 14) * 0.15) : 1);
+          const overLvlPenalty = isRiderKill || isNissanKlowMap(idle.currentMap)
+            ? 1
+            : (lvGap >= 15 ? Math.max(0.02, 1 - (lvGap - 14) * 0.15) : 1);
           // ⚖️ Rider rebalanceado: ×3 (antes ×8) — continua ótimo, mas não pula a curva.
           const riderMult = isRiderKill ? 3 : 1; // rider dá MUITO xp
           const riderGoldMult = isRiderKill ? 2 : 1;
