@@ -41,7 +41,7 @@ export type LandProductionState = {
   server_now: string; has_more: boolean; has_secondary?: boolean;
   visitors: { species: string; rarity: string; level: number; weight: number; min_land: number }[];
 };
-export type LandAction = "status" | "create" | "assign" | "release" | "plan" | "start" | "stop" |
+export type LandAction = "status" | "create" | "ticket" | "assign" | "release" | "plan" | "start" | "stop" |
   "capture" | "deposit" | "withdraw_balls" | "collect" | "fruit" | "evolve" | "plant" | "harvest_start" | "harvest" | "plan_team" | "cancel_team" | "feed";
 type Snapshot = {
   idle: { items: Record<string, number>; bank: { crystals: number; [key: string]: unknown };
@@ -158,6 +158,7 @@ export const LAND_ERRORS: Record<string, string> = {
   land_harvest_in_progress: "A coleta de 2 segundos ainda não terminou. Aguarde a confirmação.",
   land_pokemon_resting: "Este Pokémon está em descanso e não pode ser designado agora.",
   land_limit: "Limite de 3 propriedades atingido.",
+  invalid_ticket: "Ticket de Land inválido ou já utilizado.",
   invalid_position: "Posição inválida, muito próxima de outra Land ou fora da área permitida.",
   land_unknown_action: "Ação não reconhecida. Recarregue a Land.",
   land_storage_reservation_mismatch: "Não foi possível reservar espaço no armazém com segurança. Nenhum recurso foi alterado.",

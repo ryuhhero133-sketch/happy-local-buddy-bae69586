@@ -4,20 +4,17 @@ import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const idle = read("src/routes/idle.tsx");
-const migration = read("supabase/migrations/20261205170000_land_common_code_reward.sql");
+const migration = read("supabase/migrations/20261205160000_land_common_ticket.sql");
 
-test("código único de Land Comum entrega 200 Cristais Vermelhos", () => {
-  assert.match(migration, /add column if not exists crystals integer not null default 200/i);
-  assert.match(migration, /create or replace function public\.redeem_land_common_code/i);
-  assert.match(migration, /v_code !~ '\^LANDCOMUM\[A-Z2-9\]\{20\}\$'/);
-  assert.match(migration, /'item_id','cr_red'/);
-  assert.match(migration, /v_new_qty := v_qty\+v_reward\.crystals/);
-  assert.match(migration, /used_count=used_count\+1/);
+test("ticket único cria Land Comum mesmo com a conta no limite", () => {
+  assert.match(migration, /if p_action='ticket'/);
+  assert.match(migration, /insert into private\.land_properties\(user_id,land_id,property,level,category\)/);
+  assert.match(migration, /'status','ready'/);
+  assert.match(migration, /LANDCOMUM\[A-Z2-9\]\{20\}/);
 });
 
-test("cliente resgata o código pelo RPC e soma os cristais vermelhos", () => {
+test("cliente resgata o ticket pela ação oficial da Land", () => {
   assert.match(idle, /\^LANDCOMUM\[A-Z2-9\]\{20\}\$/);
-  assert.match(idle, /rpc\("redeem_land_common_code"/);
-  assert.match(idle, /cr_red: Math\.max\(0, Math\.min\(999_999, server \+ current - previous\)\)/);
-  assert.match(idle, /Cristais Vermelhos entregues/);
+  assert.match(idle, /runLandAction\("", "ticket", \{ code: raw \}\)/);
+  assert.match(idle, /Land Comum nível 1 criada/);
 });
