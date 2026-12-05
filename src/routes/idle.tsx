@@ -662,7 +662,7 @@ import dialogoUrl from "@/ambiente/map/bb/dialogo.webp";
 import vipMemberUrl from "@/ambiente/map/bb/vip_member.webp";
 import slimeSheetUrl from "@/ambiente/map/pets/slime_sheet.webp";
 import { isMapBlocked, isWorldMapDestinationUnlocked, mapEntryError, applyMapEntry, canSeeTestMaps, isTestMap, canSeeNissanKlowMaps } from "@/game/mapAccess";
-import { NISSAN_KLOW_MAPS } from "@/game/nissanKlowMaps";
+import { NISSAN_KLOW_MAPS, NISSAN_KLOW_VISIBLE_MAPS } from "@/game/nissanKlowMaps";
 import { NISSAN_KLOW_MAP_IDS, isNissanKlowMap } from "@/game/nissanKlowIds";
 import { getGlobalPvpWindow, isPvpActiveOnMap, isScheduledPvpMap } from "@/game/pvpSchedule";
 import { SAFARI_SPECIES, SAFARI_PLANT_SPECIES, safariSpecialsEarned, isSafariEncounter, safariRarity, safariLevel, safariCatchChance, safariEvent, safariSkillIds, safariSpreadPoint, SAFARI_TRAINER_MAX_HP, SAFARI_TRAINER_HIT } from "@/game/safari";
@@ -8169,7 +8169,7 @@ const confirmName = () => {
   const [bigMapOpen, setBigMapOpen] = useState(false);
   const [mapTeleportOpen, setMapTeleportOpen] = useState(false);
   const [teleportTransition, setTeleportTransition] = useState<WorldMapDestination | null>(null);
-  const [worldTravelConfirm, setWorldTravelConfirm] = useState<{ mapId: string; name: string; gold: number } | null>(null);
+  const [worldTravelConfirm, setWorldTravelConfirm] = useState<{ mapId: string; name: string; gold: number; levelMin?: number; levelMax?: number } | null>(null);
   const teleportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revolandDoorTriggeredRef = useRef(false);
   const pokemarktExitTriggeredRef = useRef(false);
@@ -28784,7 +28784,14 @@ A sucata afundou com o casco.
                   pushChat(`💰 Ouro insuficiente: precisa de ${gold.toLocaleString("pt-BR")} para este teleporte.`, "info");
                   return;
                 }
-                setWorldTravelConfirm({ mapId, name: IDLE_MAPS[mapId as IdleMapId]?.name ?? mapId, gold });
+                const mapInfo = NISSAN_KLOW_VISIBLE_MAPS.find((map) => map.id === mapId);
+                setWorldTravelConfirm({
+                  mapId,
+                  name: IDLE_MAPS[mapId as IdleMapId]?.name ?? mapId,
+                  gold,
+                  levelMin: mapInfo?.levelMin,
+                  levelMax: mapInfo?.levelMax,
+                });
                 return;
               }
               travelToWorldMap(mapId);
@@ -28805,6 +28812,11 @@ A sucata afundou com o casco.
               >
                 <div style={{ textAlign: "center", color: "#f5cf6b", fontSize: 11, letterSpacing: 3, fontWeight: 900, marginBottom: 6 }}>ROTAS CONTINENTAL</div>
                 <div style={{ textAlign: "center", color: "#fff", fontSize: 20, fontWeight: 900, marginBottom: 12 }}>{trip.name}</div>
+                {trip.levelMin != null && trip.levelMax != null && (
+                  <div style={{ textAlign: "center", color: "#9dffcf", fontSize: 12, fontWeight: 900, marginBottom: 12, textShadow: "0 0 10px rgba(95,255,190,.45)" }}>
+                    Pokémon Nv. {trip.levelMin}–{trip.levelMax}
+                  </div>
+                )}
                 <div style={{ display: "flex", justifyContent: "space-between", background: "rgba(0,0,0,.4)", border: `1px solid ${goldOk ? "#f5cf6b" : "#e05252"}`, borderRadius: 8, padding: "9px 12px", marginBottom: 8 }}>
                   <span style={{ color: "#c8b8d0", fontSize: 12, fontWeight: 700 }}>🪙 Custo do teleporte</span>
                   <span style={{ color: goldOk ? "#ffd94d" : "#ff8888", fontWeight: 900 }}>{trip.gold.toLocaleString("pt-BR")}</span>

@@ -39,12 +39,19 @@ test("Rotas Continental usa numerais romanos e botões neon", () => {
   assert.ok(!idle.includes("TELEPORTE NISSAN KLOW"));
   assert.ok(css.includes("wm2-neon-breathe"));
   assert.ok(css.includes(".wm2-private__map strong"));
+  assert.ok(world.includes("wm2-private__level"));
+  assert.ok(world.includes("map.levelMin"));
+  assert.ok(world.includes("map.levelMax"));
+  assert.ok(maps.includes("LEVEL_RANGE_BY_ID"));
+  assert.ok(idle.includes("Pokémon Nv."));
 });
 
 test("viagem pelo mapa mundial cobra 5.000 de ouro nos mapas Nissan Klow", () => {
   assert.ok(idle.includes("const NISSAN_KLOW_TRAVEL_GOLD = 5_000"));
   assert.ok(idle.includes("const travelToWorldMap = (mapId: string, goldCost = 0)"));
-  assert.ok(idle.includes("setWorldTravelConfirm({ mapId, name:"));
+  assert.ok(idle.includes("setWorldTravelConfirm({"));
+  assert.ok(idle.includes("levelMin: mapInfo?.levelMin"));
+  assert.ok(idle.includes("levelMax: mapInfo?.levelMax"));
   assert.ok(idle.includes("gold: Math.max(0, next.bank.gold - goldCost)"));
   assert.ok(idle.includes("VIAJAR · {trip.gold.toLocaleString(\"pt-BR\")} OURO"));
 });

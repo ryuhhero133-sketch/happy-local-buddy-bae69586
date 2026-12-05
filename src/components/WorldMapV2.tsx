@@ -232,7 +232,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
             <div className="wm2-private">
               <div className="wm2-private__head">
                 <strong>Rotas Continental</strong>
-                <small>10 mapas · teleporte 5.000 de ouro.</small>
+                <small>Nível dos Pokémon no mato · teleporte 5.000 de ouro.</small>
               </div>
               <div className="wm2-private__grid">
                 {NISSAN_KLOW_VISIBLE_MAPS.map((map) => (
@@ -246,6 +246,9 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
                       <img src={map.thumb} alt="" loading="lazy" draggable={false} />
                     </span>
                     <strong>{map.displayName ?? map.name}</strong>
+                    {map.levelMin != null && map.levelMax != null && (
+                      <small className="wm2-private__level">Nv. {map.levelMin}–{map.levelMax}</small>
+                    )}
                     <small>5.000 ouro</small>
                   </button>
                 ))}

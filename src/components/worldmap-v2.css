@@ -638,6 +638,13 @@
   text-shadow: 0 0 6px rgba(95, 249, 255, .95), 0 0 14px rgba(95, 249, 255, .5), 0 0 22px rgba(255, 95, 215, .25);
 }
 .wm2-private__map small { color: #ffd94d; font-size: 8.5px; font-weight: 800; }
+.wm2-private__map .wm2-private__level {
+  color: #9dffcf;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: .02em;
+  text-shadow: 0 0 6px rgba(95, 255, 190, .55);
+}
 .wm2-private .wm2-soon { margin: 0; padding: 4px 6px; font-size: 9.5px; color: #a9c2e8; }
 
 .wm2-private-shortcut {

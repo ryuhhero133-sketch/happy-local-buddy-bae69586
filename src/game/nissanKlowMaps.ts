@@ -5,6 +5,9 @@ export type NissanKlowMap = {
   name: string;
   /** Nome curto exibido no Mapa Mundial. Apenas os mapas visíveis usam numeral romano. */
   displayName?: string;
+  /** Faixa de nível dos Pokémon do mato, exibida no Mapa Mundial. */
+  levelMin?: number;
+  levelMax?: number;
   /** Arte completa, usada quando o jogador viaja para o mapa. */
   bg: string;
   /** Miniatura leve para o pino e a grade do Mapa Mundi. */
@@ -67,25 +70,46 @@ export const NISSAN_KLOW_MAPS_BY_ID = Object.fromEntries(
  * h, f, 0, q, 55, m e os demais ficam fora da grade pública.
  */
 export const NISSAN_KLOW_VISIBLE_MAP_IDS = new Set<string>([
-  "nissan_klow_c",
-  "nissan_klow_d",
-  "nissan_klow_florest_r3",
-  "nissan_klow_geluh_pass",
-  "nissan_klow_i",
-  "nissan_klow_j",
-  "nissan_klow_l",
-  "nissan_klow_p",
-  "nissan_klow_pantano_1",
-  "nissan_klow_pantano_3",
+  // Ordem de progressão (zonas 10–20), para os numerais I–X guiarem o jogador.
+  "nissan_klow_florest_r3", // 10 · 100–130
+  "nissan_klow_l",          // 11 · 130–154
+  "nissan_klow_pantano_1",  // 12 · 155–175
+  "nissan_klow_pantano_3",  // 13 · 175–195
+  "nissan_klow_c",          // 14 · 195–212
+  "nissan_klow_d",          // 15 · 212–226
+  "nissan_klow_p",          // 16 · 226–240
+  "nissan_klow_geluh_pass", // 17 · 240–252
+  "nissan_klow_i",          // 18 · 252–262
+  "nissan_klow_j",          // 20 · 272–280
 ]);
+
+/** Faixa de nível do mato de cada mapa visível (sincronizada com grassZones.ts). */
+const LEVEL_RANGE_BY_ID: Partial<Record<NissanKlowMapId, readonly [number, number]>> = {
+  nissan_klow_florest_r3: [100, 130],
+  nissan_klow_l: [130, 154],
+  nissan_klow_pantano_1: [155, 175],
+  nissan_klow_pantano_3: [175, 195],
+  nissan_klow_c: [195, 212],
+  nissan_klow_d: [212, 226],
+  nissan_klow_p: [226, 240],
+  nissan_klow_geluh_pass: [240, 252],
+  nissan_klow_i: [252, 262],
+  nissan_klow_j: [272, 280],
+};
 const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"] as const;
 
 /** No Mapa Mundial os nomes somem: cada mapa aprovado vira um numeral romano. */
 export const NISSAN_KLOW_VISIBLE_MAPS: NissanKlowMap[] = [...NISSAN_KLOW_VISIBLE_MAP_IDS]
   .map((id, index): NissanKlowMap | null => {
     const map = NISSAN_KLOW_MAPS_BY_ID[id as NissanKlowMapId];
+    const range = map ? LEVEL_RANGE_BY_ID[map.id] : undefined;
     return map
-      ? { ...map, displayName: ROMAN_NUMERALS[index] ?? String(index + 1) }
+      ? {
+          ...map,
+          displayName: ROMAN_NUMERALS[index] ?? String(index + 1),
+          levelMin: range?.[0],
+          levelMax: range?.[1],
+        }
       : null;
   })
   .filter((map): map is NissanKlowMap => map !== null);
