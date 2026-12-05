@@ -1286,7 +1286,7 @@ type IdleMapDef = {
 // viajar; o Mapa Mundi usa as miniaturas leves do catálogo.
 const NISSAN_KLOW_IDLE_MAPS = Object.fromEntries(
   NISSAN_KLOW_MAPS.map((map) => [map.id, {
-    name: map.name,
+    name: map.displayName ?? map.name,
     diff: "Especial",
     bg: map.bg,
     rate: 1.0,

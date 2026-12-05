@@ -176,6 +176,30 @@
 }
 .wm2-pin:hover .wm2-pin__badge { filter: brightness(1.15); }
 
+/* Pino da Nissan Klow no mapa-múndi: destaque neon ciano/magenta. */
+.wm2-pin.is-neon .wm2-pin__badge {
+  border-color: #5ff9ff;
+  box-shadow: 0 0 14px rgba(95, 249, 255, .7), 0 0 28px rgba(255, 95, 215, .3);
+  animation: wm2-neon-breathe 2.8s ease-in-out infinite;
+}
+.wm2-pin.is-neon .wm2-pin__name {
+  color: #e8ffff;
+  text-shadow: 0 2px 0 #06101f, 0 0 10px rgba(95, 249, 255, .85), 0 0 18px rgba(255, 95, 215, .4);
+}
+.wm2-pin.is-neon .wm2-pin__sub {
+  color: #e8ffff;
+  border-color: rgba(95, 249, 255, .7);
+  background: rgba(6, 22, 42, .9);
+  box-shadow: 0 0 8px rgba(95, 249, 255, .3);
+}
+@keyframes wm2-neon-breathe {
+  0%, 100% { box-shadow: 0 0 12px rgba(95, 249, 255, .55), 0 0 24px rgba(255, 95, 215, .18); }
+  50% { box-shadow: 0 0 20px rgba(95, 249, 255, .9), 0 0 34px rgba(255, 95, 215, .42); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm2-pin.is-neon .wm2-pin__badge { animation: none; }
+}
+
 @keyframes wm2-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-4px); }
@@ -539,7 +563,7 @@
   .wm2-season__rewards span { width: 24px; height: 24px; font-size: 11px; }
 }
 
-/* ===== Mapas privados Nissan Klow (somente a conta do dono) ===== */
+/* ===== Nissan Klow: mapas numerados com acabamento neon ===== */
 .wm2-private { display: flex; flex-direction: column; gap: 8px; }
 .wm2-private__head {
   display: flex;
@@ -547,33 +571,56 @@
   gap: 2px;
   padding: 8px 9px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 217, 77, .38);
-  background: linear-gradient(180deg, rgba(22, 42, 84, .72), rgba(8, 18, 36, .72));
+  border: 1px solid rgba(95, 249, 255, .42);
+  background: linear-gradient(180deg, rgba(12, 40, 72, .84), rgba(8, 12, 30, .86));
+  box-shadow: 0 0 12px rgba(95, 249, 255, .16), inset 0 0 12px rgba(95, 249, 255, .04);
 }
-.wm2-private__head strong { color: #ffe9a8; font-size: 12px; letter-spacing: .02em; }
-.wm2-private__head small { color: #a9c2e8; font-size: 9px; }
-.wm2-private__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.wm2-private__head strong {
+  color: #e8ffff;
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-shadow: 0 0 8px rgba(95, 249, 255, .75);
+}
+.wm2-private__head small { color: #b9d9ff; font-size: 9px; }
+.wm2-private__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .wm2-private__map {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 5px;
-  border-radius: 9px;
-  border: 1px solid #3f5c96;
-  background: linear-gradient(180deg, #16254a, #0c1832);
+  border-radius: 10px;
+  border: 1px solid rgba(95, 249, 255, .62);
+  background: linear-gradient(180deg, rgba(12, 36, 66, .98), rgba(8, 12, 34, .99));
   color: #eaf2ff;
   cursor: pointer;
-  text-align: left;
+  text-align: center;
+  box-shadow: 0 0 10px rgba(95, 249, 255, .22), 0 0 22px rgba(255, 95, 215, .1), inset 0 0 12px rgba(95, 249, 255, .05);
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease, background .16s ease;
 }
-.wm2-private__map:hover { border-color: #ffd94d; background: #1c315f; }
-.wm2-private__map:focus-visible { outline: 2px solid #ffd94d; outline-offset: 2px; }
+.wm2-private__map::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 95, 215, .14);
+}
+.wm2-private__map:hover {
+  border-color: #d6ffff;
+  background: linear-gradient(180deg, #12406e, #111a46);
+  box-shadow: 0 0 18px rgba(95, 249, 255, .55), 0 0 34px rgba(255, 95, 215, .28), inset 0 0 16px rgba(95, 249, 255, .12);
+  transform: translateY(-1px);
+}
+.wm2-private__map:focus-visible { outline: 2px solid #5ff9ff; outline-offset: 2px; }
 .wm2-private__thumb {
   display: block;
   aspect-ratio: 16 / 10;
   overflow: hidden;
   border-radius: 6px;
-  border: 1px solid rgba(255, 217, 77, .25);
+  border: 1px solid rgba(95, 249, 255, .32);
   background: #071427;
+  box-shadow: inset 0 0 10px rgba(95, 249, 255, .12);
 }
 .wm2-private__thumb img {
   width: 100%;
@@ -582,7 +629,14 @@
   object-fit: cover;
   image-rendering: pixelated;
 }
-.wm2-private__map strong { font-size: 10px; line-height: 1.2; }
+.wm2-private__map strong {
+  font-size: 15px;
+  line-height: 1.1;
+  font-weight: 900;
+  letter-spacing: .16em;
+  color: #e8ffff;
+  text-shadow: 0 0 6px rgba(95, 249, 255, .95), 0 0 14px rgba(95, 249, 255, .5), 0 0 22px rgba(255, 95, 215, .25);
+}
 .wm2-private__map small { color: #ffd94d; font-size: 8.5px; font-weight: 800; }
 .wm2-private .wm2-soon { margin: 0; padding: 4px 6px; font-size: 9.5px; color: #a9c2e8; }
 
@@ -594,15 +648,21 @@
   width: 100%;
   padding: 6px 8px;
   border-radius: 8px;
-  border: 1px solid #ffd94d;
-  background: linear-gradient(180deg, #3a2d58, #1b1730);
-  color: #ffe9a8;
+  border: 1px solid rgba(95, 249, 255, .8);
+  background: linear-gradient(180deg, #123a5e, #1a1038);
+  color: #e8ffff;
   font: 900 9px/1.2 "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
+  text-shadow: 0 0 8px rgba(95, 249, 255, .8);
+  box-shadow: 0 0 12px rgba(95, 249, 255, .35), 0 0 22px rgba(255, 95, 215, .12), inset 0 0 10px rgba(95, 249, 255, .06);
 }
 .wm2-private-shortcut svg { width: 14px; height: 14px; flex-shrink: 0; }
-.wm2-private-shortcut:hover { filter: brightness(1.12); }
-.wm2-private-shortcut:focus-visible { outline: 2px solid #ffd94d; outline-offset: 2px; }
+.wm2-private-shortcut:hover {
+  filter: none;
+  border-color: #d6ffff;
+  box-shadow: 0 0 18px rgba(95, 249, 255, .6), 0 0 30px rgba(255, 95, 215, .25);
+}
+.wm2-private-shortcut:focus-visible { outline: 2px solid #5ff9ff; outline-offset: 2px; }
 
 /* ---------- Temporada: Hunters / Torre (pr�via) ---------- */
 .wm2-season-tab { display: flex; flex-direction: column; gap: 6px; }

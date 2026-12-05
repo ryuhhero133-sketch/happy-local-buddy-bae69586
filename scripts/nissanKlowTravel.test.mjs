@@ -8,6 +8,7 @@ const access = read("src/game/mapAccess.ts");
 const world = read("src/components/WorldMapV2.tsx");
 const idle = read("src/routes/idle.tsx");
 const maps = read("src/game/nissanKlowMaps.ts");
+const css = read("src/components/worldmap-v2.css");
 
 test("mapas Nissan Klow ficam visíveis para todos", () => {
   assert.match(access, /canSeeNissanKlowMaps[^=]*=\s*\([^)]*\)\s*=>\s*true/);
@@ -24,6 +25,16 @@ test("só os mapas com mato GBA aparecem no Mapa Mundial", () => {
     assert.ok(!block.includes(`"${id}"`), `${id} fora da grade`);
   }
   assert.ok(world.includes("NISSAN_KLOW_VISIBLE_MAPS.map"));
+});
+
+test("mapas Nissan Klow usam numerais romanos e botões neon", () => {
+  assert.ok(maps.includes("displayName"));
+  assert.ok(maps.includes("ROMAN_NUMERALS"));
+  assert.ok(world.includes("map.displayName ?? map.name"));
+  assert.ok(world.includes("is-neon"));
+  assert.ok(world.includes("mapas I–X"));
+  assert.ok(css.includes("wm2-neon-breathe"));
+  assert.ok(css.includes(".wm2-private__map strong"));
 });
 
 test("viagem pelo mapa mundial cobra 5.000 de ouro nos mapas Nissan Klow", () => {

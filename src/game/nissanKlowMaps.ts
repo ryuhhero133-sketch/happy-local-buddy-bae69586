@@ -3,6 +3,8 @@ import type { NissanKlowMapId } from "@/game/nissanKlowIds";
 export type NissanKlowMap = {
   id: NissanKlowMapId;
   name: string;
+  /** Nome curto exibido no Mapa Mundial. Apenas os mapas visíveis usam numeral romano. */
+  displayName?: string;
   /** Arte completa, usada quando o jogador viaja para o mapa. */
   bg: string;
   /** Miniatura leve para o pino e a grade do Mapa Mundi. */
@@ -76,6 +78,14 @@ export const NISSAN_KLOW_VISIBLE_MAP_IDS = new Set<string>([
   "nissan_klow_pantano_1",
   "nissan_klow_pantano_3",
 ]);
-export const NISSAN_KLOW_VISIBLE_MAPS = NISSAN_KLOW_MAPS.filter((map) =>
-  NISSAN_KLOW_VISIBLE_MAP_IDS.has(map.id),
-);
+const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"] as const;
+
+/** No Mapa Mundial os nomes somem: cada mapa aprovado vira um numeral romano. */
+export const NISSAN_KLOW_VISIBLE_MAPS: NissanKlowMap[] = [...NISSAN_KLOW_VISIBLE_MAP_IDS]
+  .map((id, index): NissanKlowMap | null => {
+    const map = NISSAN_KLOW_MAPS_BY_ID[id as NissanKlowMapId];
+    return map
+      ? { ...map, displayName: ROMAN_NUMERALS[index] ?? String(index + 1) }
+      : null;
+  })
+  .filter((map): map is NissanKlowMap => map !== null);

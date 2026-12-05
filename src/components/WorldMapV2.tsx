@@ -161,7 +161,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
           <button
             type="button"
             key={region.id}
-            className={`wm2-pin ${region.locked ? "is-locked" : ""} ${selectedId === region.id ? "is-active" : ""}`}
+            className={`wm2-pin ${region.locked ? "is-locked" : ""} ${selectedId === region.id ? "is-active" : ""} ${region.id === "nissan_klow" ? "is-neon" : ""}`}
             style={{ left: `${region.x}%`, top: `${region.y}%` }}
             onClick={() => pick(region)}
           >
@@ -222,7 +222,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
                   className="wm2-private-shortcut"
                   onClick={() => { setSelectedId("nissan_klow"); setPanelOpen(true); }}
                 >
-                  <MapPin aria-hidden="true" /> Nissan Klow · mapas privados
+                  <MapPin aria-hidden="true" /> Nissan Klow · 10 mapas
                 </button>
               )}
             </>
@@ -231,7 +231,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
           {selected.id === "nissan_klow" ? (
             <div className="wm2-private">
               <div className="wm2-private__head">
-                <strong>Mapas Nissan Klow</strong>
+                <strong>Nissan Klow · mapas I–X</strong>
                 <small>Teleporte: 5.000 de ouro por mapa.</small>
               </div>
               <div className="wm2-private__grid">
@@ -245,7 +245,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
                     <span className="wm2-private__thumb">
                       <img src={map.thumb} alt="" loading="lazy" draggable={false} />
                     </span>
-                    <strong>{map.name}</strong>
+                    <strong>{map.displayName ?? map.name}</strong>
                     <small>5.000 ouro</small>
                   </button>
                 ))}
@@ -361,8 +361,8 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
             <span className="wm2-season__icon"><img src={medalIcon} alt="" draggable={false} /></span>
             <div>
               <strong>Nissan Klow</strong>
-              <em>Mapas privados</em>
-              <small><LockKeyhole aria-hidden="true" /> Visível só para a sua conta</small>
+              <em>Mapas numerados</em>
+              <small><MapPin aria-hidden="true" /> 10 mapas · teleporte 5.000 de ouro</small>
             </div>
           </div>
         ) : (
