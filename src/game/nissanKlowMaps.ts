@@ -59,3 +59,23 @@ export const NISSAN_KLOW_MAPS: NissanKlowMap[] = DEFS.map(([id, name, file]) => 
 export const NISSAN_KLOW_MAPS_BY_ID = Object.fromEntries(
   NISSAN_KLOW_MAPS.map((map) => [map.id, map]),
 ) as Record<NissanKlowMapId, NissanKlowMap>;
+
+/**
+ * Lista aprovada pelo dono: somente estes mapas aparecem no Mapa Mundial.
+ * h, f, 0, q, 55, m e os demais ficam fora da grade pública.
+ */
+export const NISSAN_KLOW_VISIBLE_MAP_IDS = new Set<string>([
+  "nissan_klow_c",
+  "nissan_klow_d",
+  "nissan_klow_florest_r3",
+  "nissan_klow_geluh_pass",
+  "nissan_klow_i",
+  "nissan_klow_j",
+  "nissan_klow_l",
+  "nissan_klow_p",
+  "nissan_klow_pantano_1",
+  "nissan_klow_pantano_3",
+]);
+export const NISSAN_KLOW_VISIBLE_MAPS = NISSAN_KLOW_MAPS.filter((map) =>
+  NISSAN_KLOW_VISIBLE_MAP_IDS.has(map.id),
+);

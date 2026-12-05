@@ -7,11 +7,23 @@ const read = (file) => readFileSync(new URL(file, root), "utf8");
 const access = read("src/game/mapAccess.ts");
 const world = read("src/components/WorldMapV2.tsx");
 const idle = read("src/routes/idle.tsx");
+const maps = read("src/game/nissanKlowMaps.ts");
 
 test("mapas Nissan Klow ficam visíveis para todos", () => {
   assert.match(access, /canSeeNissanKlowMaps[^=]*=\s*\([^)]*\)\s*=>\s*true/);
   assert.ok(world.includes("Teleporte · 5.000 ouro"));
   assert.ok(world.includes("5.000 ouro"));
+});
+
+test("só os mapas com mato GBA aparecem no Mapa Mundial", () => {
+  const block = maps.slice(maps.indexOf("NISSAN_KLOW_VISIBLE_MAP_IDS"));
+  for (const id of ["nissan_klow_c", "nissan_klow_d", "nissan_klow_florest_r3", "nissan_klow_geluh_pass", "nissan_klow_i", "nissan_klow_j", "nissan_klow_l", "nissan_klow_p", "nissan_klow_pantano_1", "nissan_klow_pantano_3"]) {
+    assert.ok(block.includes(`"${id}"`), `${id} visível`);
+  }
+  for (const id of ["nissan_klow_h", "nissan_klow_f", "nissan_klow_0", "nissan_klow_q", "nissan_klow_55", "nissan_klow_m"]) {
+    assert.ok(!block.includes(`"${id}"`), `${id} fora da grade`);
+  }
+  assert.ok(world.includes("NISSAN_KLOW_VISIBLE_MAPS.map"));
 });
 
 test("viagem pelo mapa mundial cobra 5.000 de ouro nos mapas Nissan Klow", () => {

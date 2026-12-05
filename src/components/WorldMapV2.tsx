@@ -15,7 +15,7 @@ import coinImg from "@/assets/emerald-coin.webp";
 import eggImg from "@/assets/egg-dragonite-shiny.webp";
 import bookImg from "@/assets/icons/book-exp.webp";
 import crystalImg from "@/ambiente/aba/men ic/nhuni/10_Icones/gem_azul.png";
-import { NISSAN_KLOW_MAPS } from "@/game/nissanKlowMaps";
+import { NISSAN_KLOW_MAPS, NISSAN_KLOW_VISIBLE_MAPS } from "@/game/nissanKlowMaps";
 import { canSeeNissanKlowMaps } from "@/game/mapAccess";
 import "./worldmap-v2.css";
 
@@ -53,7 +53,7 @@ const NISSAN_KLOW_REGION: Region = {
   id: "nissan_klow",
   name: "Nissan Klow",
   sub: "Teleporte · 5.000 ouro",
-  image: NISSAN_KLOW_MAPS[0]?.thumb ?? "",
+  image: NISSAN_KLOW_VISIBLE_MAPS[0]?.thumb ?? NISSAN_KLOW_MAPS[0]?.thumb ?? "",
   x: 11,
   y: 48,
   locked: false,
@@ -192,7 +192,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
 
           <div className="wm2-hero">
             <img
-              src={selected.id === "nissan_klow" ? (NISSAN_KLOW_MAPS[0]?.thumb ?? selected.image) : kantoThumb}
+              src={selected.id === "nissan_klow" ? (NISSAN_KLOW_VISIBLE_MAPS[0]?.thumb ?? selected.image) : kantoThumb}
               alt={`Mapa de ${selected.name}`}
               draggable={false}
             />
@@ -235,7 +235,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
                 <small>Teleporte: 5.000 de ouro por mapa.</small>
               </div>
               <div className="wm2-private__grid">
-                {NISSAN_KLOW_MAPS.map((map) => (
+                {NISSAN_KLOW_VISIBLE_MAPS.map((map) => (
                   <button
                     type="button"
                     key={map.id}
@@ -341,7 +341,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
             <button
               type="button"
               className="wm2-go"
-              onClick={() => { const first = NISSAN_KLOW_MAPS[0]; if (first) onTravelTo?.(first.id); }}
+              onClick={() => { const first = NISSAN_KLOW_VISIBLE_MAPS[0]; if (first) onTravelTo?.(first.id); }}
             >
               <Swords aria-hidden="true" /> Entrar em Nissan Klow
             </button>
