@@ -77,7 +77,7 @@ const PINK_MASK_MAPS = new Set([
   "bobo_t2", "bobo_templo", "bobo_transicao", "bobo_transicao_gelo", "bobo_viridian",
   "bobo_g11ds", "bobo_mmmm",
 ]);
-// Máscaras privadas da conta Nissan Klow: magenta e preto são parede; o resto anda.
+// Máscaras privadas da conta Rotas Continental: magenta e preto são parede; o resto anda.
 const NISSAN_KLOW_MASK_MAPS = new Set([
   "nissan_klow_e", "nissan_klow_n", "nissan_klow_pantano_1",
   "nissan_klow_55", "nissan_klow_i", "nissan_klow_j",

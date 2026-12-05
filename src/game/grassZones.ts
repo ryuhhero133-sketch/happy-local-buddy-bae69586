@@ -129,7 +129,7 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "cubone", min: 8, max: 11, pct: 4 },
     { species: "onix", min: 10, max: 12, pct: 2 },
   ],
-  // ===== Mapas privados Nissan Klow (GBA) — endgame 100–280 =====
+  // ===== Mapas privados Rotas Continental (GBA) — endgame 100–280 =====
   10: [
     { species: "oddish", min: 100, max: 106, pct: 18 },
     { species: "bellsprout", min: 100, max: 107, pct: 16 },

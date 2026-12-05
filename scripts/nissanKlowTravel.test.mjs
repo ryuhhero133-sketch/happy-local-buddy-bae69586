@@ -27,12 +27,16 @@ test("só os mapas com mato GBA aparecem no Mapa Mundial", () => {
   assert.ok(world.includes("NISSAN_KLOW_VISIBLE_MAPS.map"));
 });
 
-test("mapas Nissan Klow usam numerais romanos e botões neon", () => {
+test("Rotas Continental usa numerais romanos e botões neon", () => {
   assert.ok(maps.includes("displayName"));
   assert.ok(maps.includes("ROMAN_NUMERALS"));
   assert.ok(world.includes("map.displayName ?? map.name"));
   assert.ok(world.includes("is-neon"));
-  assert.ok(world.includes("mapas I–X"));
+  assert.ok(world.includes("Rotas Continental"));
+  assert.ok(!world.includes("Nissan Klow"));
+  assert.ok(!maps.includes("Nissan Klow"));
+  assert.ok(idle.includes("ROTAS CONTINENTAL"));
+  assert.ok(!idle.includes("TELEPORTE NISSAN KLOW"));
   assert.ok(css.includes("wm2-neon-breathe"));
   assert.ok(css.includes(".wm2-private__map strong"));
 });

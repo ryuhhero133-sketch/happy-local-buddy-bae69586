@@ -51,7 +51,7 @@ const REGIONS: Region[] = [
 
 const NISSAN_KLOW_REGION: Region = {
   id: "nissan_klow",
-  name: "Nissan Klow",
+  name: "Rotas Continental",
   sub: "Teleporte · 5.000 ouro",
   image: NISSAN_KLOW_VISIBLE_MAPS[0]?.thumb ?? NISSAN_KLOW_MAPS[0]?.thumb ?? "",
   x: 11,
@@ -185,7 +185,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
         {panelOpen && <aside className={`wm2-panel${tab === "Temporada" ? " wm2-panel--season" : ""}`}>
           <header className="wm2-panel__head">
             <span className="wm2-panel__ball" />
-            <strong>Região de {selected.name}</strong>
+            <strong>{selected.id === "nissan_klow" ? "Rotas Continental" : `Região de ${selected.name}`}</strong>
             <button type="button" className="wm2-panel__x" onClick={() => setPanelOpen(false)} aria-label="Fechar detalhes"><X aria-hidden="true" /></button>
           </header>
           <p className="wm2-panel__tag">{selected.id === "nissan_klow" ? "Teleporte especial · 5.000 de ouro" : tab === "Temporada" ? "Hunters · Torre · 30 minutos" : "A Jornada das Insígnias"}</p>
@@ -222,7 +222,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
                   className="wm2-private-shortcut"
                   onClick={() => { setSelectedId("nissan_klow"); setPanelOpen(true); }}
                 >
-                  <MapPin aria-hidden="true" /> Nissan Klow · 10 mapas
+                  <MapPin aria-hidden="true" /> Rotas Continental
                 </button>
               )}
             </>
@@ -231,8 +231,8 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
           {selected.id === "nissan_klow" ? (
             <div className="wm2-private">
               <div className="wm2-private__head">
-                <strong>Nissan Klow · mapas I–X</strong>
-                <small>Teleporte: 5.000 de ouro por mapa.</small>
+                <strong>Rotas Continental</strong>
+                <small>10 mapas · teleporte 5.000 de ouro.</small>
               </div>
               <div className="wm2-private__grid">
                 {NISSAN_KLOW_VISIBLE_MAPS.map((map) => (
@@ -343,7 +343,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
               className="wm2-go"
               onClick={() => { const first = NISSAN_KLOW_VISIBLE_MAPS[0]; if (first) onTravelTo?.(first.id); }}
             >
-              <Swords aria-hidden="true" /> Entrar em Nissan Klow
+              <Swords aria-hidden="true" /> Entrar em Rotas Continental
             </button>
           ) : tab === "Temporada" ? (
             <button type="button" className="wm2-go" disabled title="Entrada da temporada em breve">
@@ -360,7 +360,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
           <div className="wm2-season">
             <span className="wm2-season__icon"><img src={medalIcon} alt="" draggable={false} /></span>
             <div>
-              <strong>Nissan Klow</strong>
+              <strong>Rotas Continental</strong>
               <em>Mapas numerados</em>
               <small><MapPin aria-hidden="true" /> 10 mapas · teleporte 5.000 de ouro</small>
             </div>

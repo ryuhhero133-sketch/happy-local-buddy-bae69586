@@ -1,5 +1,5 @@
 /**
- * Mapas privados da conta "Nissan Klow".
+ * Mapas privados da conta "Rotas Continental".
  *
  * Eles só aparecem no Mapa Mundi para o dono da conta. A lista fica separada
  * das imagens para que `mapAccess` continue sendo um módulo leve, sem carregar

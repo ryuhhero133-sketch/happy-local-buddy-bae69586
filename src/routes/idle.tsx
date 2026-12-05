@@ -1282,7 +1282,7 @@ type IdleMapDef = {
   raid?: boolean;
 };
 
-// Mapas privados da conta "Nissan Klow". A arte completa só é carregada ao
+// Mapas da Rotas Continental. A arte completa só é carregada ao
 // viajar; o Mapa Mundi usa as miniaturas leves do catálogo.
 const NISSAN_KLOW_IDLE_MAPS = Object.fromEntries(
   NISSAN_KLOW_MAPS.map((map) => [map.id, {
@@ -1419,7 +1419,7 @@ function mapXpMult(mapId: string): number {
 const SYNC_OVER_MAP = 5;
 const SYNC_XP_MULT = 0.12;
 function regionSyncFor(leaderLv: number, mapId: string): { synced: boolean; effLv: number; xpMult: number } {
-  // Mapas Nissan Klow são endgame: o nível alto do Pokémon é recompensado,
+  // Mapas da Rotas Continental são endgame: o nível alto do Pokémon é recompensado,
   // não cortado pelo teto dos mapas normais.
   if (isNissanKlowMap(mapId)) return { synced: false, effLv: leaderLv, xpMult: 1 };
   const cap = IDLE_MAPS[mapId]?.maxLevel;
@@ -13022,7 +13022,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
     setIdle((s) => ({ ...s, currentMap: toMap }));
     pushChat(`🌀 Teleporte → ${publicMapName(toMap)}`, "cap");
   };
-  // Viagem pelo Mapa Mundial (com taxa opcional de ouro para os mapas Nissan Klow).
+  // Viagem pelo Mapa Mundial (com taxa opcional de ouro para os mapas Rotas Continental).
   const travelToWorldMap = (mapId: string, goldCost = 0) => {
     const destination = IDLE_MAPS[mapId as IdleMapId];
     if (!destination) return;
@@ -28803,7 +28803,7 @@ A sucata afundou com o casco.
                 onClick={(event) => event.stopPropagation()}
                 style={{ background: "linear-gradient(160deg,#1a0f26,#0b0510)", border: "3px solid #f5cf6b", borderRadius: 16, padding: 20, maxWidth: 400, width: "100%", cursor: "default", boxShadow: "0 0 70px rgba(245,207,107,0.45)" }}
               >
-                <div style={{ textAlign: "center", color: "#f5cf6b", fontSize: 11, letterSpacing: 3, fontWeight: 900, marginBottom: 6 }}>TELEPORTE NISSAN KLOW</div>
+                <div style={{ textAlign: "center", color: "#f5cf6b", fontSize: 11, letterSpacing: 3, fontWeight: 900, marginBottom: 6 }}>ROTAS CONTINENTAL</div>
                 <div style={{ textAlign: "center", color: "#fff", fontSize: 20, fontWeight: 900, marginBottom: 12 }}>{trip.name}</div>
                 <div style={{ display: "flex", justifyContent: "space-between", background: "rgba(0,0,0,.4)", border: `1px solid ${goldOk ? "#f5cf6b" : "#e05252"}`, borderRadius: 8, padding: "9px 12px", marginBottom: 8 }}>
                   <span style={{ color: "#c8b8d0", fontSize: 12, fontWeight: 700 }}>🪙 Custo do teleporte</span>

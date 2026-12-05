@@ -176,7 +176,7 @@
 }
 .wm2-pin:hover .wm2-pin__badge { filter: brightness(1.15); }
 
-/* Pino da Nissan Klow no mapa-múndi: destaque neon ciano/magenta. */
+/* Pino da Rotas Continental no mapa-múndi: destaque neon ciano/magenta. */
 .wm2-pin.is-neon .wm2-pin__badge {
   border-color: #5ff9ff;
   box-shadow: 0 0 14px rgba(95, 249, 255, .7), 0 0 28px rgba(255, 95, 215, .3);
@@ -563,7 +563,7 @@
   .wm2-season__rewards span { width: 24px; height: 24px; font-size: 11px; }
 }
 
-/* ===== Nissan Klow: mapas numerados com acabamento neon ===== */
+/* ===== Rotas Continental: mapas numerados com acabamento neon ===== */
 .wm2-private { display: flex; flex-direction: column; gap: 8px; }
 .wm2-private__head {
   display: flex;

@@ -10,7 +10,7 @@ export const GRASS_ZONE_BY_MAP: Record<string, number> = {
   bobo_rota_gelo: 7,
   bobo_transicao_gelo: 8,
   bobo_mmmm: 9,
-  // Mapas privados da Nissan Klow com mato GBA (ordem de progressão 100–280).
+  // Mapas privados da Rotas Continental com mato GBA (ordem de progressão 100–280).
   nissan_klow_florest_r3: 10,
   nissan_klow_l: 11,
   nissan_klow_pantano_1: 12,

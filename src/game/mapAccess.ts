@@ -34,7 +34,7 @@ export const isTestMap = (id: string) => (TEST_MAP_IDS as readonly string[]).inc
 export const TEST_MAP_OWNER_ID = "16d47359-8fbb-4a81-9596-918b2d53b75b";
 export const canSeeTestMaps = (identityId?: string | null) => identityId === TEST_MAP_OWNER_ID;
 
-/** Mapas Nissan Klow: visíveis para todos; a viagem custa 5.000 de ouro. */
+/** Mapas Rotas Continental: visíveis para todos; a viagem custa 5.000 de ouro. */
 export const canSeeNissanKlowMaps = (_identityId?: string | null) => true;
 
 // No dev o atlas libera todos os destinos; em produção valem as listas acima.
