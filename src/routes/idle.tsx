@@ -1406,7 +1406,7 @@ const MAP_XP_MULT: Partial<Record<string, number>> = {
   arena: 1.0,
   mapinha7: 1.0,
 };
-const NISSAN_KLOW_XP_MULT = 4;
+const NISSAN_KLOW_XP_MULT = 5;
 function mapXpMult(mapId: string): number {
   if (isNissanKlowMap(mapId)) return NISSAN_KLOW_XP_MULT;
   return MAP_XP_MULT[mapId] ?? 1.0;
