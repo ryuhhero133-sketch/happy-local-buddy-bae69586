@@ -52,7 +52,7 @@ const REGIONS: Region[] = [
 const NISSAN_KLOW_REGION: Region = {
   id: "nissan_klow",
   name: "Nissan Klow",
-  sub: "Mapas privados",
+  sub: "Teleporte · 5.000 ouro",
   image: NISSAN_KLOW_MAPS[0]?.thumb ?? "",
   x: 11,
   y: 48,
@@ -188,7 +188,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
             <strong>Região de {selected.name}</strong>
             <button type="button" className="wm2-panel__x" onClick={() => setPanelOpen(false)} aria-label="Fechar detalhes"><X aria-hidden="true" /></button>
           </header>
-          <p className="wm2-panel__tag">{selected.id === "nissan_klow" ? "Arquivo privado" : tab === "Temporada" ? "Hunters · Torre · 30 minutos" : "A Jornada das Insígnias"}</p>
+          <p className="wm2-panel__tag">{selected.id === "nissan_klow" ? "Teleporte especial · 5.000 de ouro" : tab === "Temporada" ? "Hunters · Torre · 30 minutos" : "A Jornada das Insígnias"}</p>
 
           <div className="wm2-hero">
             <img
@@ -231,8 +231,8 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
           {selected.id === "nissan_klow" ? (
             <div className="wm2-private">
               <div className="wm2-private__head">
-                <strong>Mapas da conta Nissan Klow</strong>
-                <small>Visível apenas para você.</small>
+                <strong>Mapas Nissan Klow</strong>
+                <small>Teleporte: 5.000 de ouro por mapa.</small>
               </div>
               <div className="wm2-private__grid">
                 {NISSAN_KLOW_MAPS.map((map) => (
@@ -246,10 +246,11 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
                       <img src={map.thumb} alt="" loading="lazy" draggable={false} />
                     </span>
                     <strong>{map.name}</strong>
+                    <small>5.000 ouro</small>
                   </button>
                 ))}
               </div>
-              <p className="wm2-soon">Toque em um mapa para viajar. Esta área não aparece para outras contas.</p>
+              <p className="wm2-soon">Toque em um mapa para viajar. Custo: 5.000 de ouro por teleporte.</p>
             </div>
           ) : tab === "Campanha" ? <>
             <div className="wm2-card">

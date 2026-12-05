@@ -34,8 +34,8 @@ export const isTestMap = (id: string) => (TEST_MAP_IDS as readonly string[]).inc
 export const TEST_MAP_OWNER_ID = "16d47359-8fbb-4a81-9596-918b2d53b75b";
 export const canSeeTestMaps = (identityId?: string | null) => identityId === TEST_MAP_OWNER_ID;
 
-/** Mapas privados "Nissan Klow": só a conta do dono vê e entra. */
-export const canSeeNissanKlowMaps = (identityId?: string | null) => identityId === TEST_MAP_OWNER_ID;
+/** Mapas Nissan Klow: visíveis para todos; a viagem custa 5.000 de ouro. */
+export const canSeeNissanKlowMaps = (_identityId?: string | null) => true;
 
 // No dev o atlas libera todos os destinos; em produção valem as listas acima.
 export const isWorldMapDestinationUnlocked = (id: string, identityId?: string | null) => {
@@ -56,7 +56,7 @@ export const isMapBlocked = (id: string) => (BLOCKED_LAB_MAPS as readonly string
 type TravelState = { currentMap: string; bank: { gold: number }; items: Record<string, number> };
 export function mapEntryError(state: TravelState, target: string, identityId?: string | null): string | null {
   if (isMapBlocked(target)) return "🔒 Este mapa está temporariamente bloqueado.";
-  if (isNissanKlowMap(target) && !canSeeNissanKlowMaps(identityId)) return "🔒 Mapa privado — acesso restrito.";
+  if (isNissanKlowMap(target) && !canSeeNissanKlowMaps(identityId)) return "🔒 Mapa especial — acesso restrito.";
   if (isTestMap(target) && !canSeeTestMaps(identityId)) return "🔒 Mapa privado — acesso restrito.";
   if (target === state.currentMap) return "Você já está neste mapa.";
   return null;

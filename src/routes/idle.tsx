@@ -1041,6 +1041,7 @@ const MAP_EDITOR_BOTS_KEY = "rubym.map-editor-bots.v1";
 /** Teleporte colocado no editor: pisa na bolinha -> vai para (toMap, toX, toY). */
 type EditorTeleport = { id: number; x: number; y: number; toMap: IdleMapId; toX: number; toY: number; r: number };
 const MAP_EDITOR_OWNER_ID = "16d47359-8fbb-4a81-9596-918b2d53b75b";
+const NISSAN_KLOW_TRAVEL_GOLD = 5_000;
 const ARV_CASINHA_EXIT_SPAWN = { x: 2800, y: 4550 };
 const ARV_CASINHA_EXIT_PROTECTION_MS = 3_500;
 const CLOUD_PRELOADED_KEY = "rubym.cloud.preloaded.v1";
@@ -1286,7 +1287,7 @@ type IdleMapDef = {
 const NISSAN_KLOW_IDLE_MAPS = Object.fromEntries(
   NISSAN_KLOW_MAPS.map((map) => [map.id, {
     name: map.name,
-    diff: "Privado",
+    diff: "Especial",
     bg: map.bg,
     rate: 1.0,
     minLevel: 1,
@@ -8163,6 +8164,7 @@ const confirmName = () => {
   const [bigMapOpen, setBigMapOpen] = useState(false);
   const [mapTeleportOpen, setMapTeleportOpen] = useState(false);
   const [teleportTransition, setTeleportTransition] = useState<WorldMapDestination | null>(null);
+  const [worldTravelConfirm, setWorldTravelConfirm] = useState<{ mapId: string; name: string; gold: number } | null>(null);
   const teleportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revolandDoorTriggeredRef = useRef(false);
   const pokemarktExitTriggeredRef = useRef(false);
@@ -12985,6 +12987,76 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
     clearBattleScene();
     setIdle((s) => ({ ...s, currentMap: toMap }));
     pushChat(`🌀 Teleporte → ${publicMapName(toMap)}`, "cap");
+  };
+  // Viagem pelo Mapa Mundial (com taxa opcional de ouro para os mapas Nissan Klow).
+  const travelToWorldMap = (mapId: string, goldCost = 0) => {
+    const destination = IDLE_MAPS[mapId as IdleMapId];
+    if (!destination) return;
+    if (!isWorldMapDestinationUnlocked(mapId, identity?.id)) {
+      pushChat("🔒 Esta área ainda está bloqueada.", "info");
+      return;
+    }
+    const entryError = mapEntryError(idleRef.current, mapId, identity?.id);
+    if (entryError) { pushChat(entryError, "info"); return; }
+    if (teleportTransition || teleportTimerRef.current) return;
+    const tpCost = teleportEnergyCostFor(mapId);
+    if (trainerEnergy < tpCost) {
+      pushChat(`⚡ Sem energia (precisa ${tpCost}) para viajar.`, "info");
+      return;
+    }
+    if (goldCost > 0 && idleRef.current.bank.gold < goldCost) {
+      pushChat(`💰 Ouro insuficiente: precisa de ${goldCost.toLocaleString("pt-BR")} para este teleporte.`, "info");
+      return;
+    }
+    const incoming = Object.values(mapEditorTeleports).flat().find((tp) => tp.toMap === mapId);
+    playClick();
+    setTrainerEnergy((energy) => Math.max(0, energy - tpCost));
+    setMapTeleportOpen(false);
+    setTeleportTransition({ id: mapId, ...destination });
+    teleportTimerRef.current = setTimeout(() => {
+      const currentError = mapEntryError(idleRef.current, mapId, identity?.id);
+      if (currentError) {
+        pushChat(currentError, "info");
+        setTeleportTransition(null);
+        teleportTimerRef.current = null;
+        return;
+      }
+      if (goldCost > 0 && idleRef.current.bank.gold < goldCost) {
+        pushChat(`💰 Ouro insuficiente: precisa de ${goldCost.toLocaleString("pt-BR")} para este teleporte.`, "info");
+        setTeleportTransition(null);
+        teleportTimerRef.current = null;
+        return;
+      }
+      setIdle((state) => {
+        const next = applyMapEntry(state, mapId as IdleMapId, identity?.id);
+        if (next.currentMap !== mapId || goldCost <= 0) return next;
+        return { ...next, bank: { ...next.bank, gold: Math.max(0, next.bank.gold - goldCost) } };
+      });
+      if (mapId === "laboratorio") {
+        const arrival = { x: 499, y: 416 };
+        trainerPosRef.current = arrival;
+        setTrainerPos(arrival);
+      } else if (mapId === "land_revo") {
+        const arrival = { x: 700, y: 560 };
+        trainerPosRef.current = arrival;
+        setTrainerPos(arrival);
+      } else if (incoming) {
+        const arrival = { x: incoming.toX, y: incoming.toY };
+        trainerPosRef.current = arrival;
+        setTrainerPos(arrival);
+      } else {
+        setTrainerPos({ x: curWorldW / 2, y: curWorldH / 2 });
+      }
+      walkTargetRef.current = null;
+      setWalkingTo(null);
+      setEnemies([]);
+      setChests([]);
+      setMapOrbs([]);
+      clearBattleScene();
+      pushChat(`🌀 Teleportado para ${publicMapName(mapId)}!${tpCost > 0 ? ` (-${tpCost} ⚡)` : ""}${goldCost > 0 ? ` (-${goldCost.toLocaleString("pt-BR")} ouro)` : ""}`, "info");
+      setTeleportTransition(null);
+      teleportTimerRef.current = null;
+    }, 4000);
   };
   // Pisou no TP?
   useEffect(() => {
@@ -28670,66 +28742,58 @@ A sucata afundou com o casco.
             onTravel={() => setMapTeleportOpen(false)}
             identityId={identity?.id}
             onTravelTo={(mapId) => {
-              const destination = IDLE_MAPS[mapId];
-              if (!destination) return;
-              if (!isWorldMapDestinationUnlocked(mapId, identity?.id)) {
-                pushChat("🔒 Esta área ainda está bloqueada.", "info");
-                return;
-              }
-              const entryError = mapEntryError(idleRef.current, mapId, identity?.id);
-              if (entryError) { pushChat(entryError, "info"); return; }
-              if (teleportTransition || teleportTimerRef.current) return;
-              const tpCost = teleportEnergyCostFor(mapId);
-              if (trainerEnergy < tpCost) {
-                pushChat(`⚡ Sem energia (precisa ${tpCost}) para viajar.`, "info");
-                return;
-              }
-              // Ponto de chegada conhecido: usa o destino de um teleporte já
-              // salvo para não nascer dentro de parede nos mapas do editor.
-              const incoming = Object.values(mapEditorTeleports).flat()
-                .find((tp) => tp.toMap === mapId);
-              playClick();
-              setTrainerEnergy((energy) => Math.max(0, energy - tpCost));
-              setMapTeleportOpen(false);
-              setTeleportTransition({ id: mapId, ...destination });
-              teleportTimerRef.current = setTimeout(() => {
-                const currentError = mapEntryError(idleRef.current, mapId, identity?.id);
-                if (currentError) {
-                  pushChat(currentError, "info");
-                  setTeleportTransition(null);
-                  teleportTimerRef.current = null;
+              if (isNissanKlowMap(mapId)) {
+                const gold = NISSAN_KLOW_TRAVEL_GOLD;
+                if (idleRef.current.bank.gold < gold) {
+                  pushChat(`💰 Ouro insuficiente: precisa de ${gold.toLocaleString("pt-BR")} para este teleporte.`, "info");
                   return;
                 }
-                setIdle((state) => applyMapEntry(state, mapId as IdleMapId, identity?.id));
-                if (mapId === "laboratorio") {
-                  const arrival = { x: 499, y: 416 };
-                  trainerPosRef.current = arrival;
-                  setTrainerPos(arrival);
-                } else if (mapId === "land_revo") {
-                  // Chegada segura na estrada central da Land Revo (mapa 1402×1122).
-                  const arrival = { x: 700, y: 560 };
-                  trainerPosRef.current = arrival;
-                  setTrainerPos(arrival);
-                } else if (incoming) {
-                  const arrival = { x: incoming.toX, y: incoming.toY };
-                  trainerPosRef.current = arrival;
-                  setTrainerPos(arrival);
-                } else {
-                  setTrainerPos({ x: curWorldW / 2, y: curWorldH / 2 });
-                }
-                walkTargetRef.current = null;
-                setWalkingTo(null);
-                setEnemies([]);
-                setChests([]);
-                setMapOrbs([]);
-                clearBattleScene();
-                pushChat(`🌀 Teleportado para ${publicMapName(mapId)}!${tpCost > 0 ? ` (-${tpCost} ⚡)` : " (grátis)"}`, "info");
-                setTeleportTransition(null);
-                teleportTimerRef.current = null;
-              }, 4000);
+                setWorldTravelConfirm({ mapId, name: IDLE_MAPS[mapId as IdleMapId]?.name ?? mapId, gold });
+                return;
+              }
+              travelToWorldMap(mapId);
             }}
           />
         )}
+        {worldTravelConfirm && (() => {
+          const trip = worldTravelConfirm;
+          const goldOk = idle.bank.gold >= trip.gold;
+          return (
+            <div
+              onClick={() => setWorldTravelConfirm(null)}
+              style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.82)", display: "grid", placeItems: "center", padding: 20, cursor: "pointer" }}
+            >
+              <div
+                onClick={(event) => event.stopPropagation()}
+                style={{ background: "linear-gradient(160deg,#1a0f26,#0b0510)", border: "3px solid #f5cf6b", borderRadius: 16, padding: 20, maxWidth: 400, width: "100%", cursor: "default", boxShadow: "0 0 70px rgba(245,207,107,0.45)" }}
+              >
+                <div style={{ textAlign: "center", color: "#f5cf6b", fontSize: 11, letterSpacing: 3, fontWeight: 900, marginBottom: 6 }}>TELEPORTE NISSAN KLOW</div>
+                <div style={{ textAlign: "center", color: "#fff", fontSize: 20, fontWeight: 900, marginBottom: 12 }}>{trip.name}</div>
+                <div style={{ display: "flex", justifyContent: "space-between", background: "rgba(0,0,0,.4)", border: `1px solid ${goldOk ? "#f5cf6b" : "#e05252"}`, borderRadius: 8, padding: "9px 12px", marginBottom: 8 }}>
+                  <span style={{ color: "#c8b8d0", fontSize: 12, fontWeight: 700 }}>🪙 Custo do teleporte</span>
+                  <span style={{ color: goldOk ? "#ffd94d" : "#ff8888", fontWeight: 900 }}>{trip.gold.toLocaleString("pt-BR")}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", background: "rgba(0,0,0,.4)", border: "1px solid #6a4a70", borderRadius: 8, padding: "9px 12px", marginBottom: 14 }}>
+                  <span style={{ color: "#c8b8d0", fontSize: 12, fontWeight: 700 }}>Seu ouro</span>
+                  <span style={{ color: "#fff", fontWeight: 900 }}>{Math.floor(idle.bank.gold).toLocaleString("pt-BR")}</span>
+                </div>
+                {!goldOk && <div style={{ textAlign: "center", color: "#ff8888", fontSize: 11, fontWeight: 800, marginBottom: 10 }}>Ouro insuficiente para este teleporte.</div>}
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" onClick={() => setWorldTravelConfirm(null)} style={{ flex: 1, background: "#2a1a2e", border: "1px solid #6a4a70", color: "#c8b8d0", borderRadius: 8, padding: "10px", fontWeight: 800, cursor: "pointer" }}>CANCELAR</button>
+                  <button
+                    type="button"
+                    disabled={!goldOk}
+                    onClick={() => {
+                      setWorldTravelConfirm(null);
+                      travelToWorldMap(trip.mapId, trip.gold);
+                    }}
+                    style={{ flex: 2, background: goldOk ? "linear-gradient(135deg,#f5cf6b,#d9a441)" : "#3a2a2a", border: `2px solid ${goldOk ? "#fff2b8" : "#5a3a3a"}`, color: goldOk ? "#1a0f26" : "#6a5a5a", borderRadius: 8, padding: "10px", fontWeight: 900, cursor: goldOk ? "pointer" : "not-allowed" }}
+                  >VIAJAR · {trip.gold.toLocaleString("pt-BR")} OURO</button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
           {/* QUESTS — luzes neon, 9 bolas */}
           {false && <div className="mob-panel-quests" style={{
