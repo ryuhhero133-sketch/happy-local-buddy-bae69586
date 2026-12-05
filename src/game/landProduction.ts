@@ -234,7 +234,7 @@ export const LAND_ERRORS: Record<string, string> = {
   land_insufficient_fruit: "Você não tem essa quantidade de Frutas do Conhecimento.",
   land_fruit_not_ready: "Esta plantação ainda não está pronta.",
   land_not_ready: "Aguarde a construção e designe ao menos um Pokémon.",
-  land_plan_occupied: "Já há uma troca programada para este espaço. Cancele-a antes de escolher outra.",
+  land_plan_occupied: "Este espaço já está programado e bloqueado até o fim do ciclo. Escolha outro espaço livre.",
   land_plan_missing: "Esta troca já foi aplicada ou cancelada. Sincronize a Land.",
   reconcile_required: "Há ciclos antigos pendentes. Use Sincronizar ciclos antes de alterar a equipe.",
   certificate_required: "É necessário estar na Land Revo e ter um Certificado na Mochila.",

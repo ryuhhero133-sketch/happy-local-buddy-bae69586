@@ -182,6 +182,8 @@ export function LandProductionPanel(p: Props) {
   const used = Object.entries(state?.storage ?? {}).reduce((a, [key, value]) => a + (["gold", "normalCrystals"].includes(key) ? 0 : value), 0);
   const warehouseFull = !!rules && used >= rules.capacity;
   const workers = state?.workers ?? [];
+  const plansBySlot = new Map((state?.team_plan ?? []).map(q => [q.slot, q]));
+  const plannedEmpty = (state?.team_plan ?? []).filter(q => q.pet && !workers.some(w => w.slot === q.slot)).length;
   const forecast = workers.reduce((out, w) => ({
     red: out.red + (w.work.red ?? w.work.crystals ?? 0),
     gold: out.gold + (w.work.gold ?? 0), normal: out.normal + (w.work.normalCrystals ?? 0),
@@ -191,12 +193,20 @@ export function LandProductionPanel(p: Props) {
   const dryWorkers = workers.filter(w => w.work.restReason === "fuel");
   const fmt = (value: number) => value.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   const selected = p.collection.find(pet => pet.uid === selectedPet);
+  const selectedPlan = plansBySlot.get(selectedSlot);
   const visitors = state?.history.flatMap(h => h.visitors).slice(0, 12) ?? [];
   const latest = state?.history[0];
   const carePets = p.collection.filter(landPetNeedsCare);
   const foodStock = Number(p.inventory.morango ?? 0) + Number(p.inventory.limao ?? 0);
   const openPlan = () => { setPlan(Object.fromEntries(workers.map(w => [w.pet_uid, w.next_activity ?? w.activity]))); setModal("plan"); };
-  const openTeam = (slot = 0) => { setSelectedSlot(slot); setSelectedPet(""); setModal("team"); };
+  const openTeam = (slot = 0) => {
+    const isEditable = (candidate: number) => !plansBySlot.has(candidate)
+      && (running || !workers.some(worker => worker.slot === candidate));
+    const firstEditable = Array.from({ length: rules?.slots ?? 0 }, (_, i) => i).find(isEditable);
+    setSelectedSlot(isEditable(slot) ? slot : firstEditable ?? slot);
+    setSelectedPet("");
+    setModal("team");
+  };
   const submit = async (action: LandAction, payload: Record<string, unknown>) => { if (await run(action, payload)) setModal(null); };
   const pending = busy || !state;
 
@@ -252,11 +262,25 @@ export function LandProductionPanel(p: Props) {
           </div>
           <div className="lp-main-grid">
             <section className="lp-frame lp-team">
-              <Title icon={<Users />} aside={<span>{workers.length}/{rules.slots}</span>}>Pokémon designados</Title>
+              <Title icon={<Users />} aside={<span>{workers.length}/{rules.slots}{plannedEmpty ? ` · +${plannedEmpty} programado${plannedEmpty > 1 ? "s" : ""}` : ""}</span>}>Pokémon designados</Title>
               <div className="lp-team-grid">{Array.from({ length: 6 }, (_, slot) => {
                 const w = workers.find(m => m.slot === slot);
+                const planned = plansBySlot.get(slot);
                 const locked = slot >= rules.slots;
-                return w ? <article className={`lp-worker${w.work.activity === "rest" ? " is-resting" : ""}${landPetNeedsCare(w.pet) ? " is-hungry" : ""}`} key={slot}>
+                if (!w && planned?.pet) return <article className="lp-worker is-planned" key={slot}>
+                  <div className="lp-worker__scene">
+                    <Sprite species={planned.pet.species} portraits={p.portraits} sheets={p.sheets} />
+                    <small>PRÓXIMO CICLO</small>
+                  </div>
+                  <div className="lp-worker__copy">
+                    <strong>{landSpeciesName(planned.pet.species)}</strong>
+                    <span>Nível {planned.pet.level} <b>{elementsOf(planned.pet.species as Species).join(" / ")}</b></span>
+                    <span className="lp-condition">Programado · aguarde o ciclo</span>
+                    <small>{LAND_ACTIVITY_NAMES[planned.activity]}</small>
+                    <small className="lp-plan-lock">Reservado até o ciclo terminar</small>
+                  </div>
+                </article>;
+                return w ? <article className={`lp-worker${w.work.activity === "rest" ? " is-resting" : ""}${landPetNeedsCare(w.pet) ? " is-hungry" : ""}${planned ? " has-plan" : ""}`} key={slot}>
                   <div className={`lp-worker__scene is-${w.work.activity ?? "idle"}${(w.pet_elements ?? elementsOf(w.pet.species as Species)).includes("agua") ? " has-water" : ""}${w.pet_shiny ? " has-shiny" : ""}`}>
                     <Sprite species={w.pet.species} portraits={p.portraits} sheets={p.sheets} />
                     {running && w.work.activity !== "rest" && <span className="lp-work-effects" aria-hidden="true">{[0,1,2].map(i =>
@@ -276,14 +300,14 @@ export function LandProductionPanel(p: Props) {
                     {w.work.activity === "mining" && <small className="lp-worker-yield">Previsão/ciclo: {fmt(w.work.gold ?? 0)} ouro · {fmt(w.work.normalCrystals ?? 0)} cristais · {fmt(w.work.red ?? 0)} vermelhos</small>}
                     {w.work.activity === "cultivation" && <small>{fmt(w.work.points ?? 0)} pontos de cultivo · Superior {Math.round((w.work.superiorChance ?? 0) * 100)}%</small>}
                     {running && w.work.activity !== "rest" && <span className="lp-worker-progress" role="progressbar" aria-label={`Ciclo de ${landSpeciesName(w.pet.species)}`} aria-valuenow={Math.floor(progress * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${progress * 100}%` }} /></span>}
-                    {w.next_activity && !state.team_plan.some(q => q.slot === slot) && <small className="lp-next">Próximo: {LAND_ACTIVITY_NAMES[w.next_activity]}</small>}
+                    {planned && <small className="lp-next">Próximo ciclo: {planned.pet ? `${landSpeciesName(planned.pet.species)} · ${LAND_ACTIVITY_NAMES[planned.activity]}` : "retirada programada"}</small>}
+                    {!planned && w.next_activity && <small className="lp-next">Próximo: {LAND_ACTIVITY_NAMES[w.next_activity]}</small>}
                   </div>
                 </article> : <button type="button" key={slot} className={`lp-empty-slot${locked ? " is-locked" : ""}`} disabled={locked || pending} onClick={() => openTeam(slot)}>
                   {locked ? <LockKeyhole /> : <Plus />}<strong>{locked ? `Libera no nível ${slot >= 4 ? 3 : 2}` : "Designar Pokémon"}</strong><small>Espaço {slot + 1}</small>
                 </button>;
               })}</div>
-              <p className="lp-note">Pokémon designados ficam reservados aqui. Não podem ser usados em outra Land ou em combate.</p>
-              {state.team_plan.length > 0 && <div className="lp-next-team">{state.team_plan.map(q => <p key={q.slot}>Próximo ciclo · espaço {q.slot + 1}: <b>{q.pet ? landSpeciesName(q.pet.species) : "retirar trabalhador"}</b></p>)}</div>}
+              <p className="lp-note">Pokémon ativos e programados ficam reservados aqui. Trocas programadas permanecem bloqueadas até o fim do ciclo.</p>
             </section>
             <section className="lp-frame lp-activities">
               <Title icon={<Settings2 />}>Atividades disponíveis</Title>
@@ -403,7 +427,7 @@ export function LandProductionPanel(p: Props) {
             {error && <p className="lp-feedback is-error" role="alert">{error}</p>}
             {modal === "team" && <>
               <>
-                  {running && <p className="lp-note">Trocas são aplicadas no final deste ciclo. O novo Pokémon fica reservado imediatamente; o anterior vai para o resgate seguro, com seu XP preservado.</p>}
+                  {running && <p className="lp-note">Trocas são aplicadas no final deste ciclo. O novo Pokémon fica reservado imediatamente, o anterior vai para o resgate seguro com seu XP preservado, e o espaço só pode ser alterado novamente após o ciclo terminar.</p>}
                   {carePets.length > 0 && p.onFeedAll && <div className="lp-care-callout">
                     <span>🍖 <b>{carePets.length}</b> Pokémon da Coleção precisam de comida para trabalhar na Land.</span>
                     <button
@@ -419,9 +443,16 @@ export function LandProductionPanel(p: Props) {
                       {foodStock > 0 ? "🍓 Alimentar todos" : "Sem Morango/Limão"}
                     </button>
                   </div>}
-                  <div className="lp-team-assigned">{workers.map(w => <div key={w.pet_uid}><Sprite species={w.pet.species} portraits={p.portraits} /><span>{landSpeciesName(w.pet.species)} · espaço {w.slot + 1}</span><button type="button" disabled={busy || state.team_plan.some(q => q.slot === w.slot)} onClick={() => void run(running ? "plan_team" : "release", running ? { slot: w.slot, activity: w.activity } : { uid: w.pet_uid })}>{running ? "Retirar no próximo" : "Retirar"}</button></div>)}</div>
-                  {state.team_plan.map(q => <div className="lp-queued-change" key={q.slot}><span>Espaço {q.slot + 1}: {q.pet ? landSpeciesName(q.pet.species) : "retirada"} programada</span><button type="button" disabled={busy} onClick={() => void run("cancel_team", { slot: q.slot })}>Cancelar troca</button></div>)}
-                  <label className="lp-field">Espaço de trabalho<select value={selectedSlot} onChange={e => setSelectedSlot(Number(e.target.value))}>{Array.from({ length: rules.slots }, (_, i) => <option key={i} value={i} disabled={state.team_plan.some(q => q.slot === i) || (!running && workers.some(w => w.slot === i))}>Espaço {i + 1}{workers.some(w => w.slot === i) ? running ? " · substituir no próximo" : " · ocupado" : " · livre"}</option>)}</select></label>
+                  <div className="lp-team-assigned">{workers.map(w => {
+                    const plan = plansBySlot.get(w.slot);
+                    return <div key={w.pet_uid}><Sprite species={w.pet.species} portraits={p.portraits} sheets={p.sheets} /><span>{landSpeciesName(w.pet.species)} · espaço {w.slot + 1}</span>{plan ? <span className="lp-plan-lock">{plan.pet ? "Troca programada" : "Retirada programada"}</span> : <button type="button" disabled={busy} onClick={() => void run(running ? "plan_team" : "release", running ? { slot: w.slot, activity: w.activity } : { uid: w.pet_uid })}>{running ? "Retirar no próximo" : "Retirar"}</button>}</div>;
+                  })}</div>
+                  {state.team_plan.map(q => <div className="lp-queued-change" key={q.slot}><span>Espaço {q.slot + 1}: {q.pet ? landSpeciesName(q.pet.species) : "retirada"} programada</span><em>Aguarde o fim do ciclo</em></div>)}
+                  <label className="lp-field">Espaço de trabalho<select value={selectedSlot} onChange={e => setSelectedSlot(Number(e.target.value))}>{Array.from({ length: rules.slots }, (_, i) => {
+                    const plan = plansBySlot.get(i);
+                    return <option key={i} value={i} disabled={!!plan || (!running && workers.some(w => w.slot === i))}>Espaço {i + 1}{plan ? " · programado" : workers.some(w => w.slot === i) ? running ? " · substituir no próximo" : " · ocupado" : " · livre"}</option>;
+                  })}</select></label>
+                  {selectedPlan && <p className="lp-note">Este espaço já está programado e fica bloqueado até o fim do ciclo. Escolha outro espaço livre.</p>}
                   <input className="lp-search" placeholder="Buscar na Coleção…" aria-label="Buscar Pokémon na Coleção" value={filter} onChange={e => setFilter(e.target.value)} />
                   <div className="lp-picker">{p.collection.filter(pet => pet.species.toLowerCase().includes(filter.toLowerCase())).slice(0, 100).map(pet => <button type="button" key={pet.uid} disabled={!landPetClass(pet)} aria-pressed={selectedPet === pet.uid} className={selectedPet === pet.uid ? "is-on" : ""} onClick={() => { setSelectedPet(pet.uid); if (!landAllowedActivities(pet).includes(selectedActivity)) setSelectedActivity("mining"); }}><Sprite species={pet.species} portraits={p.portraits} sheets={p.sheets} /><strong>{landSpeciesName(pet.species)}</strong><small>Nv. {pet.level} · {LAND_RARITY_NAMES[pet.rarity]}{landPetClass(pet) === "rare" ? " · só ouro" : !landPetClass(pet) ? " · inelegível" : ""}{landPetNeedsCare(pet) ? " · 🍖 alimentar" : ""}</small></button>)}</div>
                   {!p.collection.length && <p className="lp-note">Não há Pokémon na Coleção. Envie um do time para a Coleção antes de designá-lo.</p>}

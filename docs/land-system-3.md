@@ -6,6 +6,7 @@ Ampliação da Central existente, sem resetar saves, propriedades, Pokémon ou e
 
 - **Produção ao vivo**, **Como funciona** (segunda aba) e **Loja e suprimentos**.
 - GIFs existentes e sprites 4×4 animados, efeitos aquáticos, mineração de ouro/cristais, barras de tempo e previsões separadas do saldo já confirmado.
+- **Equipe simplificada:** a troca aparece no próprio espaço como “programado”, fica bloqueada até o ciclo terminar e não oferece cancelamento pela Central. Os ícones usam molduras quadradas com `object-fit: contain` para não achatar sprites de proporções diferentes.
 - Estoque de combustível, custo de cada trabalhador e motivo de descanso/pausa visíveis. A Central continua acessível pelo botão Minha Land em qualquer mapa.
 - Raros aceitos **somente na mineração de ouro ou descanso**, sem cristais, loot raro ou suporte elemental. Base: 400 ouro/dia na Superior ou 320 na Comum, em quatro ciclos, antes de eventos; custo-base 100 ouro/dia, com desconto da categoria aplicável.
 - Catálogo de identidade ampliado para 300 espécies; a raridade elegível é a do indivíduo, não a raridade típica da espécie.

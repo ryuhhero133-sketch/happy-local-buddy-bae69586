@@ -73,6 +73,9 @@ test("the existing Land panel connects tutorial, real forecasts, supplies and an
   assert.match(panel, /is-\$\{w\.work\.activity/);
   assert.match(panel, /run\("shop"/);
   assert.match(panel, /run\("supply"/);
+  assert.match(panel, /PRÓXIMO CICLO/);
+  assert.match(panel, /Reservado até o ciclo terminar/);
+  assert.doesNotMatch(panel, /Cancelar troca/);
   assert.doesNotMatch(panel, /Consumir e aplicar XP oficial|knowledge_trainer_xp} XP/);
   const route = read("src/routes/idle.tsx");
   assert.match(route, /knowledge_fruit_superior: knowledgeFruitSuperiorImg/);
