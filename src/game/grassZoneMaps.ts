@@ -10,6 +10,18 @@ export const GRASS_ZONE_BY_MAP: Record<string, number> = {
   bobo_rota_gelo: 7,
   bobo_transicao_gelo: 8,
   bobo_mmmm: 9,
+  // Mapas privados da Nissan Klow com mato GBA (ordem de progressão 100–280).
+  nissan_klow_florest_r3: 10,
+  nissan_klow_l: 11,
+  nissan_klow_pantano_1: 12,
+  nissan_klow_pantano_3: 13,
+  nissan_klow_c: 14,
+  nissan_klow_d: 15,
+  nissan_klow_p: 16,
+  nissan_klow_geluh_pass: 17,
+  nissan_klow_i: 18,
+  nissan_klow_f: 19,
+  nissan_klow_j: 20,
 };
 
 export function captureQuestLocation(zone: string): string {
