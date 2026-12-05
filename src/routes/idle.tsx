@@ -9291,6 +9291,7 @@ const confirmName = () => {
   const natalEggCodeBusyRef = useRef(false);
   const blackMiticCodeBusyRef = useRef(false);
   const landCertCodeBusyRef = useRef(false);
+  const landTicketCodeBusyRef = useRef(false);
   type NevenatalinosResponse = {
     ok?: boolean;
     reason?: string;
@@ -9327,6 +9328,16 @@ const confirmName = () => {
     saved_at?: number;
     item_id?: string;
     item_qty?: number;
+    uses_remaining?: number;
+  };
+  type LandCommonCodeResponse = {
+    ok?: boolean;
+    reason?: string;
+    server_version?: number;
+    saved_at?: number;
+    item_id?: string;
+    item_qty?: number;
+    reward_qty?: number;
     uses_remaining?: number;
   };
   type VipGold60Response = {
@@ -9480,6 +9491,116 @@ const confirmName = () => {
   const redeemCrystalCode = () => {
     const raw = normalizeCode(codeInput);
     if (!raw) { setCodeMsg({ kind: "err", text: "Digite um código." }); return; }
+
+    // Ticket único de Land Comum (LANDCOMUM + 20 caracteres). O servidor
+    // valida o hash, consome o uso e entrega 200 Cristais Vermelhos para
+    // comprar a Land Comum no fluxo normal da Land Revo.
+    if (/^LANDCOMUM[A-Z2-9]{20}$/.test(raw)) {
+      if (landTicketCodeBusyRef.current) return;
+      if (!cloudBlobReady) {
+        setCodeMsg({ kind: "err", text: "Aguarde o save da nuvem carregar antes de resgatar." });
+        return;
+      }
+      landTicketCodeBusyRef.current = true;
+      setCodeMsg({ kind: "ok", text: "Validando o ticket de Land Comum no servidor…" });
+      void (async () => {
+        try {
+          let confirmed: LandCommonCodeResponse | null = null;
+          let checkpointIdle: IdleState | null = null;
+          let confirmedSavedAt = 0;
+          const patchLandCommonSnapshot = (
+            snapshot: unknown,
+            serverItemQty: number,
+            checkpoint: unknown,
+            serverSavedAt: number,
+          ) => {
+            const save = snapshot as { idle?: IdleState; savedAt?: number };
+            const base = checkpoint as { idle?: IdleState };
+            if (!save.idle || !base.idle) throw new Error("land_common_snapshot_invalid");
+            const server = redCrystalCashAmount(serverItemQty);
+            if (server === null) throw new Error("land_common_item_invalid");
+            const current = redCrystalCashAmount(save.idle.items?.cr_red) ?? 0;
+            const previous = redCrystalCashAmount(base.idle.items?.cr_red) ?? 0;
+            const items = {
+              ...(save.idle.items ?? {}),
+              cr_red: Math.max(0, Math.min(999_999, server + current - previous)),
+            };
+            return {
+              ...save,
+              savedAt: Math.max(save.savedAt ?? 0, serverSavedAt),
+              idle: {
+                ...save.idle,
+                items,
+                redeemedCodes: { ...(save.idle.redeemedCodes ?? {}), [raw]: true },
+              },
+            };
+          };
+          const result = await runCheckpointMutation(
+            buildFullBlob(),
+            async (expectedVersion) => {
+              const { data, error } = await (supabase as any).rpc("redeem_land_common_code", {
+                p_code: raw,
+                p_expected_version: expectedVersion,
+              });
+              if (error) return { ok: false, reason: error.message };
+              const response = data as LandCommonCodeResponse | null;
+              if (response?.ok !== true) return { ok: false, reason: response?.reason ?? "mutation_failed" };
+              const itemQty = redCrystalCashAmount(response.item_qty);
+              if (response.server_version !== expectedVersion + 1
+                || response.item_id !== "cr_red"
+                || itemQty === null
+                || typeof response.uses_remaining !== "number") {
+                throw new Error("land_common_invalid_server_response");
+              }
+              confirmed = response;
+              confirmedSavedAt = Number(response.saved_at) || 0;
+              return { ok: true, server_version: response.server_version, value: itemQty };
+            },
+            (snapshot, _value, checkpoint) => {
+              if (!confirmed) throw new Error("land_common_confirmation_missing");
+              checkpointIdle = (checkpoint as { idle?: IdleState }).idle ?? null;
+              return patchLandCommonSnapshot(snapshot, confirmed.item_qty ?? 0, checkpoint, confirmedSavedAt);
+            },
+          );
+          const confirmedReward = confirmed as LandCommonCodeResponse | null;
+          const confirmedCheckpoint = checkpointIdle as IdleState | null;
+          if (!result.ok || !confirmedReward || !confirmedCheckpoint) {
+            const messages: Record<string, string> = {
+              invalid_or_used: "Código de Land Comum inválido ou já utilizado.",
+              inventory_cap: "Sua mochila atingiu o limite de Cristais Vermelhos.",
+              stale: "Seu save mudou em outra aba. Recarregue antes de tentar novamente.",
+              save_conflict: "Seu save mudou em outra aba. Recarregue antes de tentar novamente.",
+              save_unavailable: "O save não está pronto. Aguarde carregar e tente novamente.",
+              checkpoint_unavailable: "Não foi possível confirmar o save. Recarregue e tente novamente.",
+              confirmation_unknown: "Não foi possível confirmar o resgate. Recarregue antes de repetir.",
+              unauthenticated: "Entre em sua conta para resgatar este código.",
+            };
+            throw new Error(messages[result.reason ?? ""] ?? "Não foi possível resgatar o código de Land Comum. Tente novamente.");
+          }
+          setIdle((current) => {
+            const patched = patchLandCommonSnapshot(
+              { idle: current },
+              confirmedReward.item_qty ?? 0,
+              { idle: confirmedCheckpoint },
+              confirmedSavedAt,
+            ) as { idle: IdleState };
+            idleRef.current = patched.idle;
+            saveIdle(patched.idle);
+            return patched.idle;
+          });
+          setCodeInput("");
+          const qty = confirmedReward.reward_qty ?? 200;
+          const message = `💎 ${qty} Cristais Vermelhos entregues! Vá até a Land Revo e compre sua Land Comum por 200.`;
+          setCodeMsg({ kind: "ok", text: message });
+          pushChat(message, "cap");
+        } catch (error) {
+          setCodeMsg({ kind: "err", text: error instanceof Error ? error.message : "Falha ao resgatar o ticket de Land Comum." });
+        } finally {
+          landTicketCodeBusyRef.current = false;
+        }
+      })();
+      return;
+    }
 
     // Código de recompensa especial com 2 usos por conta. Fica ANTES da trava
     // de uso único porque o segundo resgate é permitido pelo servidor.
