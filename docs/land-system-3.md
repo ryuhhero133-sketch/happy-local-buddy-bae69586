@@ -7,6 +7,9 @@ Ampliação da Central existente, sem resetar saves, propriedades, Pokémon ou e
 - **Produção ao vivo**, **Como funciona** (segunda aba) e **Loja e suprimentos**.
 - GIFs existentes e sprites 4×4 animados, efeitos aquáticos, mineração de ouro/cristais, barras de tempo e previsões separadas do saldo já confirmado.
 - **Equipe simplificada:** a troca aparece no próprio espaço como “programado”, fica bloqueada até o ciclo terminar e não oferece cancelamento pela Central. Os ícones usam molduras quadradas com `object-fit: contain` para não achatar sprites de proporções diferentes.
+- **Loja com expansão:** a aba Loja permite abrir a compra de outra Land, respeitando o limite de **3 por conta**, com Comum por 200 e Superior por 10.000 Cristais Vermelhos. O posicionamento continua sendo confirmado na Land Revo.
+- **Missões da Land:** nova aba mostra os requisitos dos níveis 2 e 3, o progresso real, quais Pokémon farmar e onde encontrá-los. O painel também explica que é preciso parar a produção/aguardar o ciclo para evoluir.
+- **Drops de evolução corrigidos:** Lenha agora cai de Pinsir/Scyther, Fibra também cai de Bulbasaur/Ivysaur, Pedra cai de Pokémon de rocha (Onix, Graveler, Rhyhorn, Rhydon, Sandshrew, Sandslash, Geodude e Golem) e Ferro continua em Magnemite/Magneton. As regras usam a escassez global já existente.
 - Estoque de combustível, custo de cada trabalhador e motivo de descanso/pausa visíveis. A Central continua acessível pelo botão Minha Land em qualquer mapa.
 - Raros aceitos **somente na mineração de ouro ou descanso**, sem cristais, loot raro ou suporte elemental. Base: 400 ouro/dia na Superior ou 320 na Comum, em quatro ciclos, antes de eventos; custo-base 100 ouro/dia, com desconto da categoria aplicável.
 - Catálogo de identidade ampliado para 300 espécies; a raridade elegível é a do indivíduo, não a raridade típica da espécie.
@@ -33,7 +36,7 @@ Validação final:
 - As três migrations foram aplicadas no Supabase `REVO EMERALD BLESSED`, com versões alinhadas aos arquivos locais. Permaneceram **22 propriedades e 13 trabalhadores**; o catálogo passou de 141 para 300 espécies.
 - Smoke test remoto executou a RPC oficial em subtransação revertida e verificou que save, propriedades e trabalhadores permaneceram idênticos. Nenhuma fruta/suprimento de jogador foi consumido no teste.
 - Os dois códigos de Cristal Vermelho foram aplicados com **0 usos**: 200 e 12.000. Um smoke test transacional sintético verificou os dois valores e o rollback, sem consumir os códigos reais.
-- **26 testes focados passaram**, incluindo Land, merge de save, códigos de cristal, Rotas Continental, níveis, colisão e chegada no mato.
+- **Testes focados passaram**, incluindo Land, loja/expansão, missões de evolução, drops, merge de save, códigos de cristal, Rotas Continental, níveis, colisão e chegada no mato.
 - `landLive.integration.mjs` passou; regressões SQL de Farm Offline, Black Mitic Lab, BLACKMITIC4 e Main Quest passaram com esta atualização carregada.
 - `npm run build` passou. Comparação TypeScript com `HEAD`: **202 diagnósticos antes/depois, nenhum novo**.
 - Há falhas anteriores fora desta mudança: teste da grade da mochila espera 24 itens, mas a configuração atual usa 30; allowlist de Mercado já difere para `carta_montaria_30`; testes antigos de mapas privados ainda esperam o bloqueio que a publicação das Rotas Continental removeu. Não foram alteradas regras do jogo para satisfazer essas expectativas antigas.

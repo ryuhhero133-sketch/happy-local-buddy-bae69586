@@ -59,6 +59,9 @@ const GROUND_SPECIES = [
 ];
 const VENUSAUR = ["venusaur", "venusaur_shiny"];
 const BULBA_IVY = ["bulbasaur", "bulbasaur_shiny", "ivysaur", "ivysaur_shiny"];
+// Recursos de evolução da Land: fontes explícitas para as quests do painel.
+const WOOD_SPECIES = ["pinsir", "scyther"];
+const ROCK_SPECIES = ["onix", "graveler", "rhyhorn", "rhydon", "sandshrew", "sandslash", "geodude", "golem"];
 
 const COG_MATS: MaterialId[] = ["cog_red", "cog_brown", "cog_blue", "cog_orange"];
 
@@ -71,10 +74,15 @@ export const SAFIRA_CHANCE = PEPITA_CHANCE / SAFIRA_OVER_PEPITA; // = 0.03 (3%)
 
 export const DROP_RULES: DropRule[] = [
   // NERF GERAL DE MATERIAIS — antes ficava fácil demais (≈2x mais raro).
-  // Fibra — fonte principal: Venusaur (planta). 15%.
+  // Fibra — linha evolutiva de Bulbasaur (inclui Venusaur). 15% (+ 10% para os estágios menores).
   { id: "fibra", mat: "fibra", label: "Fibra", img: fibraUrl, chance: 0.15, qty: 1, species: VENUSAUR },
+  { id: "fibra-bulba", mat: "fibra", label: "Fibra", img: fibraUrl, chance: 0.10, qty: 1, species: BULBA_IVY },
   // Ferro — Pokémon de aço. 15%.
   { id: "ferro", mat: "ferro", label: "Ferro", img: ferroUrl, chance: 0.15, qty: 1, species: STEEL_SPECIES },
+  // Madeira — Pinsir/Scyther derrubam troncos nas Rotas Continental.
+  { id: "lenha", mat: "lenha", label: "Lenha", img: lenhaUrl, chance: 0.18, qty: 1, species: WOOD_SPECIES },
+  // Pedra — Pokémon de rocha das rotas altas.
+  { id: "pedra", mat: "pedra", label: "Pedra", img: pedraUrl, chance: 0.12, qty: 1, species: ROCK_SPECIES },
   // Especial metálico — aço, raro e independente. 3% sucata.
   { id: "sucata", mat: "sucata", label: "Sucata", img: sucataUrl, chance: 0.03, qty: 1, species: STEEL_SPECIES },
   // Buquê — Bulbasaur/Ivysaur, baixo, quest. 3%.
@@ -170,7 +178,7 @@ export const DROP_IMG_BY_MAT: Partial<Record<MaterialId, string>> = {
   cr_yellow: crYellowUrl, cr_green: crGreenUrl, cr_purple: crPurpleUrl,
 };
 export const DROP_LABEL_BY_MAT: Partial<Record<MaterialId, string>> = {
-  fibra: "Fibra", ferro: "Ferro", agua: "Água", bronze: "Bronze",
+  fibra: "Fibra", ferro: "Ferro", lenha: "Lenha", pedra: "Pedra", agua: "Água", bronze: "Bronze",
   buque: "Buquê", chicote: "Chicote", escamas: "Escamas",
   perola: "Pérola", pepita: "Pepita de Ouro", flor: "Flor",
   cr_purple: "Cristal Roxo",

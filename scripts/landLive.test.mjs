@@ -64,6 +64,17 @@ test("red crystal codes are global single-use and never stored as plaintext in t
   assert.match(route, /redeem_red_crystal_code/);
   assert.match(route, /\(CRISTAL200\|CRISTAL12K\)\[A-Z2-9\]\{20\}/);
 });
+test("Land has its own shop purchase path, evolution missions and farmable material drops", () => {
+  const panel = read("src/components/land-production/LandProductionPanel.tsx");
+  const drops = read("src/game/drops.ts");
+  assert.match(panel, /Missões da Land/);
+  assert.match(panel, /Comprar outra Land/);
+  assert.match(panel, /landLimit/);
+  assert.match(drops, /id: "lenha".*WOOD_SPECIES/s);
+  assert.match(drops, /id: "pedra".*ROCK_SPECIES/s);
+  assert.match(drops, /id: "fibra-bulba"/);
+  assert.match(read("src/components/land-production/LandMissionGuide.tsx"), /Como evoluir/);
+});
 test("the existing Land panel connects tutorial, real forecasts, supplies and animation", () => {
   const panel = read("src/components/land-production/LandProductionPanel.tsx");
   assert.match(panel, /Como funciona/);

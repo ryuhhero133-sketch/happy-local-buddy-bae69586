@@ -6366,7 +6366,8 @@ const confirmName = () => {
         { id: "superior" as const, name: "Land Superior", price: 10000, efficiency: 100, capacity: 3000, fruits: 10, cap: 400, discount: 20 },
       ];
       const selected = categories.find((c) => c.id === landBuyCategory) ?? categories[0];
-      const canBuy = inRevo && red >= selected.price;
+      const atLandLimit = count >= LAND_MAX;
+      const canBuy = inRevo && !atLandLimit && red >= selected.price;
       return (
         <>
           {confirmBar}
@@ -6415,7 +6416,12 @@ const confirmName = () => {
                 Vá até o mapa Land Revo para posicionar.
               </div>
             )}
-            {inRevo && red < selected.price && (
+            {atLandLimit && (
+              <div style={{ fontSize: 10, color: "#b91c1c", textAlign: "center", marginTop: 10, fontWeight: 800 }}>
+                Limite de {LAND_MAX} Lands por conta atingido.
+              </div>
+            )}
+            {inRevo && !atLandLimit && red < selected.price && (
               <div style={{ fontSize: 10, color: "#b91c1c", textAlign: "center", marginTop: 10, fontWeight: 800 }}>
                 Faltam {(selected.price - red).toLocaleString("pt-BR")} Cristais Vermelhos para {selected.name}.
               </div>
@@ -6449,9 +6455,11 @@ const confirmName = () => {
     if (!landLegacyOpen) return <LandProductionPanel
       key={land.id} landId={land.id} name={def.name}
       collection={idle.collection ?? []} inventory={idle.items} portraits={GIF} sheets={SPRITE_SHEET}
+      caughtSpecies={idle.caughtSpecies ?? []} landsCount={(idle.lands ?? []).length} landLimit={LAND_MAX}
       gold={idle.bank.gold} crystals={idle.bank.crystals} activePets={[...team, ...restingBench]}
-      onClose={closePanel} onLegacy={() => setLandLegacyOpen(true)} onAction={runLandAction}
-      onFeedAll={feedAllLandPets}
+      onClose={closePanel} onLegacy={() => setLandLegacyOpen(true)}
+      onBuyLand={(category) => { setLandBuyCategory(category); setLandPanel({ mode: "build" }); playClick(); }}
+      onAction={runLandAction} onFeedAll={feedAllLandPets}
     />;
     return (
       <>

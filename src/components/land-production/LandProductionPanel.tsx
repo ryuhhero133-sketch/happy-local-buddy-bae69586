@@ -4,6 +4,7 @@ import type { Species } from "@/game/systems";
 import { CrestGlyph, ShieldGlyph } from "@/components/StatusGlyph";
 import { LandGlyph } from "./LandGlyph";
 import { LandTutorial } from "./LandTutorial";
+import { LandMissionGuide } from "./LandMissionGuide";
 import { KnowledgeFruitControls } from "./KnowledgeFruit";
 import { LAND_SUPPLY_PACKS } from "@/game/knowledgeFruit";
 import { zoneSheet } from "@/game/grassZones";
@@ -56,7 +57,9 @@ const BIOME_NAMES: Record<string, string> = { forest: "Florestal", meadow: "Camp
 type Props = {
   landId: string; name: string; collection: LandPet[]; inventory: Record<string, number>;
   gold?: number; crystals?: number; activePets?: LandPet[]; sheets?: Partial<Record<string, string>>;
+  caughtSpecies?: string[]; landsCount?: number; landLimit?: number;
   portraits: Partial<Record<string, string>>; onClose: () => void; onLegacy: () => void;
+  onBuyLand?: (category: "common" | "superior") => void;
   onAction: (id: string, action: LandAction, payload?: Record<string, unknown>) => Promise<LandProductionState>;
   onFeedAll?: () => void | Promise<void>;
 };
@@ -88,7 +91,7 @@ function Meter({ label, value, caption, color = "emerald" }: { label: string; va
 
 export function LandProductionPanel(p: Props) {
   const [state, setState] = useState<LandProductionState | null>(null);
-  const [tab, setTab] = useState<"production" | "tutorial" | "shop">("production");
+  const [tab, setTab] = useState<"production" | "tutorial" | "missions" | "shop">("production");
   const [purchase, setPurchase] = useState<string | null>(null);
   const purchaseConfirmation = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -224,7 +227,7 @@ export function LandProductionPanel(p: Props) {
         <span className="lp-countdown"><Clock3 /><small>PRÓXIMO CICLO EM</small><b>{running ? cycleClock(remaining) : "—"}</b></span>
       </div>
       <nav inert={!!modal} className="lp-tabs" aria-label="Abas da Land">
-        {([["production", "Produção ao vivo"], ["tutorial", "Como funciona"], ["shop", "Loja e suprimentos"]] as const).map(([id, label]) =>
+        {([["production", "Produção ao vivo"], ["missions", "Missões da Land"], ["tutorial", "Como funciona"], ["shop", "Loja e suprimentos"]] as const).map(([id, label]) =>
           <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
       <div ref={scroll} inert={!!modal} className="lp-scroll">
@@ -232,6 +235,24 @@ export function LandProductionPanel(p: Props) {
         {notice && <div className="lp-feedback" role="status"><Check />{notice}</div>}
         {!state && <div className="lp-loading"><CrestGlyph size={40} /><h2>{busy ? "Consultando sua propriedade…" : "Aguardando conexão"}</h2><p>Somente resultados confirmados pelo servidor aparecem aqui.</p></div>}
         {tab === "tutorial" && <LandTutorial />}
+        {state && tab === "missions" && <LandMissionGuide
+          level={state.level}
+          inventory={p.inventory}
+          caughtSpecies={p.caughtSpecies ?? []}
+          onOpenEvolution={p.onLegacy}
+        />}
+        {state && rules && tab === "shop" && <section className="lp-land-shop">
+          <header><span>EXPANDIR A CONTA</span><h2>Comprar outra Land</h2></header>
+          <p>Você pode manter até <b>{p.landLimit ?? 3} Lands por conta</b>. A compra abre o posicionamento no mapa Land Revo; a Land começa no nível 1.</p>
+          <div className="lp-land-shop__status"><span>Suas Lands: <b>{p.landsCount ?? 1}/{p.landLimit ?? 3}</b></span><span>Cristais Vermelhos na mochila: <b>{fmt(Number(p.inventory.cr_red ?? 0))}</b></span></div>
+          {(p.landsCount ?? 1) >= (p.landLimit ?? 3)
+            ? <p className="lp-note">Limite de {p.landLimit ?? 3} Lands atingido. Venda ou remova uma propriedade antes de comprar outra.</p>
+            : <div className="lp-land-shop__actions">
+              <button type="button" className="lp-button lp-button--emerald" disabled={!p.onBuyLand} onClick={() => p.onBuyLand?.("common")}><img src={house} alt="" />Comum · 200 vermelhos</button>
+              <button type="button" className="lp-button lp-button--purple" disabled={!p.onBuyLand} onClick={() => p.onBuyLand?.("superior")}><img src={house} alt="" />Superior · 10.000 vermelhos</button>
+            </div>}
+          <p className="lp-note">A posição é escolhida por você na Land Revo. O servidor valida o saldo, o limite de 3 e a distância entre propriedades.</p>
+        </section>}
         {state && rules && tab === "shop" && <section className="lp-supply-shop">
           <h2>Loja da Land · ouro sai de circulação</h2>
           <p>Compre suprimentos operacionais para esta propriedade. Cada unidade cobre 1 de custo-ouro dos ciclos. Os custos atuais são mantidos; nunca há abastecimento automático escondido.</p>

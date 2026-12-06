@@ -287,6 +287,47 @@
 .lp-tutorial, .lp-supply-shop { padding: 12px; color: #ecdfbb; }
 .lp-tutorial > h2, .lp-supply-shop > h2 { color: #ffe09c; font: bold 23px Georgia,serif; }
 .lp-tutorial > p, .lp-supply-shop > p { margin: 10px 0; color: #bacbb0; font-size: 12px; max-width: 900px; }
+.lp-land-shop { margin-bottom: 12px; padding: 16px; border: 2px ridge #a98548; border-radius: 5px; background: #273b2b; color: #e8e3c6; }
+.lp-land-shop > header span, .lp-missions__hero > span { color: #baa978; font-size: 8px; letter-spacing: 2px; }
+.lp-land-shop > header h2, .lp-missions__hero h2 { margin-top: 3px; color: #ffe09c; font: bold 22px Georgia,serif; }
+.lp-land-shop > p { max-width: 850px; margin: 8px 0; color: #bdcbb0; font-size: 11px; line-height: 1.5; }
+.lp-land-shop__status { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0; padding: 9px 11px; border: 1px solid #7c9565; background: #1b2e23; border-radius: 4px; font-size: 11px; }
+.lp-land-shop__status b { color: #ffe3a0; }
+.lp-land-shop__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lp-land-shop__actions .lp-button { flex: 1; min-width: 190px; }
+.lp-missions { padding: 14px; color: #e8e3c6; }
+.lp-missions__hero { padding: 16px; border: 1px solid #9e8a57; border-radius: 5px; background: linear-gradient(120deg,#213829,#40502f); }
+.lp-missions__hero p { max-width: 900px; margin: 8px 0 0; color: #c5d1b5; font-size: 11px; line-height: 1.55; }
+.lp-mission-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.lp-mission-card { padding: 12px; border: 2px ridge #a98548; border-radius: 5px; background: #2d3d2d; }
+.lp-mission-card.is-next { border-color: #e2c46e; box-shadow: 0 0 0 1px #e2c46e55; }
+.lp-mission-card.is-complete { border-color: #7ca667; background: #2c4930; }
+.lp-mission-card > header { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: #f3d98e; font-size: 11px; }
+.lp-mission-card > header b { color: #b7c995; font-size: 9px; }
+.lp-mission-card.is-next > header b { color: #ffe08a; }
+.lp-mission-card__done { color: #b9e2a8; font-size: 11px; line-height: 1.5; }
+.lp-mission-req { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 7px; margin-top: 6px; padding: 6px; border: 1px solid #607956; border-radius: 4px; background: #1d3025; }
+.lp-mission-req.is-done { border-color: #64864d; background: #294b30; }
+.lp-mission-req > img { width: 30px; height: 30px; object-fit: contain; }
+.lp-mission-req__glyph { display: grid; place-items: center; width: 30px; height: 30px; font-size: 19px; }
+.lp-mission-req b, .lp-mission-req small { display: block; }
+.lp-mission-req b { color: #f3e4b8; font-size: 10px; }
+.lp-mission-req small { color: #aebfa0; font-size: 8px; line-height: 1.35; }
+.lp-mission-req > strong { color: #ffe08a; font-size: 12px; white-space: nowrap; }
+.lp-mission-req.is-done > strong { color: #a9e28a; }
+.lp-farm-guide { margin-top: 14px; padding: 12px; border: 1px solid #786b49; border-radius: 5px; background: #203126; }
+.lp-farm-guide h3, .lp-evolution-steps h3 { color: #f3d98e; font: bold 16px Georgia,serif; }
+.lp-farm-guide > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.lp-farm-guide article { display: flex; gap: 8px; padding: 8px; border: 1px solid #5f774e; border-radius: 4px; background: #293d2b; }
+.lp-farm-guide article > img { width: 30px; height: 30px; object-fit: contain; flex: 0 0 30px; }
+.lp-farm-guide article b, .lp-farm-guide article small { display: block; }
+.lp-farm-guide article b { color: #e9e0b8; font-size: 10px; }
+.lp-farm-guide article small { color: #b5c7a5; font-size: 8px; }
+.lp-farm-guide article p { margin: 4px 0 0; color: #a9b99b; font-size: 9px; line-height: 1.35; }
+.lp-evolution-steps { margin-top: 12px; padding: 12px; border: 1px solid #786b49; border-radius: 5px; background: #203126; }
+.lp-evolution-steps ol { margin: 8px 0 12px; padding-left: 20px; color: #c6d2b7; font-size: 10px; line-height: 1.6; }
+.lp-evolution-steps li + li { margin-top: 3px; }
+.lp-evolution-steps b { color: #f0dda3; }
 .lp-guide-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin-top: 16px; }
 .lp-guide-grid article { background: #293c2d; border: 1px solid #9f8d5a; border-radius: 6px; padding: 14px; }
 .lp-guide-grid article > b { color: #fae2a1; font: bold 16px Georgia,serif; }
@@ -311,7 +352,7 @@
   .lp-sheet-sprite, .lp-work-effects > i, .lp-worker__scene::before, .lp-worker__scene::after, .lp-worker-progress i, .lp-meter__track i { animation: none !important; }
 }
 @media(max-width:720px) {
-  .lp-guide-grid, .lp-supply-grid { grid-template-columns: 1fr; }
+  .lp-guide-grid, .lp-supply-grid, .lp-mission-grid, .lp-farm-guide > div { grid-template-columns: 1fr; }
   .lp-tabs { padding: 5px; }
   .lp-tabs button { font-size: 9px; }
   .lp-fuel-status { gap: 5px; font-size: 9px; }
