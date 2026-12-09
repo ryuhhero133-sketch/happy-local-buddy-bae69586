@@ -8,8 +8,12 @@ const css = read("src/components/BlackMiticLabShop.css");
 const icons = read("src/components/ItemPixelIcon.tsx");
 const idle = read("src/routes/idle.tsx");
 const migration = read("supabase/migrations/20261129155200_black_mitic_thirty_limit.sql");
+const priceMigration = read("supabase/migrations/20261208120000_black_mitic_lab_price_20000.sql");
 
 test("loja usa o ovo Black Mitic e o ícone ball-ultra do projeto", () => {
+  assert.match(shop, /BLACK_MITIC_TICKET_PRICE/);
+  assert.match(priceMigration, /20000/);
+  assert.match(priceMigration, /v_red := v_red - 20000/);
   assert.match(shop, /black-mitic-lab-shell/);
   assert.match(shop, /black-mitic-lab\/black-mitic-egg\.webp/);
   assert.match(shop, /black-mitic-lab\/ball-ultra\.webp/);

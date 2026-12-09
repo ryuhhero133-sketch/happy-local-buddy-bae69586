@@ -21,6 +21,7 @@ import { ChristmasEventBanner } from "@/components/ChristmasEventBanner";
 import { OfflineFarmReport } from "@/components/OfflineFarmReport";
 import {
   BLACK_MITIC_LAB_LIMIT,
+  BLACK_MITIC_TICKET_PRICE,
   patchBlackMiticLabSnapshot,
   type BlackMiticLabAction, type BlackMiticLabEgg, type BlackMiticLabResult,
   type BlackMiticLabSpecies, type BlackMiticLabStatus,
@@ -3870,7 +3871,7 @@ function IdlePage() {
       if (!result.ok || !reward || !checkpoint) {
         if (result.reason === "black_mitic_limit") setBlackMiticLabPurchased(BLACK_MITIC_LAB_LIMIT);
         const errors: Record<string, string> = {
-          insufficient_red_crystals: "Você precisa de 3.000 Diamantes Vermelhos para comprar 2 tickets.",
+          insufficient_red_crystals: `Você precisa de ${BLACK_MITIC_TICKET_PRICE.toLocaleString("pt-BR")} Diamantes Vermelhos para comprar 2 tickets.`,
           insufficient_tickets: "Compre um Ticket Black Mitic antes de escolher o ovo.",
           black_mitic_limit: `Limite de ${BLACK_MITIC_LAB_LIMIT} Black Mitic por conta atingido. Ative os ovos restantes; novas compras estão bloqueadas.`,
           incubator_full: "Limite de 6 ovos. Ative/choque um antes de comprar outro.",
@@ -3893,7 +3894,7 @@ function IdlePage() {
       setBlackMiticLabTickets(reward.tickets);
       setBlackMiticLabEggs(reward.eggs);
       setBlackMiticLabPurchased(reward.purchased);
-      const message = action === "buy_ticket" ? "🎫 2 Tickets Black Mitic comprados por 3.000 Diamantes Vermelhos!"
+      const message = action === "buy_ticket" ? `🎫 2 Tickets Black Mitic comprados por ${BLACK_MITIC_TICKET_PRICE.toLocaleString("pt-BR")} Diamantes Vermelhos!`
         : action === "choose_egg" ? `🥚 Ovo Black Mitic comprado! (${reward.purchased}/${BLACK_MITIC_LAB_LIMIT}) Ative no Laboratório para enviar à Coleção.`
           : `✦ ${reward.entry!.species.replace(/_/g, " ").toUpperCase()} BLACK MITIC na Coleção com 7 traits!`;
       setBlackMiticLabMessage(message);

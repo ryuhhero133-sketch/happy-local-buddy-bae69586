@@ -61,6 +61,7 @@ try {
     "supabase/migrations/20261205190000_land_live_fruits_and_supplies.sql",
     "supabase/migrations/20261205200000_land_species_identity_catalog.sql",
     "supabase/migrations/20261205210000_red_crystal_reward_codes.sql",
+    "supabase/migrations/20261208120000_black_mitic_lab_price_20000.sql",
   ]) await execFile(file);
   // The reward-code RPC is additive; keep the existing SQL suites running with it.
   for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql", "scripts/rewardCodeBlackMitic4.integration.sql", "scripts/shinyMainQuest.integration.sql"]) {

@@ -10,8 +10,8 @@ const { BLACK_MITIC_LAB_CATALOG: catalog, BLACK_MITIC_LAB_LIMIT: limit,
   patchBlackMiticLabSnapshot: patch, blackMiticLabSpeciesLabel: label } =
   await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
-test("catálogo tem sete espécies compráveis e o pacote entrega 2 tickets por 3k", () => {
-  assert.equal(price, 3000);
+test("catálogo tem sete espécies compráveis e o pacote entrega 2 tickets por 20k", () => {
+  assert.equal(price, 20000);
   assert.equal(quantity, 2);
   assert.equal(limit, 30);
   assert.equal(leaderPct, 20);

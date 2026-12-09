@@ -66,7 +66,7 @@ export function BlackMiticLabShop(props: Props) {
           </div>
           <button type="button" className="black-mitic-lab__button black-mitic-lab__button--gold"
             disabled={!canBuyTickets} onClick={props.onBuyTicket}
-            aria-label="Comprar 2 Tickets Black Mitic por 3.000 Diamantes Vermelhos">
+            aria-label={`Comprar ${BLACK_MITIC_TICKET_QUANTITY} Tickets Black Mitic por ${BLACK_MITIC_TICKET_PRICE.toLocaleString("pt-BR")} Diamantes Vermelhos`}>
             <img src={ultraBallImage} alt="" />
             {props.busy ? "PROCESSANDO…" : "COMPRAR 2 TICKETS"}
           </button>

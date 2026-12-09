@@ -1,5 +1,5 @@
 /** Catálogo visual. Preço, saldo e entrega são revalidados pela RPC. */
-export const BLACK_MITIC_TICKET_PRICE = 3_000;
+export const BLACK_MITIC_TICKET_PRICE = 20_000;
 export const BLACK_MITIC_TICKET_QUANTITY = 2;
 /** Limite vitalício por conta, incluindo ovos já ativados. */
 export const BLACK_MITIC_LAB_LIMIT = 30;
