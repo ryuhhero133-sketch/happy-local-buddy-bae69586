@@ -17,8 +17,8 @@ const FARM_GUIDE: Record<string, Guide> = {
   fibra: {
     art: fibraArt,
     species: "Bulbasaur, Ivysaur e Venusaur",
-    place: "Rota Continental I e mapas com Pokémon de Planta",
-    tip: "A linha evolutiva de Bulbasaur é a fonte principal. Venusaur tem a maior chance.",
+    place: "Matinhos GBA das rotas, incluindo as Rotas Continental",
+    tip: "Bulbasaur aparece em 1% dos encontros no mato GBA e tem 3,5% de chance de derrubar 1 Fibra. Colete o item no chão. Venusaur tem a maior chance.",
   },
   pedra: {
     art: pedraArt,

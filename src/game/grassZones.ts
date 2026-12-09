@@ -20,6 +20,8 @@ export const GRASS_RARE_SPAWNS: Record<string, Partial<Record<number, ZoneRareSp
   },
 };
 
+// Bulbasaur: 1% por encontro em cada zona de mato GBA, sem spawn fora do mato.
+// As demais espécies mantêm o total de 100% e as faixas de nível dos mapas.
 export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
   1: [
     { species: "pidgey", min: 1, max: 4, pct: 25 },
@@ -33,7 +35,7 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "bulbasaur", min: 8, max: 8, pct: 1 },
   ],
   2: [
-    { species: "oddish", min: 8, max: 12, pct: 18 },
+    { species: "oddish", min: 8, max: 12, pct: 17 },
     { species: "paras", min: 8, max: 12, pct: 16 },
     { species: "metapod", min: 8, max: 12, pct: 15 },
     { species: "kakuna", min: 8, max: 12, pct: 15 },
@@ -44,9 +46,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "exeggcute", min: 14, max: 17, pct: 3 },
     { species: "eevee", min: 16, max: 18, pct: 1.5 },
     { species: "charmander", min: 18, max: 18, pct: 0.5 },
+    { species: "bulbasaur", min: 8, max: 12, pct: 1 },
   ],
   3: [
-    { species: "ekans", min: 18, max: 21, pct: 18 },
+    { species: "ekans", min: 18, max: 21, pct: 17 },
     { species: "sandshrew", min: 18, max: 22, pct: 16 },
     { species: "mankey", min: 18, max: 22, pct: 15 },
     { species: "meowth", min: 19, max: 23, pct: 12 },
@@ -56,9 +59,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "vulpix", min: 22, max: 26, pct: 5 },
     { species: "abra", min: 24, max: 27, pct: 3 },
     { species: "squirtle", min: 28, max: 28, pct: 1 },
+    { species: "bulbasaur", min: 18, max: 22, pct: 1 },
   ],
   4: [
-    { species: "nidorina", min: 28, max: 31, pct: 16 },
+    { species: "nidorina", min: 28, max: 31, pct: 15 },
     { species: "nidorino", min: 28, max: 31, pct: 16 },
     { species: "gloom", min: 28, max: 32, pct: 14 },
     { species: "weepinbell", min: 29, max: 33, pct: 14 },
@@ -69,9 +73,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "pinsir", min: 35, max: 38, pct: 2.5 },
     { species: "scyther", min: 35, max: 38, pct: 2.5 },
     { species: "kangaskhan", min: 38, max: 38, pct: 1 },
+    { species: "bulbasaur", min: 28, max: 32, pct: 1 },
   ],
   5: [
-    { species: "gastly", min: 38, max: 41, pct: 18 },
+    { species: "gastly", min: 38, max: 41, pct: 17 },
     { species: "drowzee", min: 38, max: 42, pct: 15 },
     { species: "grimer", min: 38, max: 42, pct: 15 },
     { species: "koffing", min: 39, max: 43, pct: 12 },
@@ -81,9 +86,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "ditto", min: 44, max: 47, pct: 5 },
     { species: "gengar", min: 46, max: 48, pct: 3 },
     { species: "alakazam", min: 48, max: 48, pct: 2 },
+    { species: "bulbasaur", min: 38, max: 42, pct: 1 },
   ],
   6: [
-    { species: "machoke", min: 48, max: 51, pct: 16 },
+    { species: "machoke", min: 48, max: 51, pct: 15 },
     { species: "graveler", min: 48, max: 52, pct: 15 },
     { species: "onix", min: 48, max: 53, pct: 14 },
     { species: "marowak", min: 49, max: 54, pct: 12 },
@@ -94,9 +100,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "dratini", min: 55, max: 59, pct: 4 },
     { species: "dragonair", min: 58, max: 60, pct: 2 },
     { species: "snorlax", min: 60, max: 60, pct: 1 },
+    { species: "bulbasaur", min: 48, max: 52, pct: 1 },
   ],
   7: [
-    { species: "seel", min: 60, max: 63, pct: 18 },
+    { species: "seel", min: 60, max: 63, pct: 17 },
     { species: "shellder", min: 60, max: 64, pct: 16 },
     { species: "horsea", min: 61, max: 65, pct: 14 },
     { species: "staryu", min: 62, max: 66, pct: 12 },
@@ -106,9 +113,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "starmie", min: 68, max: 73, pct: 5 },
     { species: "vaporeon", min: 70, max: 74, pct: 3 },
     { species: "lapras", min: 75, max: 75, pct: 2 },
+    { species: "bulbasaur", min: 60, max: 64, pct: 1 },
   ],
   8: [
-    { species: "dewgong", min: 75, max: 79, pct: 20 },
+    { species: "dewgong", min: 75, max: 79, pct: 19 },
     { species: "cloyster", min: 76, max: 80, pct: 18 },
     { species: "jynx", min: 76, max: 81, pct: 16 },
     { species: "starmie", min: 78, max: 82, pct: 14 },
@@ -117,10 +125,11 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "lapras", min: 82, max: 86, pct: 7 },
     { species: "gyarados", min: 84, max: 88, pct: 5 },
     { species: "dragonite", min: 88, max: 90, pct: 1 },
+    { species: "bulbasaur", min: 75, max: 79, pct: 1 },
   ],
   // Caverna BOBO MMM: pool rochoso/noturno, níveis baixos para acompanhar a rota.
   9: [
-    { species: "zubat", min: 4, max: 8, pct: 28 },
+    { species: "zubat", min: 4, max: 8, pct: 27 },
     { species: "geodude", min: 4, max: 8, pct: 24 },
     { species: "diglett", min: 5, max: 8, pct: 14 },
     { species: "machop", min: 6, max: 10, pct: 12 },
@@ -128,10 +137,11 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "ekans", min: 6, max: 10, pct: 7 },
     { species: "cubone", min: 8, max: 11, pct: 4 },
     { species: "onix", min: 10, max: 12, pct: 2 },
+    { species: "bulbasaur", min: 4, max: 8, pct: 1 },
   ],
   // ===== Mapas privados Rotas Continental (GBA) — endgame 100–280 =====
   10: [
-    { species: "oddish", min: 100, max: 106, pct: 18 },
+    { species: "oddish", min: 100, max: 106, pct: 21 },
     { species: "bellsprout", min: 100, max: 107, pct: 16 },
     { species: "exeggcute", min: 102, max: 109, pct: 14 },
     { species: "venonat", min: 104, max: 112, pct: 12 },
@@ -140,10 +150,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "gloom", min: 110, max: 120, pct: 7 },
     { species: "weepinbell", min: 112, max: 122, pct: 6 },
     { species: "eevee", min: 118, max: 126, pct: 5 },
-    { species: "bulbasaur", min: 122, max: 130, pct: 4 },
+    { species: "bulbasaur", min: 122, max: 130, pct: 1 },
   ],
   11: [
-    { species: "pidgeotto", min: 130, max: 136, pct: 16 },
+    { species: "pidgeotto", min: 130, max: 136, pct: 15 },
     { species: "raticate", min: 130, max: 137, pct: 14 },
     { species: "mankey", min: 132, max: 139, pct: 12 },
     { species: "growlithe", min: 134, max: 141, pct: 10 },
@@ -155,9 +165,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "kangaskhan", min: 145, max: 153, pct: 5 },
     { species: "scyther", min: 148, max: 154, pct: 3 },
     { species: "pinsir", min: 148, max: 154, pct: 3 },
+    { species: "bulbasaur", min: 130, max: 134, pct: 1 },
   ],
   12: [
-    { species: "seel", min: 155, max: 161, pct: 18 },
+    { species: "seel", min: 155, max: 161, pct: 17 },
     { species: "shellder", min: 155, max: 162, pct: 16 },
     { species: "horsea", min: 157, max: 164, pct: 14 },
     { species: "staryu", min: 158, max: 166, pct: 12 },
@@ -167,9 +178,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "lapras", min: 168, max: 174, pct: 6 },
     { species: "gyarados", min: 170, max: 175, pct: 4 },
     { species: "dratini", min: 170, max: 175, pct: 3 },
+    { species: "bulbasaur", min: 155, max: 159, pct: 1 },
   ],
   13: [
-    { species: "seel", min: 175, max: 181, pct: 16 },
+    { species: "seel", min: 175, max: 181, pct: 15 },
     { species: "shellder", min: 175, max: 182, pct: 14 },
     { species: "horsea", min: 177, max: 184, pct: 12 },
     { species: "staryu", min: 178, max: 186, pct: 11 },
@@ -181,9 +193,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "lapras", min: 190, max: 195, pct: 4 },
     { species: "gyarados", min: 190, max: 195, pct: 2 },
     { species: "dratini", min: 192, max: 195, pct: 2 },
+    { species: "bulbasaur", min: 175, max: 179, pct: 1 },
   ],
   14: [
-    { species: "gastly", min: 195, max: 201, pct: 20 },
+    { species: "gastly", min: 195, max: 201, pct: 19 },
     { species: "drowzee", min: 195, max: 202, pct: 18 },
     { species: "grimer", min: 196, max: 204, pct: 15 },
     { species: "koffing", min: 197, max: 205, pct: 13 },
@@ -193,9 +206,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "ditto", min: 206, max: 211, pct: 5 },
     { species: "gengar", min: 208, max: 212, pct: 3 },
     { species: "alakazam", min: 210, max: 212, pct: 2 },
+    { species: "bulbasaur", min: 195, max: 199, pct: 1 },
   ],
   15: [
-    { species: "gastly", min: 212, max: 217, pct: 18 },
+    { species: "gastly", min: 212, max: 217, pct: 17 },
     { species: "haunter", min: 214, max: 219, pct: 16 },
     { species: "gengar", min: 216, max: 221, pct: 12 },
     { species: "drowzee", min: 215, max: 220, pct: 10 },
@@ -207,9 +221,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "ditto", min: 222, max: 226, pct: 5 },
     { species: "grimer", min: 223, max: 226, pct: 3 },
     { species: "koffing", min: 223, max: 226, pct: 3 },
+    { species: "bulbasaur", min: 212, max: 216, pct: 1 },
   ],
   16: [
-    { species: "gastly", min: 226, max: 231, pct: 16 },
+    { species: "gastly", min: 226, max: 231, pct: 15 },
     { species: "haunter", min: 228, max: 233, pct: 14 },
     { species: "gengar", min: 230, max: 235, pct: 12 },
     { species: "kadabra", min: 229, max: 234, pct: 9 },
@@ -221,9 +236,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "lapras", min: 235, max: 240, pct: 5 },
     { species: "dragonair", min: 236, max: 240, pct: 4 },
     { species: "dragonite", min: 238, max: 240, pct: 4 },
+    { species: "bulbasaur", min: 226, max: 230, pct: 1 },
   ],
   17: [
-    { species: "seel", min: 240, max: 245, pct: 16 },
+    { species: "seel", min: 240, max: 245, pct: 15 },
     { species: "dewgong", min: 241, max: 246, pct: 14 },
     { species: "cloyster", min: 242, max: 247, pct: 12 },
     { species: "jynx", min: 243, max: 248, pct: 10 },
@@ -235,9 +251,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "dragonite", min: 250, max: 252, pct: 4 },
     { species: "shellder", min: 240, max: 245, pct: 5 },
     { species: "horsea", min: 240, max: 246, pct: 4 },
+    { species: "bulbasaur", min: 240, max: 244, pct: 1 },
   ],
   18: [
-    { species: "machoke", min: 252, max: 256, pct: 16 },
+    { species: "machoke", min: 252, max: 256, pct: 15 },
     { species: "graveler", min: 252, max: 257, pct: 14 },
     { species: "onix", min: 253, max: 258, pct: 15 },
     { species: "marowak", min: 254, max: 259, pct: 10 },
@@ -248,9 +265,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "snorlax", min: 258, max: 262, pct: 5 },
     { species: "dragonair", min: 258, max: 262, pct: 5 },
     { species: "charizard", min: 260, max: 262, pct: 4 },
+    { species: "bulbasaur", min: 252, max: 256, pct: 1 },
   ],
   19: [
-    { species: "arcanine", min: 262, max: 267, pct: 26 },
+    { species: "arcanine", min: 262, max: 267, pct: 25 },
     { species: "charizard", min: 263, max: 268, pct: 18 },
     { species: "rhydon", min: 264, max: 269, pct: 15 },
     { species: "machamp", min: 265, max: 270, pct: 14 },
@@ -258,9 +276,10 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "onix", min: 263, max: 268, pct: 7 },
     { species: "dragonite", min: 268, max: 272, pct: 6 },
     { species: "dragonair", min: 268, max: 272, pct: 5 },
+    { species: "bulbasaur", min: 262, max: 266, pct: 1 },
   ],
   20: [
-    { species: "sandshrew", min: 272, max: 275, pct: 16 },
+    { species: "sandshrew", min: 272, max: 275, pct: 15 },
     { species: "ekans", min: 272, max: 275, pct: 14 },
     { species: "mankey", min: 272, max: 276, pct: 12 },
     { species: "rhyhorn", min: 273, max: 277, pct: 10 },
@@ -272,6 +291,7 @@ export const GRASS_ZONES: Record<number, ZoneSpawn[]> = {
     { species: "charizard", min: 277, max: 280, pct: 5 },
     { species: "dragonite", min: 278, max: 280, pct: 4 },
     { species: "arcanine", min: 278, max: 280, pct: 3 },
+    { species: "bulbasaur", min: 272, max: 276, pct: 1 },
   ],
 };
 

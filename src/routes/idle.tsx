@@ -13,6 +13,7 @@ import knowledgeFruitImg from "@/assets/icons/knowledge-fruit.svg";
 import knowledgeFruitSuperiorImg from "@/assets/icons/knowledge-fruit-superior.svg";
 import { KnowledgeFruitDialog, KnowledgeFruitBuff } from "@/components/land-production/KnowledgeFruit";
 import { isKnowledgeFruit, type KnowledgeFruitId } from "@/game/knowledgeFruit";
+import { isKnowledgeRewardVoucher, patchKnowledgeVoucherSnapshot, validKnowledgeVoucherReceipt, type KnowledgeVoucherReceipt } from "@/game/knowledgeRewardVoucher";
 import { LAND_ERRORS, patchLandSnapshot, validLandReceipt, validLandResult, type LandAction, type LandReceipt, type LandProductionState } from "@/game/landProduction";
 import { MAIN_QUEST_SEAL_DROP_CHANCE, MAIN_QUEST_SEALS, canDropMainQuestSeal, mainQuestSealForMap } from "@/game/mainQuestSeals";
 import { GameRestartPrompt } from "@/components/GameRestartPrompt";
@@ -9522,6 +9523,75 @@ const confirmName = () => {
   const redeemCrystalCode = () => {
     const raw = normalizeCode(codeInput);
     if (!raw) { setCodeMsg({ kind: "err", text: "Digite um código." }); return; }
+
+    // Pacote global no mesmo sistema de vouchers; o código completo não vai no bundle.
+    if (isKnowledgeRewardVoucher(raw)) {
+      if (globalRewardVoucherBusyRef.current) return;
+      if (!cloudBlobReady) {
+        setCodeMsg({ kind: "err", text: "Aguarde o save da nuvem carregar antes de resgatar." });
+        return;
+      }
+      globalRewardVoucherBusyRef.current = true;
+      setCodeMsg({ kind: "ok", text: "Validando e salvando o pacote completo no servidor…" });
+      void (async () => {
+        try {
+          let confirmed: KnowledgeVoucherReceipt | null = null;
+          let checkpointIdle: IdleState | null = null;
+          const result = await runCheckpointMutation(
+            buildFullBlob(),
+            async (expectedVersion) => {
+              const { data, error } = await (supabase as any).rpc("redeem_global_reward_voucher", {
+                p_code: raw, p_expected_version: expectedVersion,
+              });
+              if (error) throw error;
+              if (data?.ok !== true) return { ok: false, reason: data?.reason ?? "mutation_failed" };
+              if (!validKnowledgeVoucherReceipt(data, expectedVersion)) {
+                throw new Error("knowledge_voucher_invalid_server_response");
+              }
+              confirmed = data;
+              return { ok: true, server_version: data.server_version, value: data.server_version };
+            },
+            (snapshot, _value, checkpoint) => {
+              if (!confirmed) throw new Error("knowledge_voucher_confirmation_missing");
+              checkpointIdle = (checkpoint as { idle?: IdleState }).idle ?? null;
+              return patchKnowledgeVoucherSnapshot(snapshot, checkpoint, confirmed, raw);
+            },
+          );
+          const receipt = confirmed as KnowledgeVoucherReceipt | null;
+          const base = checkpointIdle as IdleState | null;
+          if (!result.ok || !receipt || !base) {
+            const messages: Record<string, string> = {
+              invalid_or_used: "Código inválido ou já resgatado. Este pacote tem um único uso em todo o jogo.",
+              inventory_cap: "Um dos itens atingiu o limite da Mochila. Nenhum item foi entregue e o código não foi consumido.",
+              stale: "Seu save mudou em outra aba. Recarregue antes de tentar novamente.",
+              save_conflict: "Seu save mudou em outra aba. Recarregue antes de tentar novamente.",
+              save_unavailable: "O save não está pronto. Aguarde carregar e tente novamente.",
+              save_incomplete: "Seu save na nuvem está incompleto. Jogue um pouco e tente novamente.",
+              checkpoint_unavailable: "Não foi possível confirmar o save. Recarregue e tente novamente.",
+              confirmation_unknown: "Não foi possível confirmar o resgate. Recarregue antes de repetir.",
+              unauthenticated: "Entre em sua conta para resgatar este código.",
+            };
+            throw new Error(messages[result.reason ?? ""] ?? "Não foi possível confirmar o pacote. Recarregue antes de tentar novamente.");
+          }
+          setIdle((current) => {
+            const patched = patchKnowledgeVoucherSnapshot({ idle: current }, { idle: base }, receipt, raw);
+            const next = patched.idle as IdleState;
+            idleRef.current = next;
+            saveIdle(next);
+            return next;
+          });
+          setCodeInput("");
+          const message = "🎁 Pacote entregue: 10 Frutas do Conhecimento, 30 Fibras, 10 Stones de cada elemento, 99 Ultra Balls, 2 Master Balls, 400 Esferas de Safira e 4 Tickets Ancestrais!";
+          setCodeMsg({ kind: "ok", text: message });
+          pushChat(message, "cap");
+        } catch (error) {
+          setCodeMsg({ kind: "err", text: error instanceof Error ? error.message : "Falha ao resgatar o pacote." });
+        } finally {
+          globalRewardVoucherBusyRef.current = false;
+        }
+      })();
+      return;
+    }
 
     // Ticket único de Land Comum (LANDCOMUM + 20 caracteres). O servidor
     // valida o hash, consome o uso e cria a propriedade nível 1 mesmo que a

@@ -62,9 +62,11 @@ try {
     "supabase/migrations/20261205200000_land_species_identity_catalog.sql",
     "supabase/migrations/20261205210000_red_crystal_reward_codes.sql",
     "supabase/migrations/20261208120000_black_mitic_lab_price_20000.sql",
+    "supabase/migrations/20261121210000_global_single_use_ancestral_and_vip_vouchers.sql",
+    "supabase/migrations/20261209223727_knowledge_bundle_global_voucher.sql",
   ]) await execFile(file);
   // The reward-code RPC is additive; keep the existing SQL suites running with it.
-  for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql", "scripts/rewardCodeBlackMitic4.integration.sql", "scripts/shinyMainQuest.integration.sql"]) {
+  for (const file of ["scripts/offlineFarm.integration.sql", "scripts/blackMiticLab.integration.sql", "scripts/rewardCodeBlackMitic4.integration.sql", "scripts/shinyMainQuest.integration.sql", "scripts/knowledgeRewardVoucher.integration.sql"]) {
     const result = await execFile(file);
     console.log(file, result.flatMap((entry) => entry.rows).filter(Boolean));
   }

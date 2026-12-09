@@ -74,7 +74,7 @@ export const SAFIRA_CHANCE = PEPITA_CHANCE / SAFIRA_OVER_PEPITA; // = 0.03 (3%)
 
 export const DROP_RULES: DropRule[] = [
   // NERF GERAL DE MATERIAIS — antes ficava fácil demais (≈2x mais raro).
-  // Fibra — linha evolutiva de Bulbasaur (inclui Venusaur). 15% (+ 10% para os estágios menores).
+  // Fibra — com a escassez global: 5,25% em Venusaur e 3,5% em Bulbasaur/Ivysaur.
   { id: "fibra", mat: "fibra", label: "Fibra", img: fibraUrl, chance: 0.15, qty: 1, species: VENUSAUR },
   { id: "fibra-bulba", mat: "fibra", label: "Fibra", img: fibraUrl, chance: 0.10, qty: 1, species: BULBA_IVY },
   // Ferro — Pokémon de aço. 15%.
