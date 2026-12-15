@@ -7527,7 +7527,7 @@ const confirmName = () => {
   // Retorna null = sem restrição (pool genérica por nível); [] = sem spawn.
   const allowedSpeciesForMap = (mapId: string): Species[] | null => {
     if (isTestMap(mapId)) return [];
-    if (mapId === RAID_MAP) return ["lapras", "cloyster", "dewgong", "gyarados", "gengar", "charizard", "dragonite", "arcanine", "charizard_shiny", "mewtwo_ancestral"];
+    if (mapId === RAID_MAP) return ["lapras", "cloyster", "dewgong", "gyarados", "gengar", "charizard", "dragonite", "arcanine", "charizard_shiny", "gengar_shiny", "dragonite_shiny", "gyarados_shiny", "mewtwo_ancestral"];
     if (mapId === "florest_bone") return ["cubone", "marowak", "rhyhorn", "cubone_shiny", "marowak_shiny", "rhyhorn_shiny", "marowak_plus"];
     if (mapId === "florest_ice") return ["vaporeon", "sandshrew", "sandslash", "sandshrew_shiny", "sandslash_shiny"];
     if (mapId === "valley_plume") return ["oddish", "gloom", "vileplume", "paras", "parasect", "eevee", "oddish_shiny", "gloom_shiny", "vileplume_shiny", "paras_shiny", "parasect_shiny", "snolax"];
@@ -8221,7 +8221,8 @@ const confirmName = () => {
   const [raidReceipt,setRaidReceipt]=useState("");
   const inRaid=idle.currentMap===RAID_MAP;
   const raidBusy=useRef(false);
-  const raidPosition=()=>({x:Math.max(8,Math.min(92,Math.round(trainerPosRef.current.x*100/WORLD_W))),y:Math.max(30,Math.min(88,Math.round(trainerPosRef.current.y*100/WORLD_H)))});
+  const seenRaidSkillSeq=useRef<number|null>(null);
+  const raidPosition=()=>{const p=followerStateRef.current??trainerPosRef.current;return {x:Math.max(8,Math.min(92,Math.round(p.x*100/WORLD_W))),y:Math.max(30,Math.min(88,Math.round(p.y*100/WORLD_H)))};};
   const raid=useRaidWorld(inRaid&&cloudBlobReady,raidPosition,()=>{setRaidErr("A sala foi encerrada.");useEditorTeleport("mapinha6",600,480);});
   useEffect(()=>{
     if(!inRaid)return;
@@ -8237,14 +8238,14 @@ const confirmName = () => {
         const x=Math.round(WORLD_W*m.x/100),y=Math.round(WORLD_H*m.y/100);
         return {id,sp:m.sp as Species,hp:m.hp,maxHp:m.max,x,y,spawnX:x,spawnY:y,
           level:(teamRef.current[0]?.level??1)+100,rarity:r!.black?"mythic_shiny":"mythic",face:"left",
-          giant:r!.wave===3,aggressive:true,behavior:"aggressive",aggroR:720,detectionRadius:720,
-          maxChaseDistance:900,editorSizePercent:r!.wave===3?220:100,wanderRadius:80};
+          giant:r!.wave===4,aggressive:true,behavior:"aggressive",aggroR:720,detectionRadius:720,
+          maxChaseDistance:900,editorSizePercent:r!.wave===4?160:100,wanderRadius:80};
       });
       return next.length===prev.length&&next.every((e,i)=>e===prev[i])?prev:next;
     });
   },[inRaid,raid.room,WORLD_W,WORLD_H]);
-  useEffect(()=>{if(!inRaid)setRaidPick(null);},[inRaid]);
-  const raidTransaction=async(action:"join"|"claim",arg:string):Promise<RaidState>=>{
+  useEffect(()=>{if(!inRaid){setRaidPick(null);seenRaidSkillSeq.current=null;}},[inRaid]);
+  const raidTransaction=async(action:"join"|"claim"|"weekly",arg:string):Promise<RaidState>=>{
     let confirmed:RaidState|null=null;let base:unknown=null;
     const result=await runCheckpointMutation(buildFullBlob(),async(expected)=>{
       const {data,error}=await (supabase as any).rpc("christmas_raid",{p_action:action,p_arg:arg,p_version:expected});
@@ -8287,6 +8288,30 @@ const confirmName = () => {
     }catch(e){setRaidErr(raidError(e));}
     finally{raidBusy.current=false;}
   };
+  const claimWeekly=async()=>{
+    if(raidBusy.current)return;raidBusy.current=true;setRaidErr("");
+    try{const c=await raidTransaction("weekly","");setRaidReceipt(c.weekly?`Recompensa de 7 dias · ${c.weekly.rank}º lugar no evento!`:"Recompensa de 7 dias entregue!");}
+    catch(e){setRaidErr(raidError(e));}
+    finally{raidBusy.current=false;}
+  };
+  useEffect(()=>{
+    if(!inRaid)return;
+    const seq=raid.state?.self_skill_seq;
+    if(typeof seq!=="number")return;
+    const previous=seenRaidSkillSeq.current;seenRaidSkillSeq.current=seq;
+    if(previous===null||seq<=previous)return;
+    const hp=raid.state?.self_hp??30;
+    const leader=teamRef.current[0];if(!leader)return;
+    const critHp=Math.max(1,Math.floor(calcIdleMaxHp(leader)*hp/100));
+    setLeaderHp(current=>{const next=current<=0?critHp:Math.min(current,critHp);leaderHpRef.current=next;return next;});
+    const currentGold=idleRef.current.bank?.gold??0;
+    const goldLost=Math.floor(currentGold*0.04);
+    if(goldLost>0){const next={...idleRef.current,bank:{...idleRef.current.bank,gold:Math.max(0,currentGold-goldLost)}};idleRef.current=next;setIdle(next);saveIdle(next);}
+    const tail=goldLost>0?` Perdeu ${goldLost.toLocaleString("pt-BR")} de ouro do treinador.`:"";
+    pushChat(`💥 CRÍTICO! Seu Pokémon ficou na área e caiu para ${hp}% de vida.${tail}`,"hit");
+    pushFxAt(trainerPosRef.current.x,trainerPosRef.current.y-50,`CRÍTICO! ${hp}% HP${goldLost>0?` · -${goldLost} ouro`:""}`,"enemyDmg");
+    if(goldLost>0)pushFxAt(trainerPosRef.current.x,trainerPosRef.current.y-18,`-${goldLost} ouro`,"gold");
+  },[inRaid,raid.state?.self_skill_seq]);
   const [teleportTransition, setTeleportTransition] = useState<WorldMapDestination | null>(null);
   const [worldTravelConfirm, setWorldTravelConfirm] = useState<{ mapId: string; name: string; gold: number; levelMin?: number; levelMax?: number } | null>(null);
   const teleportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -19111,7 +19136,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
         const idx = Math.floor(now / (4 * 60 * 1000)) % 3;
         return idx === 0 ? rawMap.bg : idx === 1 ? grassOddishBg2 : grassOddishBg3;
       })() }
-    : inRaid && raid.room?.wave===2 ? {...rawMap,bg:redLineBg} : rawMap;
+    : inRaid && (raid.room?.wave===2||raid.room?.wave===3) ? {...rawMap,bg:redLineBg} : rawMap;
   const visibleBuildings = BUILDINGS;
   const viewportBg = idle.currentMap === "arena" ? "#1f2028" : "#000";
 
@@ -24626,12 +24651,18 @@ A sucata afundou com o casco.
             {renderChopTrees()}
             {/* ===== Drops de recurso no chão ===== */}
             {renderGroundDrops()}
-            {inRaid&&raid.room?.drops.map(o=><button key={o.id} type="button" className={`xr-drop-world${raidPick?.id===o.id?" is-picked":""}`} style={{left:`${o.x}%`,top:`${o.y}%`}} aria-label={`${o.kind==="chest"?"Caixa épica":raidNames[o.kind]??o.kind}. Clique para selecionar`} onClick={ev=>{ev.stopPropagation();setRaidErr("");setRaidPick(o);}}>{o.kind==="chest"?"🎁":o.kind==="cr_red"?"💎":o.kind==="knowledge_fruit"?"🍇":"🌿"}</button>)}
+            {inRaid&&raid.room?.drops.map(o=><button key={o.id} type="button" className={`xr-drop-world${raidPick?.id===o.id?" is-picked":""}`} style={{left:`${o.x}%`,top:`${o.y}%`}} aria-label={`${o.kind==="chest"?"Caixa épica":raidNames[o.kind]??o.kind}. Clique para selecionar`} onClick={ev=>{ev.stopPropagation();setRaidErr("");setRaidPick(o);}}>
+              <img src={o.kind==="chest"?chestClosedImg:o.kind==="cr_red"?DROP_IMG_BY_MAT.cr_red:o.kind==="knowledge_fruit"?knowledgeFruitImg:DROP_IMG_BY_MAT.fibra} alt="" draggable={false}/>
+            </button>)}
             {inRaid&&raid.room&&Date.parse(raid.room.stage_at)>raid.time&&<>
               {[0,1,2].map(i=><img key={i} src={raidEgg} alt="Ovo ancestral flutuante" className="xr-egg" style={{left:`${38+i*12}%`,animationDelay:`${i*0.45}s`}}/>) }
               <div className="xr-egg-caption" style={{left:"50%",top:"67%"}}>Ovos ancestrais chocando…</div>
             </>}
-            {inRaid&&raid.state?.players?.map((p,i)=><span key={i} className="xr-world-player" style={{left:`${p.x}%`,top:`${p.y}%`}}>♦ {p.name} · {p.score}</span>)}
+            {inRaid&&raid.room?.skill_until&&Date.parse(raid.room.skill_until)>raid.time&&(()=>{const tone=raid.room!.wave===1?"ice":raid.room!.wave===2?"fire":raid.room!.wave===3?"black":"ancestral";const icon=tone==="ice"?"❄":tone==="fire"?"🔥":tone==="black"?"🖤":"✨";return <div className={`xr-skill-zone xr-skill-zone--${tone}`} style={{left:`${raid.room!.skill_x??50}%`,top:`${raid.room!.skill_y??70}%`,width:`${(raid.room!.skill_radius??20)*2}%`}}>
+              <i className="xr-skill-zone__aura" aria-hidden="true"/><i className="xr-skill-zone__bolts" aria-hidden="true"/>
+              <span>{icon} {raid.room!.skill_name??"Skill do Chefe"} · SAIA DA ÁREA {Math.max(0,Math.ceil((Date.parse(raid.room!.skill_until!)-raid.time)/1000))}s</span>
+            </div>;})()}
+            {inRaid&&raid.state?.players?.map((p,i)=><span key={i} className="xr-world-player" style={{left:`${p.x}%`,top:`${p.y}%`}}>♦ {p.name} · {p.score}{typeof p.hp==="number"?` · ${p.hp}% HP`:""}</span>)}
             {/* Orbs de mapa removidos a pedido */}
             {/* Flash de luz quando orb estoura */}
             {orbFlashes.map((f) => {
@@ -25845,6 +25876,7 @@ A sucata afundou com o casco.
                    cursor: dead ? "default" : mapEditorOpen && !mapEditorAsset ? "grab" : "pointer",
                 }}>
                   {/* MIRA do alvo travado — só o anel dourado girando */}
+                  {idle.currentMap === RAID_MAP && e.maxHp > 0 && e.hp > 0 && e.hp / e.maxHp <= 0.25 && <span className="xr-dying-glow" aria-hidden="true"/>}
                   {safariWild && <>
                     <div aria-hidden="true" className={`safari-wild-aura ${e.rarity === "mythic" ? "safari-wild-aura--pink" : "safari-wild-aura--black"}`}>
                       <div className="bmp-aura-glow safari-aura-nebula" />
@@ -29124,16 +29156,21 @@ A sucata afundou com o casco.
     }}
   />
 )}
-{inRaid&&raid.room&&(()=>{const r=raid.room!;const mobs=r.mobs??[];const totalMax=mobs.reduce((n,m)=>n+m.max,0);const totalHp=mobs.reduce((n,m)=>n+m.hp,0);const elapsed=Math.floor((raid.time-Date.parse(r.stage_at))/1000);const beat=((elapsed%18)+18)%18;const fmt=(n:number)=>`${Math.floor(Math.max(0,n)/60)}:${String(Math.max(0,n)%60).padStart(2,"0")}`;const names=mobs.map(m=>m.sp.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())).join(" · ");const boss=names||(r.wave===3?"Mewtwo Ancestral":"Guardião da Geada");const cleared=mobs.length===0&&r.wave<4&&elapsed>=0;const wave=r.wave===1?"Onda 1 · Geada":r.wave===2?"Onda 2 · Red Line":r.wave===3?"Onda 3 · Boss Line":"Vitória!";
+{inRaid&&raid.room&&(()=>{const r=raid.room!;const mobs=r.mobs??[];const totalMax=mobs.reduce((n,m)=>n+m.max,0);const totalHp=mobs.reduce((n,m)=>n+m.hp,0);const elapsed=Math.floor((raid.time-Date.parse(r.stage_at))/1000);const beat=((elapsed%18)+18)%18;const fmt=(n:number)=>`${Math.floor(Math.max(0,n)/60)}:${String(Math.max(0,n)%60).padStart(2,"0")}`;const names=mobs.map(m=>m.sp.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())).join(" · ");const boss=names||(r.wave===4?"Mewtwo Ancestral":"Guardião");const cleared=mobs.length===0&&r.wave<5&&elapsed>=0;const wave=r.wave===1?"Onda 1 · Geada":r.wave===2?"Onda 2 · Red Line":r.wave===3?"Onda 3 · Black Mítica":r.wave===4?"BOSS LINE · Mewtwo Ancestral":r.wave===5?"Vitória!":"Tempo esgotado!";const totalRemain=r.expires_at?Math.max(0,Math.floor((Date.parse(r.expires_at)-raid.time)/1000)):null;const timingText=elapsed<0?`Ovos em eclosão ${fmt(-elapsed)}`:r.wave===5?"Todos os bosses derrotados":r.wave===6?"O tempo de 20 minutos acabou":cleared?(elapsed>=300?"Próxima onda chegando…":`Próxima onda ${fmt(300-elapsed)}`):r.wave<=3?(elapsed>=300?"Elimine os inimigos para avançar":`Próxima onda ${fmt(300-elapsed)}`):`Tempo do boss ${fmt(elapsed)}`;const combat=r.combat_event;const skillEv=r.skill_event;const ranking=raid.state?.ranking??[];
   return <div className="xr-world-hud" role="status" aria-live="polite">
-    <div className="xr-world-hud__top"><b>{wave}</b><span>{elapsed<0?`Ovos em eclosão ${fmt(-elapsed)}`:r.wave===4?"Colete os prêmios no chão":cleared?(elapsed>=300?"Próxima onda chegando…":`Próxima onda ${fmt(300-elapsed)}`):r.wave<=2?(elapsed>=300?"Elimine os inimigos para avançar":`Próxima onda ${fmt(300-elapsed)}`):`Tempo ${fmt(elapsed)}`}</span><span>Score {raid.state?.score??0} · {r.kills} abates</span></div>
-    {r.wave<4&&mobs.length>0&&<><div className="xr-world-hud__hp"><span>{boss}</span><progress max={Math.max(1,totalMax)} value={totalHp}/></div>
+    <div className="xr-world-hud__top"><b>{wave}</b><span>{timingText}</span><span>Score {raid.state?.score??0} · {r.kills} abates</span>{totalRemain!==null&&<span>Evento {fmt(totalRemain)}</span>}</div>
+    {r.wave<5&&mobs.length>0&&<><div className="xr-world-hud__hp"><span>{boss}</span><progress max={Math.max(1,totalMax)} value={totalHp}/></div>
       {elapsed>=0&&beat>=11&&<div className={`xr-world-hud__aim ${r.aim_right?"is-right":""}`}>{beat<15?"⚠ MIRA · prepare a esquiva":"✦ CONTRA-ATAQUE"}</div>}</>}
     {r.notice&&<div className="xr-world-hud__notice">{r.notice}</div>}
+    {combat&&<div className="xr-world-hud__feed">⚔ {combat.name??"Treinador"} causou {combat.damage??0}{combat.ult?" (ULTIMATE)":""} em {String(combat.target??"chefe").replaceAll("_"," ")}</div>}
+    {skillEv?.hits&&skillEv.hits.length>0&&<div className="xr-world-hud__feed xr-world-hud__feed--crit">💥 {skillEv.skill}: {skillEv.hits.map(h=>h.name).join(", ")} caiu para 30% de vida!</div>}
     {cleared&&<div className="xr-world-hud__victory">✅ Onda eliminada! Os itens caíram no chão. {elapsed<300?`A próxima onda começa em ${fmt(300-elapsed)}.`:"Prepare-se para a próxima onda."}</div>}
-    {r.wave===4&&<div className="xr-world-hud__victory">🏆 Sala concluída! Os prêmios estão no chão — chegue perto e colete.</div>}
-    {raid.state?.players&&raid.state.players.length>0&&<details><summary>Placar · {raid.state.players.length} treinador(es)</summary><div className="xr-world-hud__scores">{raid.state.players.map((p,i)=><span key={i}>{i+1}. {p.name} — {p.score}</span>)}</div></details>}
+    {r.wave===5&&<div className="xr-world-hud__victory">🏆 Todos os bosses derrotados! Os prêmios estão no chão — colete antes de sair.</div>}
+    {r.wave===6&&<div className="xr-world-error-inline">⏱ Tempo esgotado! Ainda é possível coletar os itens que já estão no chão.</div>}
+    {raid.state?.players&&raid.state.players.length>0&&<details><summary>Placar da sala · {raid.state.players.length} treinador(es)</summary><div className="xr-world-hud__scores">{raid.state.players.map((p,i)=><span key={i}>{i+1}. {p.name} — {p.score}{typeof p.hp==="number"?` · ${p.hp}% HP`:""}</span>)}</div></details>}
+    {ranking.length>0&&<details><summary>🏆 Ranking do evento · Top {ranking.length}</summary><div className="xr-world-hud__scores">{ranking.map((p,i)=><span key={i}>{i+1}. {p.name} — {p.score} pts</span>)}</div></details>}
   </div>;})()}
+{inRaid&&<button type="button" className="xr-weekly-btn" disabled={raidBusy.current} onClick={()=>void claimWeekly()}>🎁 Recompensa 7 dias</button>}
 {inRaid&&raidPick&&<div className="xr-world-pick" role="region" aria-label="Coletar prêmio">
   <b>{raidPick.kind==="chest"?"Caixa épica":raidNames[raidPick.kind]??raidPick.kind}</b>
   <span>{raid.state&&Math.abs(raid.state.x-raidPick.x)<=10&&Math.abs(raid.state.y-raidPick.y)<=10?"Você está ao lado do prêmio.":"Aproxime-se para coletar."}</span>
@@ -29147,7 +29184,7 @@ A sucata afundou com o casco.
   <header><div><small>TEMPORADA DE NATAL · ATÉ 01 JAN UTC</small><h2>Ilha dos Boss Natalinos</h2></div><button type="button" onClick={()=>setRaidOpen(false)}>Fechar ×</button></header>
   <div className="xr-lobby" style={{backgroundImage:`linear-gradient(0deg,#100e28 4%,#100e28bb 65%,transparent),url("${bossLineBg}")`}}>
     <img src={raidEgg} alt="Ovo ancestral flutuante"/><h3>Entrar no mapa do evento</h3>
-    <p>Entre no cenário, ande pelo mapa e batalhe com o seu Pokémon líder. Ondas de 5 minutos · Red Line · Boss Line com Mewtwo Ancestral.</p>
+    <p>Entre no cenário, ande pelo mapa e batalhe com o seu Pokémon líder. Você tem 20 minutos para derrotar todas as ondas: Geada → Red Line → chance de Black Mítica → Boss Line com Mewtwo Ancestral. Desvie das áreas marcadas por skills: ficar dentro deixa com 30% de vida. Chance por onda: 50% solo / 60% em grupo. Sem captura de Pokémon no evento.</p>
     <label>Modalidade <select value={raidMode} onChange={e=>setRaidMode(e.target.value as RaidMode)} disabled={raidBusyUi}><option value="public">Pública · todos juntos</option><option value="party">Meu grupo</option><option value="solo">Solo</option></select></label>
     <button type="button" disabled={raidBusyUi||!cloudBlobReady} onClick={()=>void enterRaid(raidMode)}>{raidBusyUi?"Entrando…":"Confirmar entrada · 20 💎 vermelhos"}</button>
     <small>Uma entrada por dia UTC. Voltar à mesma sala não custa outra entrada.</small>

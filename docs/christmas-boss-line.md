@@ -2,72 +2,80 @@
 
 No Mapa Mundial, **Boss Natalino** abre a entrada pública. Apenas o UUID
 Nissan Klow usado por `canSeeTestMaps` recebe o atlas sazonal com a ilha,
-o painel de rotas e as duas artes da arena. As rotas existentes mantêm suas
-regras de viagem.
+o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
 
+## Entrada e tempo
 - **Ingresso:** 20 Cristais Vermelhos por conta/dia UTC, até 1º de janeiro de
-  2027 inclusive. A primeira entrada escolhe a sala do dia: pública, solo
-  ou grupo já formado. Reconectar à mesma sala é grátis. Quando a sala
-  pública termina, novas entradas públicas criam outra expedição.
-- **Mapa navegável:** ao confirmar a entrada, o jogador é levado para
-  `christmas_boss_line`, um mapa comum com colisão, caminhada, câmera, auto
-  batalha e o Pokémon líder atacando por alcance. Não há painel sobreposto
-  de luta. O servidor continua validando cada golpe, cooldown, onda, drop e
-  coleta. O líder persegue o chefe e o jogador pode clicar nele ou andar
-  pelo cenário; o dano aparece no mapa e a vida é compartilhada pela sala.
-- **Ondas de Pokémon:** depois dos ovos, cada onda traz quatro Pokémon
-  **normais em tamanho**, animados e fortes, sempre **100 níveis acima do
-  líder** do jogador (Geada: Lapras, Cloyster, Dewgong, Gyarados; Red Line:
-  Gengar, Charizard, Dragonite, Arcanine). Eles saem do centro, perseguem o
-  jogador, usam skills/ataques e têm animação de caminhada em 4 direções.
-  O jogador também ataca com o líder no mapa. A vida de cada mob é
-  autoritativa no servidor; clicar no inimigo trava o alvo.
-- **Tamanho:** somente o Mewtwo Ancestral da Boss Line é gigante. As árvores
-  procedurais do mapa foram removidas; ficam apenas as árvores decorativas
-  da arte de fundo.
-- **Drops no chão:** cada mob derrotado pode deixar Fibra, Cristal Vermelho,
-  Fruta do Conhecimento ou caixa épica no chão. Nada vai direto para a
-  mochila. Só aparece no chão após o abate e a coleta é manual por
-  proximidade, inclusive para VIP.
-- **Etapas:** Geada e Red Line duram pelo menos cinco minutos cada. Se os
-  quatro mobs forem derrotados antes, eles não reaparecem para farm extra;
-  a próxima onda abre no relógio de cinco minutos. Se ainda houver mobs
-  quando o relógio fechar, é preciso eliminar os restantes para avançar.
-  A Boss Line traz um único Mewtwo Ancestral gigante com 10.000 de vida.
-  Na Red Line há 28% de chance de um Charizard Shiny Black Mítico.
-- **Balanceamento:** o servidor combina a soma dos níveis do time com o
-  score do ranking em escala logarítmica. Cada ataque contribui
-  proporcionalmente à força dos participantes ativos nos últimos 12 s.
-  O dano base é 47 a cada 3 s equivalentes de time, ultimate tripla a cada
-  30 s. Cada onda Geada/Red Line tem 6.000 pontos (1.500 por mob, ~1,5 min
-  cada). Ao entrar, o cliente informa o HP máximo do líder e o servidor
-  define o HP do Mewtwo como **10× esse valor** (mínimo 1.000, teto 50M);
-  o dano do chefe é proporcional ao HP máximo dele para manter a luta longa.
-  O líder acerta sempre na raid e o inimigo não desaparece por erro de tier.
-- **60% por onda:** ao derrotar o último mob de uma onda, o servidor sorteia
-  **60% de chance de concluir**. Se falhar, os mobs da mesma onda voltam
-  (sem avançar) e aparece um aviso no HUD. Se concluir, caem no chão os
-  melhores prêmios garantidos (2 caixas épicas + fruta + cristais + fibra;
-  no boss final, 3 caixas épicas + 2 frutas + cristais + fibra) e a onda
-  avança conforme o relógio de cinco minutos. Nada vai direto à mochila.
-- **IA:** o boss fixa a metade da arena do participante ativo com maior
-  score por ciclo de 18 s. O aviso antecede o contra-ataque: nos últimos
-  três segundos, ataques de quem ficou nessa metade causam apenas 15% do
-  dano. O score soma dano efetivamente aplicado, sem contar excesso no abate.
-- **Chão:** Fibra, Cristal Vermelho, Fruta do Conhecimento e caixa épica.
-  A caixa sorteia itens usando o sorteio da missão Shiny 20, excluindo
-  Pokémon. O chefe final deixa os quatro tipos. Toque no drop, aproxime-se
-  e confirme **Coletar**. A primeira coleta válida vence, inclusive para VIP.
-- **Sincronização:** RPC com autenticação, bloqueio da sala, cobrança e
-  coleta transacionais na mochila existente. A sala é publicada em Supabase
-  Realtime apenas para membros; uma leitura periódica e o envio da posição
-  do treinador mantêm a tela coerente mesmo com perda de conexão. O
-  contador, a mira congelada do chefe e os prêmios são calculados pelo
-  relógio e pelo estado do servidor, não pelo relógio do navegador.
-- **Coleta:** os drops aparecem no chão do mapa. Ao clicar em um prêmio,
-  o painel inferior oferece **Aproximar** e **Coletar**; VIP não recebe
-  coleta automática. A primeira coleta válida vence para todos.
+  2027. A primeira entrada escolhe a sala do dia: pública, solo ou grupo já
+  formado. Reconectar à mesma sala é grátis.
+- **Timer total:** cada sala tem **20 minutos** (`expires_at`). Ao acabar, a
+  sala vai para o estado 6 (`Tempo esgotado`), não permite mais atacar e
+  ainda deixa coletar os prêmios que já estão no chão.
+- **Mapa navegável:** não há painel de luta sobreposto. O cenário real tem
+  câmera, caminhada, ataques do líder no mapa e animação de caminhada em
+  4 direções. As árvores procedurais do mapa foram removidas.
 
-**Teste de integração:** `scripts/christmasRaid.integration.sql`, somente
-contas temporárias com `ROLLBACK`. Cobre duas contas, visibilidade por RLS,
-versão antiga, reentrada, ondas, ultimate, cooldown e disputa pelo mesmo drop.
+## Ondas e balanceamento
+1. **Geada:** Lapras, Cloyster, Dewgong, Gyarados.
+2. **Red Line:** Gengar, Charizard, Dragonite, Arcanine.
+3. **Black Mítica:** chance de 30% ao concluir a Red Line; nova onda inteira
+   com Charizard Shiny, Gengar Shiny, Dragonite Shiny e Gyarados Shiny.
+4. **Boss Line:** Mewtwo Ancestral.
+5. **Vitória:** loot final no chão.
+6. **Tempo esgotado.**
+
+- **Tamanho e nível:** somente o Mewtwo é gigante, agora com tamanho reduzido
+  (`editorSizePercent` 160 em vez de 220). As ondas são normais em tamanho e
+  sempre **100 níveis acima do líder**. Continuam se movendo, usando skills e
+  atacando de volta.
+- **Vida do boss:** ao entrar, o cliente informa o HP máximo do líder; o
+  servidor define o Mewtwo com **10× esse HP** (mín. 1.000, teto 50M). O dano
+  básico é proporcional (~0,68% do HP do boss por golpe) para manter a luta
+  longa; ultimate multiplica por 3. Ondas têm 6.000 pontos (1.500 por mob);
+  Black Mítica tem 5.000 pontos.
+- **Conclusão por onda:** ao matar os mobs, o servidor sorteia **50% no modo
+  solo** e **60% nos modos público/grupo**. Falhou: a mesma onda volta. Passou:
+  os melhores prêmios garantidos caem no chão (2 caixas épicas + Fruta +
+  Cristais + Fibra; no boss final, 3 caixas + 2 frutas + cristais + fibra) e a
+  onda avança (imediatamente se já passou dos 5 min da onda, ou no relógio).
+- **Nada vai direto à mochila:** todos os drops de abate e de conclusão ficam
+  no chão e são coletados por proximidade, inclusive para VIP.
+
+## Skills em área e dano crítico
+- A cada ciclo de 20 segundos, o servidor escolhe o participante ativo com
+  maior score e marca uma área **redonda** de raio 20 por **3 segundos**.
+- A skill é compartilhada pela sala e aparece para todos como círculo pulsante
+  com tema elemental (Gelo, Fogo, Black Mítica e Ancestral), nome e contagem
+  regressiva. O alvo usa a posição do Pokémon líder no mapa; andar tira o
+  Pokémon da área.
+- Quem estiver dentro da área no impacto vira alvo de **CRITICAL** e fica com
+  **30% de vida** do líder, além de perder 4% do ouro do treinador; quem saiu
+  antes do impacto não toma dano. O servidor guarda a sequência de cada crítico
+  para aplicar novamente mesmo depois de cura.
+- Os ataques e ultimates dos participantes também geram evento de combate
+  compartilhado (`combat_event`) e todos veem score, HP e golpes em tempo real.
+- Quando um inimigo está com 25% ou menos de vida, uma luz vermelha pisca nele.
+  O HUD fica compacto no topo, com placa/ranking recolhíveis, e os drops no
+  chão usam ícones da mochila/loja com moldura e brilho.
+
+## Ranking e recompensa de 7 dias
+- O ranking do evento soma o score de todos os dias do participante e mostra
+  o Top 10 global no HUD (`ranking`), além do placar da sala.
+- A ação `weekly` do RPC resgata uma recompensa a cada **7 dias** (cooldown
+  por conta) conforme a posição no ranking:
+  - 1º: 1 Master Ball, 3 Frutas, 300 Cristais Vermelhos, 3 Orbes de XP Maior,
+    5 Stones Dracônicas, 50 Fibras e 1 Ticket Ancestral.
+  - 2º–3º: 1 Master Ball, 2 Frutas, 200 Cristais, 2 Orbes Maiores,
+    3 Stones Dracônicas e 30 Fibras.
+  - 4º–10º: 1 Fruta, 100 Cristais, 1 Orbe Maior, 2 Stones e 20 Fibras.
+  - Demais: 1 Fruta, 50 Cristais e 15 Fibras.
+- Não há captura de Pokémon no evento.
+
+## Implantação
+Migrations aplicadas: `20261215014015_christmas_raid_skills_rank`,
+`20261215014115_christmas_raid_skills_fix` e
+`20261215014454_christmas_raid_skill_seq`. As funções são `SECURITY DEFINER`
+com `search_path=''`, RLS nas tabelas privadas e grants apenas para
+`authenticated`. A sala continua publicada em Supabase Realtime apenas para
+membros; polling de 1,5 s recompõe perda de conexão. Testes sintéticos no
+banco usam contas temporárias e `ROLLBACK`.

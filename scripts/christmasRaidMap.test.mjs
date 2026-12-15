@@ -9,6 +9,10 @@ const maps = read("src/game/mapLabels.ts");
 const timing = read("supabase/migrations/20261215005348_christmas_raid_wave_timing.sql");
 const mobs = read("supabase/migrations/20261215011433_christmas_wave_mobs.sql");
 const balance = read("supabase/migrations/20261215013143_christmas_raid_balance.sql");
+const skills = read("supabase/migrations/20261215014015_christmas_raid_skills_rank.sql");
+const seq = read("supabase/migrations/20261215014454_christmas_raid_skill_seq.sql");
+const areaFix = read("supabase/migrations/20261215014829_christmas_raid_skill_area.sql");
+const css = read("src/components/christmas-raid/raid.css");
 
 test("a ilha natalina é um mapa de verdade, não uma janela de batalha", () => {
   assert.match(route, /\[RAID_MAP\]: \{name:"Ilha dos Boss Natalinos"/);
@@ -67,23 +71,58 @@ test("onda tem quatro Pokémon animados, drops só no abate e não pode ser repe
   assert.match(route, /class.*xr-world-pick/);
 });
 
-test("só o boss é gigante; ondas são normais no nível do líder +100; arena sem árvores procedurais", () => {
+test("só o boss é gigante e menor; ondas normais nível líder +100; arena sem árvores procedurais", () => {
   assert.match(route, /level:\(teamRef\.current\[0\]\?\.level\?\?1\)\+100/);
-  assert.match(route, /giant:r!\.wave===3/);
-  assert.match(route, /editorSizePercent:r!\.wave===3\?220:100/);
+  assert.match(route, /giant:r!\.wave===4/);
+  assert.match(route, /editorSizePercent:r!\.wave===4\?160:100/);
   assert.match(route, /"map_0077",RAID_MAP, \.\.\.NISSAN_KLOW_MAP_IDS\]/);
+  assert.match(route, /"gengar_shiny", "dragonite_shiny", "gyarados_shiny"/);
 });
 
-test("boss recebe 10x o HP do líder, dano proporcional e rolagem de 60% por onda", () => {
+test("boss recebe 10x HP, skill em área com crítico para 30%, Black Mítica, timer 20min, ranking e prêmio 7 dias", () => {
   assert.match(route, /const leaderHp=leader\?Math\.max\(1,Math\.round\(calcIdleMaxHp\(leader\)\)\):1/);
   assert.match(route, /raidTransaction\("join",`\$\{mode\}\|\$\{leaderHp\}`\)/);
-  assert.match(balance, /boss_hp integer/);
-  assert.match(balance, /least\(50000000, greatest\(1000, leader_hp \* 10\)\)/);
   assert.match(balance, /success := random\(\) < 0\.60/);
-  assert.match(balance, /mob_max \* 0\.0047/);
-  assert.match(balance, /array\['chest','chest','chest','knowledge_fruit','knowledge_fruit','cr_red','fibra'\]/);
-  assert.match(balance, /array\['chest','chest','knowledge_fruit','cr_red','fibra'\]/);
-  assert.match(balance, /r\.notice := 'A onda resistiu! Os inimigos voltaram - tente novamente\.'/);
-  assert.match(balance, /if not success then[\s\S]*?r\.mobs := private\.christmas_wave_mobs\(r\.wave, total, r\.black\)/);
-  assert.match(route, /r\.notice&&<div className="xr-world-hud__notice">/);
+  assert.match(skills, /expires_at timestamptz/);
+  assert.match(skills, /expires_at = t \+ interval '20 minutes'|expires_at.*'20 minutes'/);
+  assert.match(skills, /wave := 6/);
+  assert.match(skills, /success := random\(\) < \(case when r\.id like d \|\| ':solo:%' then 0\.50 else 0\.60 end\)/);
+  assert.match(skills, /skill_until := t \+ interval '4500 milliseconds'/);
+  assert.match(skills, /update private\.christmas_raid_members set hp_pct = 30, skill_hit_seq = r\.skill_seq/);
+  assert.match(skills, /jsonb_build_object\('name', name, 'hp', 30\)/);
+  assert.match(skills, /Onda Black Mitica liberada/);
+  assert.match(skills, /charizard_shiny.*gengar_shiny.*dragonite_shiny.*gyarados_shiny/);
+  assert.match(skills, /ranking/);
+  assert.match(skills, /private\.christmas_raid_weekly_claims/);
+  assert.match(skills, /interval '7 days'/);
+  assert.match(skills, /case when r\.wave = 4 then greatest\(1, round\(mob_max \* 0\.0068\)\) else 47 end/);
+  assert.match(seq, /skill_hit_seq/);
+  assert.match(route, /xr-skill-zone/);
+  assert.match(route, /xr-world-hud__feed/);
+  assert.match(route, /xr-weekly-btn/);
+  assert.match(route, /seenRaidSkillSeq/);
+  assert.match(route, /calcIdleMaxHp\(leader\)\*hp\/100/);
+  assert.match(route, /CRÍTICO! Seu Pokémon ficou na área/);
+  assert.match(route, /Ranking do evento/);
+  assert.match(route, /r\.wave===6/);
+});
+
+test("HUD compacta no topo, área redonda com temas, luz vermelha de morrendo, ouro e ícones bonitos", () => {
+  assert.match(areaFix, /interval '3000 milliseconds'/);
+  assert.match(areaFix, /\(\(y - r\.skill_y\) \* 0\.75\)\^2/);
+  assert.match(route, /const p=followerStateRef\.current\?\?trainerPosRef\.current/);
+  assert.match(route, /xr-skill-zone--\$\{tone\}/);
+  assert.match(route, /tone==="ice"\?"❄":tone==="fire"\?"🔥":tone==="black"\?"🖤":"✨"/);
+  assert.match(route, /xr-dying-glow/);
+  assert.match(route, /currentGold-goldLost/);
+  assert.match(route, /Perdeu .* de ouro do treinador/);
+  assert.match(route, /chestClosedImg:o\.kind==="cr_red"\?DROP_IMG_BY_MAT\.cr_red:o\.kind==="knowledge_fruit"\?knowledgeFruitImg:DROP_IMG_BY_MAT\.fibra/);
+  assert.match(css, /\.xr-world-hud\{top:4px!important;width:min\(590px/);
+  assert.match(css, /\.xr-skill-zone\{aspect-ratio:1\/1!important/);
+  assert.match(css, /\.xr-skill-zone--ice/);
+  assert.match(css, /\.xr-skill-zone--fire/);
+  assert.match(css, /\.xr-skill-zone--black/);
+  assert.match(css, /\.xr-skill-zone--ancestral/);
+  assert.match(css, /\.xr-dying-glow/);
+  assert.match(css, /\.xr-drop-world img/);
 });

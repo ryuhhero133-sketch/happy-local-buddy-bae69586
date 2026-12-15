@@ -6,15 +6,18 @@ export const RAID_MAP = "christmas_boss_line";
 export type RaidMode = "public" | "solo" | "party";
 export type Ground = { id:string; kind:string; x:number; y:number };
 export type RaidMob = { id:number; sp:string; hp:number; max:number; x:number; y:number };
+export type RaidEvent = { seq?:number; kind?:string; name?:string; damage?:number; target?:string; ult?:boolean; skill?:string; hits?:{name:string;hp:number}[]; at?:string };
 export type RaidState = {admitted:boolean;now:string;server_version:number;items:Record<string,number>;
- room?:{id:string;stage_at:string;wave:number;black:boolean;hp:number;kills:number;revision:number;drops:Ground[];mobs?:RaidMob[];aim_right:boolean;last_ultimate?:string;notice?:string|null};
- score:number;x:number;y:number;hit?:string;ult?:string;players?:{name:string;score:number;x:number;y:number}[];
+ room?:{id:string;stage_at:string;wave:number;black:boolean;hp:number;kills:number;revision:number;drops:Ground[];mobs?:RaidMob[];aim_right:boolean;last_ultimate?:string;notice?:string|null;expires_at?:string;skill_until?:string|null;skill_x?:number;skill_y?:number;skill_radius?:number;skill_name?:string;skill_seq?:number;skill_event?:RaidEvent|null;combat_event?:RaidEvent|null};
+ score:number;x:number;y:number;hit?:string;ult?:string;self_hp?:number;self_skill_seq?:number;players?:{name:string;score:number;x:number;y:number;hp?:number}[];ranking?:{name:string;score:number}[];
+ weekly?:{rank:number;score:number;rewards:Record<string,number>}|null;
  reward?:{item:string;qty:number;label?:string}};
 export const raidNames:Record<string,string>={knowledge_fruit:"Fruta do Conhecimento",fibra:"Fibra",cr_red:"Cristal Vermelho",chest:"Caixa épica"};
 export const raidError=(e:unknown)=>Object.entries({
  insufficient_crystals:"São necessários 20 Cristais Vermelhos.",party_required:"Forme um grupo para entrar nessa modalidade.",
  team_required:"Coloque um Pokémon no time.",season_closed:"A temporada terminou.",already_taken:"Outro treinador recolheu este prêmio.",
  move_closer:"Chegue mais perto do prêmio.",inventory_full:"Mochila cheia.",room_finished:"A sala já terminou.",
+ weekly_cooldown:"Você já resgatou a recompensa dos últimos 7 dias.",
  stale:"Seu save mudou. Recarregue antes de tentar novamente.",
 }).find(([k])=>String(e).includes(k))?.[1]??"Não foi possível sincronizar a ilha. Tente novamente.";
 async function rpc(action:string,arg=""):Promise<RaidState>{
@@ -51,7 +54,7 @@ export function useRaidWorld(active:boolean,position:()=>{x:number;y:number},onE
  },[active]);
  async function strike(id:number){
    const s=live.current,t=Date.now()+offset.current;
-   if(!s?.room||!s.room.mobs?.some(m=>Number(m.id)===id)||pendingHit.current||t<nextHit.current||t<Date.parse(s.room.stage_at)||s.room.wave===4||s.room.hp<=0)return;
+   if(!s?.room||!s.room.mobs?.some(m=>Number(m.id)===id)||pendingHit.current||t<nextHit.current||t<Date.parse(s.room.stage_at)||s.room.wave<1||s.room.wave>4||s.room.hp<=0)return;
    const generation=epoch.current;pendingHit.current=true;nextHit.current=t+3050;
    try{const ult=!s.ult||t-Date.parse(s.ult)>=30500;const result=await rpc(ult?"ultimate":"hit",String(id));
      if(generation===epoch.current){accept(result);return {damage:result.score-s.score,ult};}
