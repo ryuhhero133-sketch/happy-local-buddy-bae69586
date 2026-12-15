@@ -29187,7 +29187,7 @@ A sucata afundou com o casco.
     <p>Entre no cenário, ande pelo mapa e batalhe com o seu Pokémon líder. Você tem 20 minutos para derrotar todas as ondas: Geada → Red Line → chance de Black Mítica → Boss Line com um ancestral (raramente outro ancestral). Desvie das áreas marcadas por skills: ficar dentro deixa seu Pokémon líder com 30% de vida e derruba 4% do seu ouro. Chance por onda: 50% solo / 60% em grupo. Sem captura de Pokémon no evento.</p>
     <label>Modalidade <select value={raidMode} onChange={e=>setRaidMode(e.target.value as RaidMode)} disabled={raidBusyUi}><option value="public">Pública · todos juntos</option><option value="party">Meu grupo</option><option value="solo">Solo</option></select></label>
     <button type="button" disabled={raidBusyUi||!cloudBlobReady} onClick={()=>void enterRaid(raidMode)}>{raidBusyUi?"Entrando…":"Confirmar entrada"}</button>
-    <small>Limite de 3 entradas por dia UTC · 1ª: 20 💎 · 2ª: 1.000 💎 · 3ª: 2.000 💎. Recarregar dentro do mapa não cobra.</small>
+    <small>Limite de 3 entradas por dia UTC · 1ª: 20 💎 · 2ª: 1.000 💎 · 3ª: 2.000 💎. Recarregar dentro do mapa não cobra. Na sala pública todos atacam os mesmos Pokémon e cada golpe acelera a queda de vida em tempo real.</small>
     {raidErr&&<p role="alert" style={{color:"#ffb4b4"}}>{raidErr}</p>}
   </div>
 </section></div>}

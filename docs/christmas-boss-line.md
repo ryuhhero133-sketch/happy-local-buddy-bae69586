@@ -63,6 +63,11 @@ o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
   para aplicar novamente mesmo depois de cura.
 - Os ataques e ultimates dos participantes também geram evento de combate
   compartilhado (`combat_event`) e todos veem score, HP e golpes em tempo real.
+- **Ataque cooperativo:** jogadores na mesma sala atacam os mesmos mobs pelo
+  ID compartilhado. O dano agora é aditivo: cada atacante ativo contribui com
+  `75% + 25% × poder/total ativo` do dano base, então dois jogadores derrubam
+  a vida compartilhada quase 1,75× mais rápido e quatro quase 3,25× (solo
+  continua 1×). A resistência aleatória de 20% e a FÚRIA de 25% continuam.
 - Quando um inimigo está com 25% ou menos de vida, uma luz vermelha pisca nele.
   O HUD fica compacto no topo, com placa/ranking recolhíveis, e os drops no
   chão usam ícones da mochila/loja com moldura e brilho.

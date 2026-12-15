@@ -13,6 +13,7 @@ const skills = read("supabase/migrations/20261215014015_christmas_raid_skills_ra
 const seq = read("supabase/migrations/20261215014454_christmas_raid_skill_seq.sql");
 const areaFix = read("supabase/migrations/20261215014829_christmas_raid_skill_area.sql");
 const entries = read("supabase/migrations/20261215020446_christmas_raid_entries_cheat.sql");
+const coop = read("supabase/migrations/20261215022356_christmas_raid_coop_damage.sql");
 const css = read("src/components/christmas-raid/raid.css");
 
 test("a ilha natalina é um mapa de verdade, não uma janela de batalha", () => {
@@ -145,3 +146,9 @@ test("entradas 20/1.000/2.000, limite diário, ancestral raro e apelação do se
   assert.match(hook, /daily_limit:"Limite de 3 entradas/);
   assert.match(hook, /Entradas: 1ª 20 · 2ª 1\.000 · 3ª 2\.000/);
 });
+
+test("ataque cooperativo na mesma sala soma o dano de todos os jogadores ativos", () => {
+  assert.match(coop, /0\.75 \+ 0\.25 \* m\.power::numeric \/ active_power/);
+  assert.match(route, /mesmos Pokémon e cada golpe acelera a queda de vida em tempo real/);
+});
+
