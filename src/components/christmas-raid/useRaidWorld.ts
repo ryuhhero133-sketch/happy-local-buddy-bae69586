@@ -7,7 +7,7 @@ export type RaidMode = "public" | "solo" | "party";
 export type Ground = { id:string; kind:string; x:number; y:number };
 export type RaidMob = { id:number; sp:string; hp:number; max:number; x:number; y:number };
 export type RaidState = {admitted:boolean;now:string;server_version:number;items:Record<string,number>;
- room?:{id:string;stage_at:string;wave:number;black:boolean;hp:number;kills:number;revision:number;drops:Ground[];mobs?:RaidMob[];aim_right:boolean;last_ultimate?:string};
+ room?:{id:string;stage_at:string;wave:number;black:boolean;hp:number;kills:number;revision:number;drops:Ground[];mobs?:RaidMob[];aim_right:boolean;last_ultimate?:string;notice?:string|null};
  score:number;x:number;y:number;hit?:string;ult?:string;players?:{name:string;score:number;x:number;y:number}[];
  reward?:{item:string;qty:number;label?:string}};
 export const raidNames:Record<string,string>={knowledge_fruit:"Fruta do Conhecimento",fibra:"Fibra",cr_red:"Cristal Vermelho",chest:"Caixa épica"};

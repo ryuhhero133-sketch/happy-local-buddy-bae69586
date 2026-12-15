@@ -16,11 +16,15 @@ regras de viagem.
   coleta. O líder persegue o chefe e o jogador pode clicar nele ou andar
   pelo cenário; o dano aparece no mapa e a vida é compartilhada pela sala.
 - **Ondas de Pokémon:** depois dos ovos, cada onda traz quatro Pokémon
-  maiores e animados (Geada: Lapras, Cloyster, Dewgong, Gyarados; Red Line:
+  **normais em tamanho**, animados e fortes, sempre **100 níveis acima do
+  líder** do jogador (Geada: Lapras, Cloyster, Dewgong, Gyarados; Red Line:
   Gengar, Charizard, Dragonite, Arcanine). Eles saem do centro, perseguem o
   jogador, usam skills/ataques e têm animação de caminhada em 4 direções.
   O jogador também ataca com o líder no mapa. A vida de cada mob é
   autoritativa no servidor; clicar no inimigo trava o alvo.
+- **Tamanho:** somente o Mewtwo Ancestral da Boss Line é gigante. As árvores
+  procedurais do mapa foram removidas; ficam apenas as árvores decorativas
+  da arte de fundo.
 - **Drops no chão:** cada mob derrotado pode deixar Fibra, Cristal Vermelho,
   Fruta do Conhecimento ou caixa épica no chão. Nada vai direto para a
   mochila. Só aparece no chão após o abate e a coleta é manual por
@@ -36,8 +40,16 @@ regras de viagem.
   proporcionalmente à força dos participantes ativos nos últimos 12 s.
   O dano base é 47 a cada 3 s equivalentes de time, ultimate tripla a cada
   30 s. Cada onda Geada/Red Line tem 6.000 pontos (1.500 por mob, ~1,5 min
-  cada); o Mewtwo final tem 10.000 (~10 min de dano contínuo). O líder agora
-  acerta sempre na raid e o inimigo não desaparece por erro de tier local.
+  cada). Ao entrar, o cliente informa o HP máximo do líder e o servidor
+  define o HP do Mewtwo como **10× esse valor** (mínimo 1.000, teto 50M);
+  o dano do chefe é proporcional ao HP máximo dele para manter a luta longa.
+  O líder acerta sempre na raid e o inimigo não desaparece por erro de tier.
+- **60% por onda:** ao derrotar o último mob de uma onda, o servidor sorteia
+  **60% de chance de concluir**. Se falhar, os mobs da mesma onda voltam
+  (sem avançar) e aparece um aviso no HUD. Se concluir, caem no chão os
+  melhores prêmios garantidos (2 caixas épicas + fruta + cristais + fibra;
+  no boss final, 3 caixas épicas + 2 frutas + cristais + fibra) e a onda
+  avança conforme o relógio de cinco minutos. Nada vai direto à mochila.
 - **IA:** o boss fixa a metade da arena do participante ativo com maior
   score por ciclo de 18 s. O aviso antecede o contra-ataque: nos últimos
   três segundos, ataques de quem ficou nessa metade causam apenas 15% do

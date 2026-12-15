@@ -8,6 +8,7 @@ const hook = read("src/components/christmas-raid/useRaidWorld.ts");
 const maps = read("src/game/mapLabels.ts");
 const timing = read("supabase/migrations/20261215005348_christmas_raid_wave_timing.sql");
 const mobs = read("supabase/migrations/20261215011433_christmas_wave_mobs.sql");
+const balance = read("supabase/migrations/20261215013143_christmas_raid_balance.sql");
 
 test("a ilha natalina é um mapa de verdade, não uma janela de batalha", () => {
   assert.match(route, /\[RAID_MAP\]: \{name:"Ilha dos Boss Natalinos"/);
@@ -66,3 +67,23 @@ test("onda tem quatro Pokémon animados, drops só no abate e não pode ser repe
   assert.match(route, /class.*xr-world-pick/);
 });
 
+test("só o boss é gigante; ondas são normais no nível do líder +100; arena sem árvores procedurais", () => {
+  assert.match(route, /level:\(teamRef\.current\[0\]\?\.level\?\?1\)\+100/);
+  assert.match(route, /giant:r!\.wave===3/);
+  assert.match(route, /editorSizePercent:r!\.wave===3\?220:100/);
+  assert.match(route, /"map_0077",RAID_MAP, \.\.\.NISSAN_KLOW_MAP_IDS\]/);
+});
+
+test("boss recebe 10x o HP do líder, dano proporcional e rolagem de 60% por onda", () => {
+  assert.match(route, /const leaderHp=leader\?Math\.max\(1,Math\.round\(calcIdleMaxHp\(leader\)\)\):1/);
+  assert.match(route, /raidTransaction\("join",`\$\{mode\}\|\$\{leaderHp\}`\)/);
+  assert.match(balance, /boss_hp integer/);
+  assert.match(balance, /least\(50000000, greatest\(1000, leader_hp \* 10\)\)/);
+  assert.match(balance, /success := random\(\) < 0\.60/);
+  assert.match(balance, /mob_max \* 0\.0047/);
+  assert.match(balance, /array\['chest','chest','chest','knowledge_fruit','knowledge_fruit','cr_red','fibra'\]/);
+  assert.match(balance, /array\['chest','chest','knowledge_fruit','cr_red','fibra'\]/);
+  assert.match(balance, /r\.notice := 'A onda resistiu! Os inimigos voltaram - tente novamente\.'/);
+  assert.match(balance, /if not success then[\s\S]*?r\.mobs := private\.christmas_wave_mobs\(r\.wave, total, r\.black\)/);
+  assert.match(route, /r\.notice&&<div className="xr-world-hud__notice">/);
+});

@@ -5,3 +5,4 @@
 @keyframes xr-pulse{0%,100%{opacity:.78}50%{opacity:1}}
 @keyframes xrMobWalk{from{background-position-x:0px}to{background-position-x:var(--xr-frame-end)}}
 .xr-world-hud__hp span{max-width:68%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.xr-world-hud__notice{margin-top:6px;padding:5px 9px;border:1px solid #ffe08d;border-radius:8px;background:#34244bcc;color:#fff0bd}

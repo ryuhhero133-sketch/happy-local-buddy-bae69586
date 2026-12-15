@@ -2193,7 +2193,7 @@ function buildObstacles(worldW: number, worldH: number, mapId: IdleMapId = "aren
     ];
   }
   // Novos mapas grátis + evento Torre: sem colisão, sem objetos (só máscara).
-  if (["mk1","guildas","mwt","emy","emy_1","casinha","cave01","cristal_cave","florest_bone","florest_ice","florest_shiny","ruinas_de_venus","ruinas","valley_plume","revo_rout","cidade_principal","land_revo","land_gelo","casa1","casa2","rota_pinsir","deserto_alaka","areia_de_anubis","torre_verdejante","torre_ancestral","elementure","laboratorio","iceblow","monte_floreto","rayow","sakura_city","venenot","azulante","margrande","navegante","hallow","caverna_brok","map_0000","map_0055","map_0066","map_0077", ...NISSAN_KLOW_MAP_IDS].includes(mapId)) {
+  if (["mk1","guildas","mwt","emy","emy_1","casinha","cave01","cristal_cave","florest_bone","florest_ice","florest_shiny","ruinas_de_venus","ruinas","valley_plume","revo_rout","cidade_principal","land_revo","land_gelo","casa1","casa2","rota_pinsir","deserto_alaka","areia_de_anubis","torre_verdejante","torre_ancestral","elementure","laboratorio","iceblow","monte_floreto","rayow","sakura_city","venenot","azulante","margrande","navegante","hallow","caverna_brok","map_0000","map_0055","map_0066","map_0077",RAID_MAP, ...NISSAN_KLOW_MAP_IDS].includes(mapId)) {
     return [];
   }
   // MP Plus (mapinha13): colisão invisível no lago em cruz
@@ -8236,9 +8236,9 @@ const confirmName = () => {
         }
         const x=Math.round(WORLD_W*m.x/100),y=Math.round(WORLD_H*m.y/100);
         return {id,sp:m.sp as Species,hp:m.hp,maxHp:m.max,x,y,spawnX:x,spawnY:y,
-          level:teamRef.current[0]?.level??1,rarity:r!.black?"mythic_shiny":"mythic",face:"left",
-          giant:true,aggressive:true,behavior:"aggressive",aggroR:720,detectionRadius:720,
-          maxChaseDistance:900,editorSizePercent:r!.wave===3?220:150,wanderRadius:80};
+          level:(teamRef.current[0]?.level??1)+100,rarity:r!.black?"mythic_shiny":"mythic",face:"left",
+          giant:r!.wave===3,aggressive:true,behavior:"aggressive",aggroR:720,detectionRadius:720,
+          maxChaseDistance:900,editorSizePercent:r!.wave===3?220:100,wanderRadius:80};
       });
       return next.length===prev.length&&next.every((e,i)=>e===prev[i])?prev:next;
     });
@@ -8268,7 +8268,9 @@ const confirmName = () => {
   const enterRaid=async(mode:RaidMode)=>{
     if(raidBusy.current||inRaid)return;raidBusy.current=true;setRaidBusyUi(true);setRaidErr("");
     try{
-      await raidTransaction("join",mode);
+      const leader=teamRef.current[0]??team[0];
+      const leaderHp=leader?Math.max(1,Math.round(calcIdleMaxHp(leader))):1;
+      await raidTransaction("join",`${mode}|${leaderHp}`);
       setRaidOpen(false);setRaidPick(null);setAuto(true);
       if(!autoBattleRef.current?.enabled)setIdle(s=>({...s,autoBattle:{...(s.autoBattle??{useBall:true,preferredBall:"auto",captureHpPct:1}),enabled:true}}));
       useEditorTeleport(RAID_MAP,724,790);
@@ -29127,6 +29129,7 @@ A sucata afundou com o casco.
     <div className="xr-world-hud__top"><b>{wave}</b><span>{elapsed<0?`Ovos em eclosão ${fmt(-elapsed)}`:r.wave===4?"Colete os prêmios no chão":cleared?(elapsed>=300?"Próxima onda chegando…":`Próxima onda ${fmt(300-elapsed)}`):r.wave<=2?(elapsed>=300?"Elimine os inimigos para avançar":`Próxima onda ${fmt(300-elapsed)}`):`Tempo ${fmt(elapsed)}`}</span><span>Score {raid.state?.score??0} · {r.kills} abates</span></div>
     {r.wave<4&&mobs.length>0&&<><div className="xr-world-hud__hp"><span>{boss}</span><progress max={Math.max(1,totalMax)} value={totalHp}/></div>
       {elapsed>=0&&beat>=11&&<div className={`xr-world-hud__aim ${r.aim_right?"is-right":""}`}>{beat<15?"⚠ MIRA · prepare a esquiva":"✦ CONTRA-ATAQUE"}</div>}</>}
+    {r.notice&&<div className="xr-world-hud__notice">{r.notice}</div>}
     {cleared&&<div className="xr-world-hud__victory">✅ Onda eliminada! Os itens caíram no chão. {elapsed<300?`A próxima onda começa em ${fmt(300-elapsed)}.`:"Prepare-se para a próxima onda."}</div>}
     {r.wave===4&&<div className="xr-world-hud__victory">🏆 Sala concluída! Os prêmios estão no chão — chegue perto e colete.</div>}
     {raid.state?.players&&raid.state.players.length>0&&<details><summary>Placar · {raid.state.players.length} treinador(es)</summary><div className="xr-world-hud__scores">{raid.state.players.map((p,i)=><span key={i}>{i+1}. {p.name} — {p.score}</span>)}</div></details>}
