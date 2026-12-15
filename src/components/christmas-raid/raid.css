@@ -39,6 +39,12 @@
 /* Luz vermelha piscando quando o inimigo está morrendo */
 .xr-dying-glow{position:absolute;inset:-32%;border-radius:50%;pointer-events:none;z-index:-1;background:radial-gradient(circle,#ff1f3c99 0%,#ff002a55 42%,#ff002000 73%);mix-blend-mode:screen;animation:xr-dying-blink .38s steps(2,end) infinite}
 @keyframes xr-dying-blink{0%,49%{opacity:.25;transform:scale(.92)}50%,100%{opacity:1;transform:scale(1.06)}}
+/* Avatares reais dos jogadores na mesma sala */
+.xr-world-avatar{position:absolute;z-index:4350;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;width:max-content}
+.xr-world-avatar__frame{width:48px;height:48px;border-radius:50%;padding:2px;background:linear-gradient(145deg,#ffe7a1,#9d66d8 55%,#35214e);box-shadow:0 0 0 2px #1a102e,0 0 18px #f0b6ff88,0 4px 8px #000b;overflow:hidden}
+.xr-world-avatar__frame img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;background:#1c1433}
+.xr-world-avatar.is-self .xr-world-avatar__frame{background:linear-gradient(145deg,#a7ffe9,#3bd4a0 55%,#134b4c);box-shadow:0 0 0 2px #102322,0 0 20px #6dffd199,0 4px 8px #000b}
+.xr-world-avatar .xr-world-player{position:static!important;transform:none!important;display:block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;padding:2px 7px;border-radius:7px;background:#0c1024e8;border:1px solid #758cc0;color:#d5f7ef;font:800 10px system-ui;text-shadow:0 1px 3px #000}
 /* Ícones dos drops no chão */
 .xr-drop-world{padding:3px!important;overflow:visible!important;background:radial-gradient(circle at 40% 30%,#fff3c7 0%,#a6673a 30%,#2a173d 74%)!important;border:2px solid #ffe8a0!important;box-shadow:0 0 0 2px #2a1c40,0 0 22px #ffd46f,0 4px 10px #000c!important}
 .xr-drop-world img{width:82%!important;height:82%!important;object-fit:contain!important;display:block!important;image-rendering:auto!important;filter:drop-shadow(0 2px 2px #000b)!important}

@@ -470,6 +470,11 @@ const SKINS: { id: string; label: string; url: string; photo: string; gender: "m
 ];
 const skinPhotoOf = (id: string | null | undefined): string | null =>
   SKINS.find((s) => s.id === id)?.photo ?? null;
+const raidAvatarSrc = (avatar?: string | null): string => {
+  if (!avatar) return skinPhotoOf("char01") ?? trainerSheet;
+  if (/^(https?:|data:|\/)/i.test(avatar)) return avatar;
+  return skinPhotoOf(avatar) ?? SKINS.find((s) => s.id === avatar)?.url ?? trainerSheet;
+};
 const BOT_SKIN_URLS: Record<string, string> = {
   default: trainerSheet,
   ...Object.fromEntries(SKINS.map((skin) => [skin.id, skin.url])),
@@ -24662,7 +24667,10 @@ A sucata afundou com o casco.
               <i className="xr-skill-zone__aura" aria-hidden="true"/><i className="xr-skill-zone__bolts" aria-hidden="true"/>
               <span>{icon} {raid.room!.skill_name??"Skill do Chefe"} · SAIA DA ÁREA {Math.max(0,Math.ceil((Date.parse(raid.room!.skill_until!)-raid.time)/1000))}s</span>
             </div>;})()}
-            {inRaid&&raid.state?.players?.map((p,i)=><span key={i} className="xr-world-player" style={{left:`${p.x}%`,top:`${p.y}%`}}>♦ {p.name} · {p.score}{typeof p.hp==="number"?` · Pokémon ${p.hp}% HP`:""}</span>)}
+            {inRaid&&raid.state?.players?.map((p,i)=><div key={`${p.name}-${i}`} className={`xr-world-avatar${p.name===identity?.name?" is-self":""}`} style={{left:`${p.x}%`,top:`${p.y}%`}} title={`${p.name} · ${p.score}`}>
+              <div className="xr-world-avatar__frame"><img src={raidAvatarSrc(p.avatar)} alt="" draggable={false}/></div>
+              <span className="xr-world-player">♦ {p.name} · {p.score}{typeof p.hp==="number"?` · Pokémon ${p.hp}% HP`:""}</span>
+            </div>)}
             {/* Orbs de mapa removidos a pedido */}
             {/* Flash de luz quando orb estoura */}
             {orbFlashes.map((f) => {

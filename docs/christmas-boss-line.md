@@ -13,7 +13,10 @@ o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
   A conta **Nissan Klow** (`16d47359-8fbb-4a81-9596-918b2d53b75b`) é isenta
   de todas as taxas, inclusive nas tentativas extras, validado no servidor.
 - **Modos:** pública (jogadores entram na mesma sala e se veem no mapa),
-  grupo já formado ou solo.
+  grupo já formado ou solo. Cada jogador aparece com o **avatar real do
+  perfil** (`profiles.avatar_url`, skins como Goku, Vegeta, etc.) em uma
+  moldura iluminada, além do nome, score, HP do Pokémon líder e espécie líder
+  sincronizada; a própria conta tem destaque verde.
 - **Timer total:** cada sala tem **20 minutos** (`expires_at`). Ao acabar, a
   sala vai para o estado 6 (`Tempo esgotado`), não permite mais atacar e
   ainda deixa coletar os prêmios que já estão no chão.
@@ -24,7 +27,7 @@ o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
 ## Ondas e balanceamento
 1. **Geada:** Lapras, Cloyster, Dewgong, Gyarados.
 2. **Red Line:** Gengar, Charizard, Dragonite, Arcanine.
-3. **Black Mítica:** chance de 30% ao concluir a Red Line; nova onda inteira
+3. **Black Mítica:** sempre aparece ao concluir a Red Line; nova onda inteira
    com Charizard Shiny, Gengar Shiny, Dragonite Shiny e Gyarados Shiny.
 4. **Boss Line:** Mewtwo Ancestral.
 5. **Vitória:** loot final no chão.
