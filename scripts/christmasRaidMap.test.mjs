@@ -7,8 +7,9 @@ const world = read("src/components/WorldMapV2.tsx");
 const hook = read("src/components/christmas-raid/useRaidWorld.ts");
 const maps = read("src/game/mapLabels.ts");
 const timing = read("supabase/migrations/20261215005348_christmas_raid_wave_timing.sql");
+const mobs = read("supabase/migrations/20261215011433_christmas_wave_mobs.sql");
 
-test("a ilha natalina Ã© um mapa de verdade, nÃ£o uma janela de batalha", () => {
+test("a ilha natalina é um mapa de verdade, não uma janela de batalha", () => {
   assert.match(route, /\[RAID_MAP\]: \{name:"Ilha dos Boss Natalinos"/);
   assert.match(route, /idle\.currentMap === RAID_MAP/);
   assert.match(route, /useEditorTeleport\(RAID_MAP,724,790\)/);
@@ -19,7 +20,7 @@ test("a ilha natalina Ã© um mapa de verdade, nÃ£o uma janela de batalha", ()
   assert.match(maps, /christmas_boss_line.*Ilha dos Boss Natalinos/);
 });
 
-test("o prÃ©-visual do Mapa Mundi continua exclusivo Nissan Klow; entrada Ã© pÃºblica", () => {
+test("o pré-visual do Mapa Mundi continua exclusivo Nissan Klow; entrada é pública", () => {
   assert.match(world, /const preview = canSeeTestMaps\(identityId\)/);
   assert.match(world, /preview && panelOpen && atlasSeason/);
   assert.match(world, /onRaid && <button className="wm2-raid"/);
@@ -28,25 +29,40 @@ test("o prÃ©-visual do Mapa Mundi continua exclusivo Nissan Klow; entrada Ã©
   assert.match(access, /TEST_MAP_OWNER_ID = "16d47359-8fbb-4a81-9596-918b2d53b75b"/);
 });
 
-test("o lÃ­der ataca o alvo no mapa e o servidor sincroniza vida, onda e drops", () => {
+test("o líder ataca os mobs no mapa, eles se movem e atacam de volta, e os drops ficam no chão", () => {
   assert.match(route, /if\(idle\.currentMap===RAID_MAP\)\{[\s\S]*?raid\.strike\(target\.id\)/);
   assert.match(route, /if\(mapId===RAID_MAP\)\{[\s\S]*?setRaidOpen\(true\)/);
-  assert.match(route, /id=-1-\(r\.kills\*10\+r\.wave\)/);
-  assert.match(route, /behavior:"passive"/);
-  assert.match(route, /class.*xr-drop-world/);
+  assert.match(route, /const mobs=r\?\.mobs\?\?\[\]/);
+  assert.match(route, /aggressive:true,behavior:"aggressive"/);
+  assert.match(route, /idle\.currentMap === RAID_MAP \? 3000 : 900/);
+  assert.match(route, /const playerMiss = idle\.currentMap === RAID_MAP \? false/);
+  assert.match(route, /const enemyMiss = idle\.currentMap === RAID_MAP \? false/);
+  assert.doesNotMatch(route, /if \(idleRef\.current\.currentMap === RAID_MAP \|\| prev\.length === 0\) return prev/);
+  assert.match(route, /if \(idle\.currentMap === RAID_MAP\) return prev;/);
+  assert.match(route, /if \(idle\.currentMap !== RAID_MAP\) setTimeout\(\(\) => \{/);
+  assert.match(route, /animation: "xrMobWalk \.64s steps\(4, end\) infinite"/);
+  assert.match(route, /xr-drop-world/);
   assert.match(route, /xr-egg/);
-  assert.match(route, /if \(idleRef\.current\.currentMap === RAID_MAP \|\| prev\.length === 0\) return prev/);
-  assert.match(route, /currentMap === RAID_MAP\) return;\s*\n\s*const trainerTarget/);
   assert.match(hook, /pendingHit/);
   assert.match(hook, /supabase\.channel\(`world-raid:/);
   assert.match(hook, /p_action:action,p_arg:arg/);
+  assert.match(hook, /rpc\(ult\?"ultimate":"hit",String\(id\)\)/);
+  assert.match(route, /if \(!starterChosenRef\.current\) return;\s*\n\s*const trainerTarget/);
 });
 
-test("onda nÃ£o pode ser repetida antes dos cinco minutos", () => {
-  assert.match(timing, /r\.hp=0 and r\.wave in \(1,2\) and elapsed>=300/);
-  assert.match(timing, /else r\.hp:=0; end if/);
-  assert.match(timing, /or r\.hp<=0 then raise exception ''not_fighting''/);
+test("onda tem quatro Pokémon animados, drops só no abate e não pode ser repetida antes dos cinco minutos", () => {
+  assert.match(mobs, /array\['lapras', 'cloyster', 'dewgong', 'gyarados'\]/);
+  assert.match(mobs, /array\['gengar', 'charizard', 'dragonite', 'arcanine'\]/);
+  assert.match(mobs, /'sp', 'mewtwo_ancestral'/);
+  assert.match(mobs, /'id', -\(100000000 \+ floor\(random\(\) \* 1900000000\)\)::bigint/);
+  assert.match(mobs, /remain_hp <= 0 then/);
+  assert.match(mobs, /r\.drops := r\.drops \|\|/);
+  assert.match(mobs, /jsonb_array_length\(r\.mobs\) = 0/);
+  assert.match(mobs, /r\.hp = 0 and r\.wave in \(1, 2\) and elapsed >= 300/);
+  assert.match(mobs, /elsif elapsed >= 300 then/);
+  assert.match(mobs, /mobs = r\.mobs/);
+  assert.match(mobs, /'sp', 'mewtwo_ancestral', 'hp', p_total, 'max', p_total/);
   assert.match(timing, /if p_action<>''status'' or advanced then/);
-  assert.match(timing, /r\.stage_at:=t; r\.hp:=10000/);
+  assert.match(route, /class.*xr-world-pick/);
 });
 

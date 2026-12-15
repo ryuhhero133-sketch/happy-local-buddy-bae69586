@@ -15,19 +15,29 @@ regras de viagem.
   de luta. O servidor continua validando cada golpe, cooldown, onda, drop e
   coleta. O líder persegue o chefe e o jogador pode clicar nele ou andar
   pelo cenário; o dano aparece no mapa e a vida é compartilhada pela sala.
-- **Etapas:** ovos flutuantes por 30 segundos; Geada e Red Line duram pelo
-  menos cinco minutos cada. Se o chefe morrer antes, ele desaparece e a
-  próxima onda só abre no relógio de cinco minutos (sem drops extras ou
-  novo abate). A onda seguinte pode ser atacada imediatamente; a Boss Line
-  traz Mewtwo Ancestral. Na Red Line há 28% de chance de variante Black
-  Mítica. Os inimigos da arena não podem ser capturados.
+- **Ondas de Pokémon:** depois dos ovos, cada onda traz quatro Pokémon
+  maiores e animados (Geada: Lapras, Cloyster, Dewgong, Gyarados; Red Line:
+  Gengar, Charizard, Dragonite, Arcanine). Eles saem do centro, perseguem o
+  jogador, usam skills/ataques e têm animação de caminhada em 4 direções.
+  O jogador também ataca com o líder no mapa. A vida de cada mob é
+  autoritativa no servidor; clicar no inimigo trava o alvo.
+- **Drops no chão:** cada mob derrotado pode deixar Fibra, Cristal Vermelho,
+  Fruta do Conhecimento ou caixa épica no chão. Nada vai direto para a
+  mochila. Só aparece no chão após o abate e a coleta é manual por
+  proximidade, inclusive para VIP.
+- **Etapas:** Geada e Red Line duram pelo menos cinco minutos cada. Se os
+  quatro mobs forem derrotados antes, eles não reaparecem para farm extra;
+  a próxima onda abre no relógio de cinco minutos. Se ainda houver mobs
+  quando o relógio fechar, é preciso eliminar os restantes para avançar.
+  A Boss Line traz um único Mewtwo Ancestral gigante com 10.000 de vida.
+  Na Red Line há 28% de chance de um Charizard Shiny Black Mítico.
 - **Balanceamento:** o servidor combina a soma dos níveis do time com o
-  score do ranking em escala logarítmica. Na consulta inicial havia 339
-  treinadores e os percentis 50/90/99 de nível eram 1/2/2775. Cada ataque
-  contribui proporcionalmente à força dos participantes ativos nos últimos
-  12 s. O boss tem 10.000 pontos normalizados: 47 por ataque a cada 3 s
-  equivalentes de time, ultimate tripla a cada 30 s. São aproximadamente
-  9–11 minutos de dano contínuo; pausas ou contra-ataques prolongam a luta.
+  score do ranking em escala logarítmica. Cada ataque contribui
+  proporcionalmente à força dos participantes ativos nos últimos 12 s.
+  O dano base é 47 a cada 3 s equivalentes de time, ultimate tripla a cada
+  30 s. Cada onda Geada/Red Line tem 6.000 pontos (1.500 por mob, ~1,5 min
+  cada); o Mewtwo final tem 10.000 (~10 min de dano contínuo). O líder agora
+  acerta sempre na raid e o inimigo não desaparece por erro de tier local.
 - **IA:** o boss fixa a metade da arena do participante ativo com maior
   score por ciclo de 18 s. O aviso antecede o contra-ataque: nos últimos
   três segundos, ataques de quem ficou nessa metade causam apenas 15% do

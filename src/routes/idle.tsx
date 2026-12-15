@@ -7527,7 +7527,7 @@ const confirmName = () => {
   // Retorna null = sem restrição (pool genérica por nível); [] = sem spawn.
   const allowedSpeciesForMap = (mapId: string): Species[] | null => {
     if (isTestMap(mapId)) return [];
-    if (mapId === RAID_MAP) return ["mewtwo_ancestral", "charizard_shiny", "lugia_shiny_ancestral", "lapras"];
+    if (mapId === RAID_MAP) return ["lapras", "cloyster", "dewgong", "gyarados", "gengar", "charizard", "dragonite", "arcanine", "charizard_shiny", "mewtwo_ancestral"];
     if (mapId === "florest_bone") return ["cubone", "marowak", "rhyhorn", "cubone_shiny", "marowak_shiny", "rhyhorn_shiny", "marowak_plus"];
     if (mapId === "florest_ice") return ["vaporeon", "sandshrew", "sandslash", "sandshrew_shiny", "sandslash_shiny"];
     if (mapId === "valley_plume") return ["oddish", "gloom", "vileplume", "paras", "parasect", "eevee", "oddish_shiny", "gloom_shiny", "vileplume_shiny", "paras_shiny", "parasect_shiny", "snolax"];
@@ -8225,13 +8225,24 @@ const confirmName = () => {
   const raid=useRaidWorld(inRaid&&cloudBlobReady,raidPosition,()=>{setRaidErr("A sala foi encerrada.");useEditorTeleport("mapinha6",600,480);});
   useEffect(()=>{
     if(!inRaid)return;
-    const r=raid.room;
-    if(!r||raid.wait||r.wave===4||r.hp<=0){setEnemies(prev=>prev.length?[]:prev);return;}
-    const id=-1-(r.kills*10+r.wave),x=Math.round(WORLD_W*(.5+Math.sin(r.kills*2)*.07)),y=Math.round(WORLD_H*.55);
-    const sp:Species=r.wave===3?"mewtwo_ancestral":r.black?"charizard_shiny":r.wave===2?"lugia_shiny_ancestral":"lapras";
-    setEnemies(prev=>prev.length===1&&prev[0].id===id&&prev[0].hp===r.hp?prev:
-      [{id,sp,hp:r.hp,maxHp:10000,x,y,spawnX:x,spawnY:y,level:teamRef.current[0]?.level??1,rarity:r.black?"mythic_shiny":"mythic",face:"left",giant:true,behavior:"passive",editorSizePercent:r.wave===3?210:140}]);
-  },[inRaid,raid.room,raid.wait,WORLD_W,WORLD_H]);
+    const r=raid.room;const mobs=r?.mobs??[];
+    setEnemies(prev=>{
+      const old=new Map(prev.map(e=>[e.id,e]));
+      const next=mobs.map(m=>{
+        const id=Number(m.id);const oldMob=old.get(id);
+        if(oldMob){
+          return oldMob.hp===m.hp&&oldMob.maxHp===m.max&&oldMob.sp===m.sp?oldMob:
+            {...oldMob,hp:m.hp,maxHp:m.max,sp:m.sp as Species};
+        }
+        const x=Math.round(WORLD_W*m.x/100),y=Math.round(WORLD_H*m.y/100);
+        return {id,sp:m.sp as Species,hp:m.hp,maxHp:m.max,x,y,spawnX:x,spawnY:y,
+          level:teamRef.current[0]?.level??1,rarity:r!.black?"mythic_shiny":"mythic",face:"left",
+          giant:true,aggressive:true,behavior:"aggressive",aggroR:720,detectionRadius:720,
+          maxChaseDistance:900,editorSizePercent:r!.wave===3?220:150,wanderRadius:80};
+      });
+      return next.length===prev.length&&next.every((e,i)=>e===prev[i])?prev:next;
+    });
+  },[inRaid,raid.room,WORLD_W,WORLD_H]);
   useEffect(()=>{if(!inRaid)setRaidPick(null);},[inRaid]);
   const raidTransaction=async(action:"join"|"claim",arg:string):Promise<RaidState>=>{
     let confirmed:RaidState|null=null;let base:unknown=null;
@@ -13896,7 +13907,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
       if (!starterChosenRef.current) return;
       if (restingRef.current && !(idleRef.current.currentMap === "sa" && leaderHpRef.current <= 0)) return;
       setEnemies((prev) => {
-        if (idleRef.current.currentMap === RAID_MAP || prev.length === 0) return prev;
+        if (prev.length === 0) return prev;
         let changed = false;
         const followerNow = idleRef.current.currentMap === "sa" && leaderHpRef.current <= 0 ? trainerPosRef.current : followerStateRef.current;
         const tx = followerNow.x;
@@ -14754,7 +14765,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
       const attackTime = Date.now();
       // Capturado fora do updater: o replay de render do React não cancela um
       // golpe que já foi calculado nesta mesma rodada.
-      const attackReady = attackTime - lastWildAttackAtRef.current >= 900;
+      const attackReady = attackTime - lastWildAttackAtRef.current >= (idle.currentMap === RAID_MAP ? 3000 : 900);
       setEnemies((prev) => {
 
         if (prev.length === 0) { combatMoveRef.current = null; return zoneForMap(idle.currentMap) ? prev : spawnEnemies(); }
@@ -14882,7 +14893,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
         // relação ao seu líder, menor a chance de acerto (piso de 55% — Pokémon
         // de tier baixo ainda acerta em tiers altos, só erra mais). Mesma fórmula
         // do servidor no PvP: tierHitChance (src/game/systems.tsx + migração SQL).
-        const playerMiss = Math.random() > tierHitChance(rarityRank(leader.rarity), leader.level, rarityRank(base.rarity), target.level);
+        const playerMiss = idle.currentMap === RAID_MAP ? false : Math.random() > tierHitChance(rarityRank(leader.rarity), leader.level, rarityRank(base.rarity), target.level);
         if (playerMiss) dmg = 0;
 
         // Lunge: pokémon avança em direção ao inimigo
@@ -14893,16 +14904,14 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
         fireSkillFx("offensive", elementOf(leader.species), ELEMENT_SKILL[elementOf(leader.species)] ?? null, followerAtX, followerAtY, target.x, target.y);
 
         if(idle.currentMap===RAID_MAP){
-          // This is the normal leader's attack (range, movement and hit roll already checked).
-          // Only the room can reduce HP, advance a wave or award loot.
-          if(!playerMiss)void raid.strike(target.id).then(hit=>{
-            if(hit&&idleRef.current.currentMap===RAID_MAP)pushFxAt(target.x,target.y-40,`${hit.ult?"ULT ":""}−${hit.damage}`,hit.ult?"crit":"myDmg");
+          // O líder ataca o alvo; somente o servidor altera a vida e os drops.
+          void raid.strike(target.id).then(hit=>{
+            if(hit&&idleRef.current.currentMap===RAID_MAP)pushFxAt(target.x,target.y-40,`${hit.ult?"ULT ":""}-${hit.damage}`,hit.ult?"crit":"myDmg");
           });
-          return prev;
         }
 
         // Dano do meu pokémon → aparece EM CIMA DO INIMIGO (com pequeno delay = impacto do lunge)
-        setTimeout(() => {
+        if (idle.currentMap !== RAID_MAP) setTimeout(() => {
           pushFxAt(target.x, target.y - 34, playerMiss ? "ERROU!" : isCrit ? `CRIT ${dmg}!` : `${dmg}`, playerMiss ? "xp" : isCrit ? "crit" : "myDmg");
         }, 180);
         // (dano rotineiro não vai para o chat — apenas floating text)
@@ -14918,7 +14927,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
         let eDmg = Math.max(1, Math.floor((4 + eBase.atk * 0.06 + target.level * 0.9 + Math.random() * 3) * eliteMult * highLevelEnemyDamageMult(target.level, leader.level) * redDef));
         // TIER GAP (defesa) — inimigo de tier/nível bem abaixo do seu líder também
         // erra: mesma chance de acerto espelhada, com piso de 55% para o defensor.
-        const enemyMiss = Math.random() > tierHitChance(rarityRank(target.rarity), target.level, rarityRank(leader.rarity), leader.level);
+        const enemyMiss = idle.currentMap === RAID_MAP ? false : Math.random() > tierHitChance(rarityRank(target.rarity), target.level, rarityRank(leader.rarity), leader.level);
 
         // ==== Efeitos por mapa (Terry / n2 / n3) ====
         const mapNow = idle.currentMap;
@@ -15119,6 +15128,8 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
         // SPLASH INTELIGENTE: a skill do líder também atinge até 2 inimigos
         // próximos do alvo (35% do dano). Quem estiver longe NÃO é atingido
         // (respeita o campo/alcance real da skill).
+        if (idle.currentMap === RAID_MAP) return prev;
+
         const splashTargets = dmg > 0 && !playerMiss
           ? prev
               .filter((e) => e.id !== target.id && e.hp > 0 && !e.disguise && Math.hypot(e.x - target.x, e.y - target.y) <= 120)
@@ -16259,7 +16270,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
   useEffect(() => {
     const iv = setInterval(() => {
       try {
-        if (!starterChosenRef.current || idleRef.current.currentMap === RAID_MAP) return;
+        if (!starterChosenRef.current) return;
         const trainerTarget = idleRef.current.currentMap === "sa" && leaderHpRef.current <= 0;
         if (restingRef.current && !trainerTarget) return;
         const leader = teamRef.current[0];
@@ -25937,7 +25948,10 @@ A sucata afundou com o casco.
                       backgroundImage: `url(${SPRITE_SHEET[showSp] ?? zoneSheet(showSp)})`,
                       backgroundSize: "400% 400%",
                       backgroundPosition: `${(Math.abs(Math.floor((e.x + e.y) / 24)) % 4) * 33.333}% ${({ up: 3, down: 0, left: 1, right: 2 }[(e.wdir ?? face)] as number) * 33.333}%`,
-                      ...(safariWild ? {
+                      ...(idle.currentMap === RAID_MAP ? {
+                        animation: "xrMobWalk .64s steps(4, end) infinite",
+                        ...({ "--xr-frame-end": `${-size * 4}px` } as React.CSSProperties),
+                      } : safariWild ? {
                         backgroundPositionX: "0px",
                         animation: e.sp === "aerodactyl" || ["WANDER", "CHASING_PLAYER", "RETURNING", "ATTACKING"].includes(e.aiState ?? "") ? "safariPokemonWalk .64s steps(4, end) infinite" : undefined,
                         ...({ "--safari-frame-end": `${-size * 4}px` } as React.CSSProperties),
@@ -29108,11 +29122,12 @@ A sucata afundou com o casco.
     }}
   />
 )}
-{inRaid&&raid.room&&(()=>{const r=raid.room!;const elapsed=Math.floor((raid.time-Date.parse(r.stage_at))/1000);const beat=((elapsed%18)+18)%18;const fmt=(n:number)=>`${Math.floor(Math.max(0,n)/60)}:${String(Math.max(0,n)%60).padStart(2,"0")}`;const boss=r.wave===3?"Mewtwo Ancestral":r.black?"Charizard Black Mítico":r.wave===2?"Lugia Ancestral":"Guardião da Geada";const wave=r.wave===1?"Onda 1 · Geada":r.wave===2?"Onda 2 · Red Line":r.wave===3?"Onda 3 · Boss Line":"Vitória!";
+{inRaid&&raid.room&&(()=>{const r=raid.room!;const mobs=r.mobs??[];const totalMax=mobs.reduce((n,m)=>n+m.max,0);const totalHp=mobs.reduce((n,m)=>n+m.hp,0);const elapsed=Math.floor((raid.time-Date.parse(r.stage_at))/1000);const beat=((elapsed%18)+18)%18;const fmt=(n:number)=>`${Math.floor(Math.max(0,n)/60)}:${String(Math.max(0,n)%60).padStart(2,"0")}`;const names=mobs.map(m=>m.sp.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())).join(" · ");const boss=names||(r.wave===3?"Mewtwo Ancestral":"Guardião da Geada");const cleared=mobs.length===0&&r.wave<4&&elapsed>=0;const wave=r.wave===1?"Onda 1 · Geada":r.wave===2?"Onda 2 · Red Line":r.wave===3?"Onda 3 · Boss Line":"Vitória!";
   return <div className="xr-world-hud" role="status" aria-live="polite">
-    <div className="xr-world-hud__top"><b>{wave}</b><span>{elapsed<0?`Ovos em eclosão ${fmt(-elapsed)}`:r.wave===4?"Colete os prêmios no chão":r.wave<=2?(elapsed>=300?"Derrote o guardião para avançar":`Próxima onda ${fmt(300-elapsed)}`):`Tempo ${fmt(elapsed)}`}</span><span>Score {raid.state?.score??0} · {r.kills} abates</span></div>
-    {r.wave<4&&<><div className="xr-world-hud__hp"><span>{boss}</span><progress max={10000} value={r.hp}/></div>
+    <div className="xr-world-hud__top"><b>{wave}</b><span>{elapsed<0?`Ovos em eclosão ${fmt(-elapsed)}`:r.wave===4?"Colete os prêmios no chão":cleared?(elapsed>=300?"Próxima onda chegando…":`Próxima onda ${fmt(300-elapsed)}`):r.wave<=2?(elapsed>=300?"Elimine os inimigos para avançar":`Próxima onda ${fmt(300-elapsed)}`):`Tempo ${fmt(elapsed)}`}</span><span>Score {raid.state?.score??0} · {r.kills} abates</span></div>
+    {r.wave<4&&mobs.length>0&&<><div className="xr-world-hud__hp"><span>{boss}</span><progress max={Math.max(1,totalMax)} value={totalHp}/></div>
       {elapsed>=0&&beat>=11&&<div className={`xr-world-hud__aim ${r.aim_right?"is-right":""}`}>{beat<15?"⚠ MIRA · prepare a esquiva":"✦ CONTRA-ATAQUE"}</div>}</>}
+    {cleared&&<div className="xr-world-hud__victory">✅ Onda eliminada! Os itens caíram no chão. {elapsed<300?`A próxima onda começa em ${fmt(300-elapsed)}.`:"Prepare-se para a próxima onda."}</div>}
     {r.wave===4&&<div className="xr-world-hud__victory">🏆 Sala concluída! Os prêmios estão no chão — chegue perto e colete.</div>}
     {raid.state?.players&&raid.state.players.length>0&&<details><summary>Placar · {raid.state.players.length} treinador(es)</summary><div className="xr-world-hud__scores">{raid.state.players.map((p,i)=><span key={i}>{i+1}. {p.name} — {p.score}</span>)}</div></details>}
   </div>;})()}
