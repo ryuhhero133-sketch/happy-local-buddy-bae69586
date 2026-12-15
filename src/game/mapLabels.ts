@@ -82,6 +82,7 @@ const CODE_BY_MAP = new Map<string, string>(
 /** Nome que o jogador vê. Nunca expõe o título interno do mapa. */
 export function publicMapName(mapId: string | null | undefined): string {
   if (!mapId) return "MP?";
+  if (mapId === "christmas_boss_line") return "Ilha dos Boss Natalinos";
   return CODE_BY_MAP.get(mapId) ?? "MP?";
 }
 

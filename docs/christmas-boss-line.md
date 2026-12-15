@@ -9,10 +9,18 @@ regras de viagem.
   2027 inclusive. A primeira entrada escolhe a sala do dia: pública, solo
   ou grupo já formado. Reconectar à mesma sala é grátis. Quando a sala
   pública termina, novas entradas públicas criam outra expedição.
-- **Etapas:** ovos por 30 segundos; Geada e Red Line por pelo menos cinco
-  minutos cada (o abate seguinte avança a onda); Boss Line com Mewtwo
-  Ancestral. Na Red Line há 28% de chance de variante Black Mítica por
-  reposição. Os inimigos da arena não têm ação de captura.
+- **Mapa navegável:** ao confirmar a entrada, o jogador é levado para
+  `christmas_boss_line`, um mapa comum com colisão, caminhada, câmera, auto
+  batalha e o Pokémon líder atacando por alcance. Não há painel sobreposto
+  de luta. O servidor continua validando cada golpe, cooldown, onda, drop e
+  coleta. O líder persegue o chefe e o jogador pode clicar nele ou andar
+  pelo cenário; o dano aparece no mapa e a vida é compartilhada pela sala.
+- **Etapas:** ovos flutuantes por 30 segundos; Geada e Red Line duram pelo
+  menos cinco minutos cada. Se o chefe morrer antes, ele desaparece e a
+  próxima onda só abre no relógio de cinco minutos (sem drops extras ou
+  novo abate). A onda seguinte pode ser atacada imediatamente; a Boss Line
+  traz Mewtwo Ancestral. Na Red Line há 28% de chance de variante Black
+  Mítica. Os inimigos da arena não podem ser capturados.
 - **Balanceamento:** o servidor combina a soma dos níveis do time com o
   score do ranking em escala logarítmica. Na consulta inicial havia 339
   treinadores e os percentis 50/90/99 de nível eram 1/2/2775. Cada ataque
@@ -30,9 +38,13 @@ regras de viagem.
   e confirme **Coletar**. A primeira coleta válida vence, inclusive para VIP.
 - **Sincronização:** RPC com autenticação, bloqueio da sala, cobrança e
   coleta transacionais na mochila existente. A sala é publicada em Supabase
-  Realtime apenas para membros; uma leitura periódica recompõe a tela em
-  caso de perda da conexão. A vida e os prêmios não dependem do relógio do
-  navegador.
+  Realtime apenas para membros; uma leitura periódica e o envio da posição
+  do treinador mantêm a tela coerente mesmo com perda de conexão. O
+  contador, a mira congelada do chefe e os prêmios são calculados pelo
+  relógio e pelo estado do servidor, não pelo relógio do navegador.
+- **Coleta:** os drops aparecem no chão do mapa. Ao clicar em um prêmio,
+  o painel inferior oferece **Aproximar** e **Coletar**; VIP não recebe
+  coleta automática. A primeira coleta válida vence para todos.
 
 **Teste de integração:** `scripts/christmasRaid.integration.sql`, somente
 contas temporárias com `ROLLBACK`. Cobre duas contas, visibilidade por RLS,

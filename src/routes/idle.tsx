@@ -74,7 +74,10 @@ import { EditorBots } from "@/components/EditorBots";
 import { TrainerActionMenu } from "@/components/TrainerActionMenu";
 import { PokemarktNpcShop } from "@/components/PokemarktNpcShop";
 import { WorldMapV2, type WorldMapDestination } from "@/components/WorldMapV2";
-import { ChristmasRaid, type RaidState } from "@/components/christmas-raid/ChristmasRaid";
+import { RAID_MAP, raidError, raidNames, useRaidWorld, type RaidMode, type RaidState, type Ground } from "@/components/christmas-raid/useRaidWorld";
+import bossLineBg from "@/BOSSS LINE.png";
+import redLineBg from "@/RED LINE.png";
+import raidEgg from "@/ambiente/Egg selado ancestral.webp";
 import { PetCard } from "@/components/PetCard";
 import { NevezinhaEvent } from "@/components/nevezinha/NevezinhaEvent";
 import { JourneyGate } from "@/components/journey/JourneyGate";
@@ -1304,6 +1307,7 @@ const NISSAN_KLOW_IDLE_MAPS = Object.fromEntries(
 ) as Record<IdleMapId, IdleMapDef>;
 
 const IDLE_MAPS: Record<IdleMapId, IdleMapDef> = {
+  [RAID_MAP]: {name:"Ilha dos Boss Natalinos",diff:"Evento",bg:bossLineBg,rate:1,minLevel:1,element:"Gelo",raid:true},
   mapinha6: { name: "Revoland",        diff: "Inicial", bg: mapinha6Url,  rate: 1.0, minLevel: 1,  maxLevel: 30, element: "Normal",  stars: 1 },
   arena:    { name: "Vale Verdejante",         diff: "Fácil",     bg: idleArenaUrl,    rate: 1.0, minLevel: 1,  maxLevel: 30, element: "Grama", stars: 1 },
   terra:    { name: "Ninho de Marimbondo",     diff: "Fácil+",    bg: mapTerraUrl,     rate: 1.2, minLevel: 40, maxLevel: 55, element: "Terra", stars: 1 },
@@ -3248,8 +3252,8 @@ function IdlePage() {
     lastNowUiRef.current = stamp;
     setNow(stamp);
   };
-  const WORLD_W = idle.currentMap === "arena" ? 3840 : 1920;
-  const WORLD_H = idle.currentMap === "arena" ? 3840 : 1920;
+  const WORLD_W = idle.currentMap === RAID_MAP ? 1448 : idle.currentMap === "arena" ? 3840 : 1920;
+  const WORLD_H = idle.currentMap === RAID_MAP ? 1086 : idle.currentMap === "arena" ? 3840 : 1920;
   // Removido zoom global � mantido 100% nativo (primeiro print) para não criar barra preta embaixo
 
   // ============= Server sync (Supabase anti-cheat) =============
@@ -7495,8 +7499,9 @@ const confirmName = () => {
   const FREE_WALK_MAPS = ["emerald","emerald_01","rota1","mk1","guildas","mwt","emy","emy_1","casinha","mapinha6","cave01","cristal_cave","florest_bone","florest_ice","florest_shiny","ruinas_de_venus","ruinas","valley_plume","revo_rout","cidade_principal","land_revo","land_gelo","casa1","casa2","rota_pinsir","deserto_alaka","areia_de_anubis","torre_verdejante","torre_ancestral","elementure","laboratorio","iceblow","monte_floreto","rayow","sakura_city","venenot","azulante","margrande","navegante","hallow","caverna_brok","map_0000","map_0055","map_0066","map_0077", ...NISSAN_KLOW_MAP_IDS];
   // MAPAS SEM EVENTOS high-level (Dialga/roamers/MTC/menace/guardians/apex/riders/lendários):
   // cidades, zonas seguras e Esfera Ancestral. Eventos só nos mapas de caça.
-  const NO_HIGH_EVENT_MAPS = ["emerald","emerald_01","rota1","mk1","guildas","mwt","emy","emy_1","casinha","mapinha6","cidade_principal","mapinha7","mapinha9","mapinha10","mapinha11","mapinha12","mapinha13","esfera_ancestral","land_revo","land_gelo","casa1","casa2","rota_pinsir","deserto_alaka","areia_de_anubis","torre_verdejante","torre_ancestral","elementure","laboratorio","iceblow","monte_floreto","rayow","sakura_city","venenot","azulante","margrande","navegante","hallow","caverna_brok","map_0000","map_0055","map_0066","map_0077", ...NISSAN_KLOW_MAP_IDS];
+  const NO_HIGH_EVENT_MAPS = ["emerald","emerald_01","rota1","mk1","guildas","mwt","emy","emy_1","casinha","mapinha6",RAID_MAP,"cidade_principal","mapinha7","mapinha9","mapinha10","mapinha11","mapinha12","mapinha13","esfera_ancestral","land_revo","land_gelo","casa1","casa2","rota_pinsir","deserto_alaka","areia_de_anubis","torre_verdejante","torre_ancestral","elementure","laboratorio","iceblow","monte_floreto","rayow","sakura_city","venenot","azulante","margrande","navegante","hallow","caverna_brok","map_0000","map_0055","map_0066","map_0077", ...NISSAN_KLOW_MAP_IDS];
   const getPlayableBounds = (w: number, h: number, mapId: string) => {
+    if (mapId === RAID_MAP) return { minX: w * 0.08, maxX: w * 0.92, minY: h * 0.30, maxY: h * 0.88 };
     if (isTestMap(mapId)) {
       // Mapas de teste: mapa inteiro liberado (sem conteúdo, só cenário).
       return { minX: w * 0.02, maxX: w * 0.98, minY: h * 0.02, maxY: h * 0.98 };
@@ -7522,6 +7527,7 @@ const confirmName = () => {
   // Retorna null = sem restrição (pool genérica por nível); [] = sem spawn.
   const allowedSpeciesForMap = (mapId: string): Species[] | null => {
     if (isTestMap(mapId)) return [];
+    if (mapId === RAID_MAP) return ["mewtwo_ancestral", "charizard_shiny", "lugia_shiny_ancestral", "lapras"];
     if (mapId === "florest_bone") return ["cubone", "marowak", "rhyhorn", "cubone_shiny", "marowak_shiny", "rhyhorn_shiny", "marowak_plus"];
     if (mapId === "florest_ice") return ["vaporeon", "sandshrew", "sandslash", "sandshrew_shiny", "sandslash_shiny"];
     if (mapId === "valley_plume") return ["oddish", "gloom", "vileplume", "paras", "parasect", "eevee", "oddish_shiny", "gloom_shiny", "vileplume_shiny", "paras_shiny", "parasect_shiny", "snolax"];
@@ -8208,6 +8214,66 @@ const confirmName = () => {
   const [bigMapOpen, setBigMapOpen] = useState(false);
   const [mapTeleportOpen, setMapTeleportOpen] = useState(false);
   const [raidOpen,setRaidOpen]=useState(false);
+  const [raidMode,setRaidMode]=useState<RaidMode>("public");
+  const [raidBusyUi,setRaidBusyUi]=useState(false);
+  const [raidErr,setRaidErr]=useState("");
+  const [raidPick,setRaidPick]=useState<Ground|null>(null);
+  const [raidReceipt,setRaidReceipt]=useState("");
+  const inRaid=idle.currentMap===RAID_MAP;
+  const raidBusy=useRef(false);
+  const raidPosition=()=>({x:Math.max(8,Math.min(92,Math.round(trainerPosRef.current.x*100/WORLD_W))),y:Math.max(30,Math.min(88,Math.round(trainerPosRef.current.y*100/WORLD_H)))});
+  const raid=useRaidWorld(inRaid&&cloudBlobReady,raidPosition,()=>{setRaidErr("A sala foi encerrada.");useEditorTeleport("mapinha6",600,480);});
+  useEffect(()=>{
+    if(!inRaid)return;
+    const r=raid.room;
+    if(!r||raid.wait||r.wave===4||r.hp<=0){setEnemies(prev=>prev.length?[]:prev);return;}
+    const id=-1-(r.kills*10+r.wave),x=Math.round(WORLD_W*(.5+Math.sin(r.kills*2)*.07)),y=Math.round(WORLD_H*.55);
+    const sp:Species=r.wave===3?"mewtwo_ancestral":r.black?"charizard_shiny":r.wave===2?"lugia_shiny_ancestral":"lapras";
+    setEnemies(prev=>prev.length===1&&prev[0].id===id&&prev[0].hp===r.hp?prev:
+      [{id,sp,hp:r.hp,maxHp:10000,x,y,spawnX:x,spawnY:y,level:teamRef.current[0]?.level??1,rarity:r.black?"mythic_shiny":"mythic",face:"left",giant:true,behavior:"passive",editorSizePercent:r.wave===3?210:140}]);
+  },[inRaid,raid.room,raid.wait,WORLD_W,WORLD_H]);
+  useEffect(()=>{if(!inRaid)setRaidPick(null);},[inRaid]);
+  const raidTransaction=async(action:"join"|"claim",arg:string):Promise<RaidState>=>{
+    let confirmed:RaidState|null=null;let base:unknown=null;
+    const result=await runCheckpointMutation(buildFullBlob(),async(expected)=>{
+      const {data,error}=await (supabase as any).rpc("christmas_raid",{p_action:action,p_arg:arg,p_version:expected});
+      if(error)throw error;
+      if(!data?.ok)return {ok:false,reason:data?.reason??"mutation_failed"};
+      if(typeof data.server_version!=="number"||!data.items)throw new Error("invalid_raid_receipt");
+      confirmed=data;
+      return {ok:true,server_version:data.server_version,value:data.server_version};
+    },(current,_value,checkpoint)=>{
+      if(!confirmed)throw new Error("missing_raid_receipt");base=checkpoint;
+      return patchServerItemsSnapshot(current,confirmed.items,checkpoint,Object.keys(confirmed.items));
+    });
+    if(!result.ok||!confirmed||!base)throw Error(result.reason??"confirmation_unknown");
+    const c=confirmed;
+    setIdle(current=>{
+      const patched=patchServerItemsSnapshot({idle:current},c.items,base,Object.keys(c.items)) as {idle:IdleState};
+      const next=patched.idle;idleRef.current=next;saveIdle(next);return next;
+    });
+    raid.accept(c);return c;
+  };
+  const enterRaid=async(mode:RaidMode)=>{
+    if(raidBusy.current||inRaid)return;raidBusy.current=true;setRaidBusyUi(true);setRaidErr("");
+    try{
+      await raidTransaction("join",mode);
+      setRaidOpen(false);setRaidPick(null);setAuto(true);
+      if(!autoBattleRef.current?.enabled)setIdle(s=>({...s,autoBattle:{...(s.autoBattle??{useBall:true,preferredBall:"auto",captureHpPct:1}),enabled:true}}));
+      useEditorTeleport(RAID_MAP,724,790);
+      trainerPosRef.current={x:724,y:790};liveTrainerPositionRef.current={x:724,y:790};setTrainerPos({x:724,y:790});
+    }catch(e){setRaidErr(raidError(e));}
+    finally{raidBusy.current=false;setRaidBusyUi(false);}
+  };
+  const claimRaid=async(drop:Ground)=>{
+    if(raidBusy.current)return;raidBusy.current=true;setRaidErr("");
+    try{
+      const c=await raidTransaction("claim",drop.id);
+      setRaidPick(null);setAuto(true);
+      if(c.reward)setRaidReceipt(c.reward.label??`${c.reward.qty} × ${raidNames[c.reward.item]??c.reward.item}`);
+    }catch(e){setRaidErr(raidError(e));}
+    finally{raidBusy.current=false;}
+  };
   const [teleportTransition, setTeleportTransition] = useState<WorldMapDestination | null>(null);
   const [worldTravelConfirm, setWorldTravelConfirm] = useState<{ mapId: string; name: string; gold: number; levelMin?: number; levelMax?: number } | null>(null);
   const teleportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -13237,12 +13303,15 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
     setWalkingTo(null);
     setAttackTargetId(null);
     setEnemies([]);
+    setChests([]);
+    setMapOrbs([]);
     clearBattleScene();
     setIdle((s) => ({ ...s, currentMap: toMap }));
     pushChat(`🌀 Teleporte → ${publicMapName(toMap)}`, "cap");
   };
   // Viagem pelo Mapa Mundial (com taxa opcional de ouro para os mapas Rotas Continental).
   const travelToWorldMap = (mapId: string, goldCost = 0) => {
+    if(mapId===RAID_MAP){setMapTeleportOpen(false);setRaidErr("");setRaidOpen(true);return;}
     const destination = IDLE_MAPS[mapId as IdleMapId];
     if (!destination) return;
     if (!isWorldMapDestinationUnlocked(mapId, identity?.id)) {
@@ -13827,7 +13896,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
       if (!starterChosenRef.current) return;
       if (restingRef.current && !(idleRef.current.currentMap === "sa" && leaderHpRef.current <= 0)) return;
       setEnemies((prev) => {
-        if (prev.length === 0) return prev;
+        if (idleRef.current.currentMap === RAID_MAP || prev.length === 0) return prev;
         let changed = false;
         const followerNow = idleRef.current.currentMap === "sa" && leaderHpRef.current <= 0 ? trainerPosRef.current : followerStateRef.current;
         const tx = followerNow.x;
@@ -14156,7 +14225,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
     Math.max(2, Math.min(mapSpawnCap(map), waveCfg(wave).maxAlive));
   // Spawner por wave só atua em mapas de batalha (seguras/eventos têm regras próprias).
   const isWaveSpawnMap = (map: string): boolean =>
-    !zoneForMap(map) && grassPatchesRef.current.length === 0
+    map!==RAID_MAP && !zoneForMap(map) && grassPatchesRef.current.length === 0
     && !["esfera_ancestral", "mapinha6", "mapinha9", "mapinha10", "mapinha11", "arena"].includes(map);
   // Posição de ataque: ponto walkable à distância preferida (≈ alcance × margem)
   // do alvo, do lado do atacante. Sem preferD, usa o padrão corpo a corpo.
@@ -14679,7 +14748,7 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
       if (leaderHp <= 0) { setAttackTargetId((c) => c !== null ? null : c); combatMoveRef.current = null; return; }
       // Líder com FOME crítica ou bloqueado por cuidado: não ataca nem farma
       if (isStarving(leader) || (leader as CaredPet).needFeeding) { setAttackTargetId((c) => c !== null ? null : c); combatMoveRef.current = null; return; }
-      if (!autoBattleRef.current?.enabled) { setAttackTargetId((c) => c !== null ? null : c); combatMoveRef.current = null; return; }
+      if (!autoBattleRef.current?.enabled && idle.currentMap !== RAID_MAP) { setAttackTargetId((c) => c !== null ? null : c); combatMoveRef.current = null; return; }
 
       if (Date.now() < paralyzedUntilRef.current) return;
       const attackTime = Date.now();
@@ -14822,6 +14891,15 @@ const camY = Math.max(0, Math.min(Math.max(0, curWorldH - viewH), trainerPos.y -
         setTimeout(() => setAttackAnim((a) => (a && a.id === animId ? null : a)), 420);
         // Skill visual elemental do ataque (spritesheet por elemento + fallback fx-img).
         fireSkillFx("offensive", elementOf(leader.species), ELEMENT_SKILL[elementOf(leader.species)] ?? null, followerAtX, followerAtY, target.x, target.y);
+
+        if(idle.currentMap===RAID_MAP){
+          // This is the normal leader's attack (range, movement and hit roll already checked).
+          // Only the room can reduce HP, advance a wave or award loot.
+          if(!playerMiss)void raid.strike(target.id).then(hit=>{
+            if(hit&&idleRef.current.currentMap===RAID_MAP)pushFxAt(target.x,target.y-40,`${hit.ult?"ULT ":""}−${hit.damage}`,hit.ult?"crit":"myDmg");
+          });
+          return prev;
+        }
 
         // Dano do meu pokémon → aparece EM CIMA DO INIMIGO (com pequeno delay = impacto do lunge)
         setTimeout(() => {
@@ -16181,7 +16259,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
   useEffect(() => {
     const iv = setInterval(() => {
       try {
-        if (!starterChosenRef.current) return;
+        if (!starterChosenRef.current || idleRef.current.currentMap === RAID_MAP) return;
         const trainerTarget = idleRef.current.currentMap === "sa" && leaderHpRef.current <= 0;
         if (restingRef.current && !trainerTarget) return;
         const leader = teamRef.current[0];
@@ -16718,6 +16796,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
 
   // Lança bola manualmente em um inimigo (clique)
    const throwBallAt = (enemyId: number) => {
+    if(idleRef.current.currentMap===RAID_MAP){manualTargetRef.current=enemyId;setAttackTargetId(enemyId);setAuto(true);if(!autoBattleRef.current?.enabled)setIdle(s=>({...s,autoBattle:{...(s.autoBattle??{useBall:true,preferredBall:"auto",captureHpPct:1}),enabled:true}}));return;}
     // LOADING de teleport: sem captura.
     if (mapLoadingRef.current || shinyQuestBusyRef.current) return;
     if (ownPvpFaintedRef.current || ownPvpPresence?.hp === 0 || idle.pvpFaintedLeader) {
@@ -17823,6 +17902,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
   // Tenta criar UM inimigo respeitando obstáculos e distância mínima.
   // Retorna null se não achou posição válida em 40 tentativas.
   function spawnOneEnemy(placed: { x: number; y: number }[]): Enemy | null {
+    if(idle.currentMap===RAID_MAP)return null;
     // Nunca gera Pokémon fora do mato em mapas com canteiro/zone.
     if (zoneForMap(idle.currentMap) || grassPatchesRef.current.length > 0) return null;
     if (idle.currentMap.startsWith("bobo_")) return null;
@@ -18947,6 +19027,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
   }
 
   function spawnEnemies(): Enemy[] {
+    if(idle.currentMap===RAID_MAP)return [];
     const zoneList = zoneForMap(idle.currentMap);
     if (zoneList) return spawnZoneEnemies(zoneList);
     // Mapa tem canteiros mas não tem tabela de zona: não inventa spawns fora
@@ -19017,7 +19098,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
         const idx = Math.floor(now / (4 * 60 * 1000)) % 3;
         return idx === 0 ? rawMap.bg : idx === 1 ? grassOddishBg2 : grassOddishBg3;
       })() }
-    : rawMap;
+    : inRaid && raid.room?.wave===2 ? {...rawMap,bg:redLineBg} : rawMap;
   const visibleBuildings = BUILDINGS;
   const viewportBg = idle.currentMap === "arena" ? "#1f2028" : "#000";
 
@@ -20412,13 +20493,13 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
 
   // spawna baús no início; respawna a cada 10 min mantendo até `chestTarget` no mapa
   useEffect(() => {
-    const initial = (idle.currentMap === "arena" || idle.currentMap === "arena" || idle.currentMap === "mapinha9" || idle.currentMap === "mapinha10" || idle.currentMap === "mapinha11" || idle.currentMap === "mapinha12" || idle.currentMap === "mapinha13" || FREE_WALK_MAPS.includes(idle.currentMap)) ? [] : spawnChests(Math.min(chestTarget, 2));
+    const initial = (idle.currentMap === RAID_MAP || idle.currentMap === "arena" || idle.currentMap === "arena" || idle.currentMap === "mapinha9" || idle.currentMap === "mapinha10" || idle.currentMap === "mapinha11" || idle.currentMap === "mapinha12" || idle.currentMap === "mapinha13" || FREE_WALK_MAPS.includes(idle.currentMap)) ? [] : spawnChests(Math.min(chestTarget, 2));
     setChests(initial);
     const iv = setInterval(() => {
       setChests((prev) => {
         const remaining = prev.filter((c) => !c.opened || (Date.now() - (c.openedAt ?? 0) < 4000));
         const active = remaining.filter((c) => !c.opened);
-        if (idle.currentMap === "arena" || idle.currentMap === "arena" || idle.currentMap === "mapinha9" || idle.currentMap === "mapinha10" || idle.currentMap === "mapinha11" || idle.currentMap === "mapinha12" || idle.currentMap === "mapinha13" || FREE_WALK_MAPS.includes(idle.currentMap)) return remaining.length > 0 ? [] : remaining;
+        if (idle.currentMap === RAID_MAP || idle.currentMap === "arena" || idle.currentMap === "arena" || idle.currentMap === "mapinha9" || idle.currentMap === "mapinha10" || idle.currentMap === "mapinha11" || idle.currentMap === "mapinha12" || idle.currentMap === "mapinha13" || FREE_WALK_MAPS.includes(idle.currentMap)) return remaining.length > 0 ? [] : remaining;
         if (active.length >= chestTarget) return remaining;
         const news = spawnChests(1);
         if (news.length > 0) pushEvent("�x}�", "NOVO BA�a NO MAPA", "Aproxime-se para abrir", "#ffa64a");
@@ -20426,7 +20507,7 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       });
     }, 10 * 60 * 1000);
     return () => { clearInterval(iv); };
-  }, [chestTarget]); // eslint-disable-line
+  }, [chestTarget, idle.currentMap]); // eslint-disable-line
 
 
   // detecta proximidade e abre baú
@@ -24532,6 +24613,12 @@ A sucata afundou com o casco.
             {renderChopTrees()}
             {/* ===== Drops de recurso no chão ===== */}
             {renderGroundDrops()}
+            {inRaid&&raid.room?.drops.map(o=><button key={o.id} type="button" className={`xr-drop-world${raidPick?.id===o.id?" is-picked":""}`} style={{left:`${o.x}%`,top:`${o.y}%`}} aria-label={`${o.kind==="chest"?"Caixa épica":raidNames[o.kind]??o.kind}. Clique para selecionar`} onClick={ev=>{ev.stopPropagation();setRaidErr("");setRaidPick(o);}}>{o.kind==="chest"?"🎁":o.kind==="cr_red"?"💎":o.kind==="knowledge_fruit"?"🍇":"🌿"}</button>)}
+            {inRaid&&raid.room&&Date.parse(raid.room.stage_at)>raid.time&&<>
+              {[0,1,2].map(i=><img key={i} src={raidEgg} alt="Ovo ancestral flutuante" className="xr-egg" style={{left:`${38+i*12}%`,animationDelay:`${i*0.45}s`}}/>) }
+              <div className="xr-egg-caption" style={{left:"50%",top:"67%"}}>Ovos ancestrais chocando…</div>
+            </>}
+            {inRaid&&raid.state?.players?.map((p,i)=><span key={i} className="xr-world-player" style={{left:`${p.x}%`,top:`${p.y}%`}}>♦ {p.name} · {p.score}</span>)}
             {/* Orbs de mapa removidos a pedido */}
             {/* Flash de luz quando orb estoura */}
             {orbFlashes.map((f) => {
@@ -29021,33 +29108,42 @@ A sucata afundou com o casco.
     }}
   />
 )}
-{raidOpen && <ChristmasRaid close={()=>setRaidOpen(false)} mutate={async(action,arg)=>{
-  let base:unknown;
-  let state:RaidState|undefined;
-  const result=await runCheckpointMutation(buildFullBlob(),async(expected)=>{
-    const {data,error}=await (supabase as any).rpc("christmas_raid",{p_action:action,p_arg:arg,p_version:expected});
-    if(error||!data?.ok)return {ok:false,reason:error?.message??data?.reason};
-    state=data;
-    return {ok:true,value:1,server_version:data.server_version};
-  },(current,_v,checkpoint)=>{
-    base=checkpoint;
-    return patchServerItemsSnapshot(current,state!.items,checkpoint,Object.keys(state!.items));
-  });
-  if(!result.ok||!base||!state)throw Error(result.reason??"confirmation_unknown");
-  const confirmed=state;
-  setIdle(current=>{
-    const next=patchServerItemsSnapshot({idle:current},confirmed.items,base,Object.keys(confirmed.items)).idle;
-    idleRef.current=next;saveIdle(next);return next;
-  });
-  return confirmed;
-}}/>}
+{inRaid&&raid.room&&(()=>{const r=raid.room!;const elapsed=Math.floor((raid.time-Date.parse(r.stage_at))/1000);const beat=((elapsed%18)+18)%18;const fmt=(n:number)=>`${Math.floor(Math.max(0,n)/60)}:${String(Math.max(0,n)%60).padStart(2,"0")}`;const boss=r.wave===3?"Mewtwo Ancestral":r.black?"Charizard Black Mítico":r.wave===2?"Lugia Ancestral":"Guardião da Geada";const wave=r.wave===1?"Onda 1 · Geada":r.wave===2?"Onda 2 · Red Line":r.wave===3?"Onda 3 · Boss Line":"Vitória!";
+  return <div className="xr-world-hud" role="status" aria-live="polite">
+    <div className="xr-world-hud__top"><b>{wave}</b><span>{elapsed<0?`Ovos em eclosão ${fmt(-elapsed)}`:r.wave===4?"Colete os prêmios no chão":r.wave<=2?(elapsed>=300?"Derrote o guardião para avançar":`Próxima onda ${fmt(300-elapsed)}`):`Tempo ${fmt(elapsed)}`}</span><span>Score {raid.state?.score??0} · {r.kills} abates</span></div>
+    {r.wave<4&&<><div className="xr-world-hud__hp"><span>{boss}</span><progress max={10000} value={r.hp}/></div>
+      {elapsed>=0&&beat>=11&&<div className={`xr-world-hud__aim ${r.aim_right?"is-right":""}`}>{beat<15?"⚠ MIRA · prepare a esquiva":"✦ CONTRA-ATAQUE"}</div>}</>}
+    {r.wave===4&&<div className="xr-world-hud__victory">🏆 Sala concluída! Os prêmios estão no chão — chegue perto e colete.</div>}
+    {raid.state?.players&&raid.state.players.length>0&&<details><summary>Placar · {raid.state.players.length} treinador(es)</summary><div className="xr-world-hud__scores">{raid.state.players.map((p,i)=><span key={i}>{i+1}. {p.name} — {p.score}</span>)}</div></details>}
+  </div>;})()}
+{inRaid&&raidPick&&<div className="xr-world-pick" role="region" aria-label="Coletar prêmio">
+  <b>{raidPick.kind==="chest"?"Caixa épica":raidNames[raidPick.kind]??raidPick.kind}</b>
+  <span>{raid.state&&Math.abs(raid.state.x-raidPick.x)<=10&&Math.abs(raid.state.y-raidPick.y)<=10?"Você está ao lado do prêmio.":"Aproxime-se para coletar."}</span>
+  <button type="button" disabled={raidBusy.current||!raid.state} onClick={()=>{const x=Math.round(1448*raidPick.x/100),y=Math.round(1086*raidPick.y/100);walkTargetRef.current={x,y,label:"prêmio",resumeAuto:autoRef.current,startedAt:Date.now()};setWalkingTo("prêmio");setWalkMarker({x,y});setAuto(false);}}>Aproximar</button>
+  <button type="button" disabled={raidBusy.current||!raid.state||Math.abs((raid.state?.x??0)-raidPick.x)>10||Math.abs((raid.state?.y??0)-raidPick.y)>10} onClick={()=>void claimRaid(raidPick)}>Coletar</button>
+  <button type="button" onClick={()=>setRaidPick(null)} aria-label="Fechar seleção">×</button>
+</div>}
+{inRaid&&raidErr&&<div className="xr-world-error" role="alert"><span>{raidErr}</span><button type="button" onClick={()=>setRaidErr("")}>×</button></div>}
+{raidReceipt&&<div className="xr-back"><section className="xr-receipt" role="dialog" aria-modal="true" aria-label="Prêmio coletado"><small>PRÊMIO COLETADO</small><h3>{raidReceipt}</h3><p>Adicionado à sua mochila.</p><button type="button" autoFocus onClick={()=>setRaidReceipt("")}>Continuar</button></section></div>}
+{raidOpen && <div className="xr-back" onClick={()=>setRaidOpen(false)}><section className="xr" role="dialog" aria-modal="true" aria-label="Entrar na Ilha dos Boss Natalinos" onClick={e=>e.stopPropagation()}>
+  <header><div><small>TEMPORADA DE NATAL · ATÉ 01 JAN UTC</small><h2>Ilha dos Boss Natalinos</h2></div><button type="button" onClick={()=>setRaidOpen(false)}>Fechar ×</button></header>
+  <div className="xr-lobby" style={{backgroundImage:`linear-gradient(0deg,#100e28 4%,#100e28bb 65%,transparent),url("${bossLineBg}")`}}>
+    <img src={raidEgg} alt="Ovo ancestral flutuante"/><h3>Entrar no mapa do evento</h3>
+    <p>Entre no cenário, ande pelo mapa e batalhe com o seu Pokémon líder. Ondas de 5 minutos · Red Line · Boss Line com Mewtwo Ancestral.</p>
+    <label>Modalidade <select value={raidMode} onChange={e=>setRaidMode(e.target.value as RaidMode)} disabled={raidBusyUi}><option value="public">Pública · todos juntos</option><option value="party">Meu grupo</option><option value="solo">Solo</option></select></label>
+    <button type="button" disabled={raidBusyUi||!cloudBlobReady} onClick={()=>void enterRaid(raidMode)}>{raidBusyUi?"Entrando…":"Confirmar entrada · 20 💎 vermelhos"}</button>
+    <small>Uma entrada por dia UTC. Voltar à mesma sala não custa outra entrada.</small>
+    {raidErr&&<p role="alert" style={{color:"#ffb4b4"}}>{raidErr}</p>}
+  </div>
+</section></div>}
 {mapTeleportOpen && (
           <WorldMapV2
-            onRaid={()=>{setMapTeleportOpen(false);setRaidOpen(true);}}
+            onRaid={()=>{setMapTeleportOpen(false);setRaidErr("");setRaidOpen(true);}}
             onClose={() => setMapTeleportOpen(false)}
             onTravel={() => setMapTeleportOpen(false)}
             identityId={identity?.id}
             onTravelTo={(mapId) => {
+              if (mapId === RAID_MAP) { setMapTeleportOpen(false); setRaidErr(""); setRaidOpen(true); return; }
               if (isNissanKlowMap(mapId)) {
                 const gold = NISSAN_KLOW_TRAVEL_GOLD;
                 if (idleRef.current.bank.gold < gold) {
