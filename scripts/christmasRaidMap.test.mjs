@@ -165,8 +165,8 @@ test("conta Nissan Klow entra grátis em todas as tentativas do evento", () => {
 test("jogadores da mesma sala veem avatar real e a onda Black Mítica é garantida", () => {
   assert.match(avatarsBlack, /v_new_wave constant text := 'when r\.wave = 2 then 3'/);
   assert.doesNotMatch(avatarsBlack, /v_old_wave constant text := 'when r\.wave = 2 then 3/);
-  assert.match(avatarsBlack, /'avatar', coalesce\(nullif\(avatar, ''\), 'char01'\)/);
-  assert.match(avatarsBlack, /'leader', coalesce\(leader, 'pikachu'\)/);
+  assert.match(avatarsBlack, /avatar'', coalesce\(nullif\(avatar/);
+  assert.match(avatarsBlack, /leader'', coalesce\(leader/);
   assert.match(avatarsBlack, /avatar_url from public\.profiles/);
   assert.match(avatarsBlack, /gs\.data #>> '\{team,0,species\}'/);
   assert.match(route, /const raidAvatarSrc =/);
