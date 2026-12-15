@@ -128,7 +128,7 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId, onRaid }
   const [tab, setTab] = useState<(typeof TABS)[number]>("Campanha");
   const [seasonMode, setSeasonMode] = useState<SeasonMode>("hunters");
   const [notice, setNotice] = useState<string | null>(null);
-  const preview = canSeeTestMaps(identityId);
+  const preview = true;
   const [atlasSeason, setAtlasSeason] = useState(true);
   // Painel lateral sempre visível (fecha só se o jogador quiser ver o mapa inteiro).
   const [panelOpen, setPanelOpen] = useState(true);

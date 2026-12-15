@@ -7527,7 +7527,7 @@ const confirmName = () => {
   // Retorna null = sem restrição (pool genérica por nível); [] = sem spawn.
   const allowedSpeciesForMap = (mapId: string): Species[] | null => {
     if (isTestMap(mapId)) return [];
-    if (mapId === RAID_MAP) return ["lapras", "cloyster", "dewgong", "gyarados", "gengar", "charizard", "dragonite", "arcanine", "charizard_shiny", "gengar_shiny", "dragonite_shiny", "gyarados_shiny", "mewtwo_ancestral"];
+    if (mapId === RAID_MAP) return ["lapras", "cloyster", "dewgong", "gyarados", "gengar", "charizard", "dragonite", "arcanine", "charizard_shiny", "gengar_shiny", "dragonite_shiny", "gyarados_shiny", "mewtwo_ancestral", "dragonite_ancestral", "lugia_shiny_ancestral"];
     if (mapId === "florest_bone") return ["cubone", "marowak", "rhyhorn", "cubone_shiny", "marowak_shiny", "rhyhorn_shiny", "marowak_plus"];
     if (mapId === "florest_ice") return ["vaporeon", "sandshrew", "sandslash", "sandshrew_shiny", "sandslash_shiny"];
     if (mapId === "valley_plume") return ["oddish", "gloom", "vileplume", "paras", "parasect", "eevee", "oddish_shiny", "gloom_shiny", "vileplume_shiny", "paras_shiny", "parasect_shiny", "snolax"];
@@ -24662,7 +24662,7 @@ A sucata afundou com o casco.
               <i className="xr-skill-zone__aura" aria-hidden="true"/><i className="xr-skill-zone__bolts" aria-hidden="true"/>
               <span>{icon} {raid.room!.skill_name??"Skill do Chefe"} · SAIA DA ÁREA {Math.max(0,Math.ceil((Date.parse(raid.room!.skill_until!)-raid.time)/1000))}s</span>
             </div>;})()}
-            {inRaid&&raid.state?.players?.map((p,i)=><span key={i} className="xr-world-player" style={{left:`${p.x}%`,top:`${p.y}%`}}>♦ {p.name} · {p.score}{typeof p.hp==="number"?` · ${p.hp}% HP`:""}</span>)}
+            {inRaid&&raid.state?.players?.map((p,i)=><span key={i} className="xr-world-player" style={{left:`${p.x}%`,top:`${p.y}%`}}>♦ {p.name} · {p.score}{typeof p.hp==="number"?` · Pokémon ${p.hp}% HP`:""}</span>)}
             {/* Orbs de mapa removidos a pedido */}
             {/* Flash de luz quando orb estoura */}
             {orbFlashes.map((f) => {
@@ -29162,12 +29162,12 @@ A sucata afundou com o casco.
     {r.wave<5&&mobs.length>0&&<><div className="xr-world-hud__hp"><span>{boss}</span><progress max={Math.max(1,totalMax)} value={totalHp}/></div>
       {elapsed>=0&&beat>=11&&<div className={`xr-world-hud__aim ${r.aim_right?"is-right":""}`}>{beat<15?"⚠ MIRA · prepare a esquiva":"✦ CONTRA-ATAQUE"}</div>}</>}
     {r.notice&&<div className="xr-world-hud__notice">{r.notice}</div>}
-    {combat&&<div className="xr-world-hud__feed">⚔ {combat.name??"Treinador"} causou {combat.damage??0}{combat.ult?" (ULTIMATE)":""} em {String(combat.target??"chefe").replaceAll("_"," ")}</div>}
+    {combat&&<div className="xr-world-hud__feed">⚔ {combat.name??"Treinador"} causou {combat.damage??0}{combat.ult?" (ULTIMATE)":""} em {String(combat.target??"chefe").replaceAll("_"," ")}{combat.resist?" · resistiu!":""}</div>}
     {skillEv?.hits&&skillEv.hits.length>0&&<div className="xr-world-hud__feed xr-world-hud__feed--crit">💥 {skillEv.skill}: {skillEv.hits.map(h=>h.name).join(", ")} caiu para 30% de vida!</div>}
     {cleared&&<div className="xr-world-hud__victory">✅ Onda eliminada! Os itens caíram no chão. {elapsed<300?`A próxima onda começa em ${fmt(300-elapsed)}.`:"Prepare-se para a próxima onda."}</div>}
     {r.wave===5&&<div className="xr-world-hud__victory">🏆 Todos os bosses derrotados! Os prêmios estão no chão — colete antes de sair.</div>}
     {r.wave===6&&<div className="xr-world-error-inline">⏱ Tempo esgotado! Ainda é possível coletar os itens que já estão no chão.</div>}
-    {raid.state?.players&&raid.state.players.length>0&&<details><summary>Placar da sala · {raid.state.players.length} treinador(es)</summary><div className="xr-world-hud__scores">{raid.state.players.map((p,i)=><span key={i}>{i+1}. {p.name} — {p.score}{typeof p.hp==="number"?` · ${p.hp}% HP`:""}</span>)}</div></details>}
+    {raid.state?.players&&raid.state.players.length>0&&<details><summary>Placar da sala · {raid.state.players.length} treinador(es)</summary><div className="xr-world-hud__scores">{raid.state.players.map((p,i)=><span key={i}>{i+1}. {p.name} — {p.score}{typeof p.hp==="number"?` · Pokémon ${p.hp}% HP`:""}</span>)}</div></details>}
     {ranking.length>0&&<details><summary>🏆 Ranking do evento · Top {ranking.length}</summary><div className="xr-world-hud__scores">{ranking.map((p,i)=><span key={i}>{i+1}. {p.name} — {p.score} pts</span>)}</div></details>}
   </div>;})()}
 {inRaid&&<button type="button" className="xr-weekly-btn" disabled={raidBusy.current} onClick={()=>void claimWeekly()}>🎁 Recompensa 7 dias</button>}
@@ -29184,10 +29184,10 @@ A sucata afundou com o casco.
   <header><div><small>TEMPORADA DE NATAL · ATÉ 01 JAN UTC</small><h2>Ilha dos Boss Natalinos</h2></div><button type="button" onClick={()=>setRaidOpen(false)}>Fechar ×</button></header>
   <div className="xr-lobby" style={{backgroundImage:`linear-gradient(0deg,#100e28 4%,#100e28bb 65%,transparent),url("${bossLineBg}")`}}>
     <img src={raidEgg} alt="Ovo ancestral flutuante"/><h3>Entrar no mapa do evento</h3>
-    <p>Entre no cenário, ande pelo mapa e batalhe com o seu Pokémon líder. Você tem 20 minutos para derrotar todas as ondas: Geada → Red Line → chance de Black Mítica → Boss Line com Mewtwo Ancestral. Desvie das áreas marcadas por skills: ficar dentro deixa com 30% de vida. Chance por onda: 50% solo / 60% em grupo. Sem captura de Pokémon no evento.</p>
+    <p>Entre no cenário, ande pelo mapa e batalhe com o seu Pokémon líder. Você tem 20 minutos para derrotar todas as ondas: Geada → Red Line → chance de Black Mítica → Boss Line com um ancestral (raramente outro ancestral). Desvie das áreas marcadas por skills: ficar dentro deixa seu Pokémon líder com 30% de vida e derruba 4% do seu ouro. Chance por onda: 50% solo / 60% em grupo. Sem captura de Pokémon no evento.</p>
     <label>Modalidade <select value={raidMode} onChange={e=>setRaidMode(e.target.value as RaidMode)} disabled={raidBusyUi}><option value="public">Pública · todos juntos</option><option value="party">Meu grupo</option><option value="solo">Solo</option></select></label>
-    <button type="button" disabled={raidBusyUi||!cloudBlobReady} onClick={()=>void enterRaid(raidMode)}>{raidBusyUi?"Entrando…":"Confirmar entrada · 20 💎 vermelhos"}</button>
-    <small>Uma entrada por dia UTC. Voltar à mesma sala não custa outra entrada.</small>
+    <button type="button" disabled={raidBusyUi||!cloudBlobReady} onClick={()=>void enterRaid(raidMode)}>{raidBusyUi?"Entrando…":"Confirmar entrada"}</button>
+    <small>Limite de 3 entradas por dia UTC · 1ª: 20 💎 · 2ª: 1.000 💎 · 3ª: 2.000 💎. Recarregar dentro do mapa não cobra.</small>
     {raidErr&&<p role="alert" style={{color:"#ffb4b4"}}>{raidErr}</p>}
   </div>
 </section></div>}

@@ -6,7 +6,7 @@ export const RAID_MAP = "christmas_boss_line";
 export type RaidMode = "public" | "solo" | "party";
 export type Ground = { id:string; kind:string; x:number; y:number };
 export type RaidMob = { id:number; sp:string; hp:number; max:number; x:number; y:number };
-export type RaidEvent = { seq?:number; kind?:string; name?:string; damage?:number; target?:string; ult?:boolean; skill?:string; hits?:{name:string;hp:number}[]; at?:string };
+export type RaidEvent = { seq?:number; kind?:string; name?:string; damage?:number; target?:string; ult?:boolean; resist?:boolean; skill?:string; hits?:{name:string;hp:number}[]; at?:string };
 export type RaidState = {admitted:boolean;now:string;server_version:number;items:Record<string,number>;
  room?:{id:string;stage_at:string;wave:number;black:boolean;hp:number;kills:number;revision:number;drops:Ground[];mobs?:RaidMob[];aim_right:boolean;last_ultimate?:string;notice?:string|null;expires_at?:string;skill_until?:string|null;skill_x?:number;skill_y?:number;skill_radius?:number;skill_name?:string;skill_seq?:number;skill_event?:RaidEvent|null;combat_event?:RaidEvent|null};
  score:number;x:number;y:number;hit?:string;ult?:string;self_hp?:number;self_skill_seq?:number;players?:{name:string;score:number;x:number;y:number;hp?:number}[];ranking?:{name:string;score:number}[];
@@ -14,7 +14,8 @@ export type RaidState = {admitted:boolean;now:string;server_version:number;items
  reward?:{item:string;qty:number;label?:string}};
 export const raidNames:Record<string,string>={knowledge_fruit:"Fruta do Conhecimento",fibra:"Fibra",cr_red:"Cristal Vermelho",chest:"Caixa épica"};
 export const raidError=(e:unknown)=>Object.entries({
- insufficient_crystals:"São necessários 20 Cristais Vermelhos.",party_required:"Forme um grupo para entrar nessa modalidade.",
+ insufficient_crystals:"Cristais Vermelhos insuficientes. Entradas: 1ª 20 · 2ª 1.000 · 3ª 2.000.",party_required:"Forme um grupo para entrar nessa modalidade.",
+ daily_limit:"Limite de 3 entradas por dia atingido. Volte no próximo dia UTC.",
  team_required:"Coloque um Pokémon no time.",season_closed:"A temporada terminou.",already_taken:"Outro treinador recolheu este prêmio.",
  move_closer:"Chegue mais perto do prêmio.",inventory_full:"Mochila cheia.",room_finished:"A sala já terminou.",
  weekly_cooldown:"Você já resgatou a recompensa dos últimos 7 dias.",

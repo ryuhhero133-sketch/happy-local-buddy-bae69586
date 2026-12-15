@@ -5,9 +5,13 @@ Nissan Klow usado por `canSeeTestMaps` recebe o atlas sazonal com a ilha,
 o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
 
 ## Entrada e tempo
-- **Ingresso:** 20 Cristais Vermelhos por conta/dia UTC, até 1º de janeiro de
-  2027. A primeira entrada escolhe a sala do dia: pública, solo ou grupo já
-  formado. Reconectar à mesma sala é grátis.
+- **Ingresso e limite diário:** até **3 entradas por conta/dia UTC**, até 1º
+  de janeiro de 2027. A **1ª** custa 20 Cristais Vermelhos, a **2ª** custa
+  **1.000** e a **3ª/last** custa **2.000**. Cada nova entrada abre uma nova
+  expedição (ou entra na sala pública ativa do momento); recarregar a página
+  dentro do mapa usa `status` e não cobra. A 4ª entrada do dia é recusada.
+- **Modos:** pública (jogadores entram na mesma sala e se veem no mapa),
+  grupo já formado ou solo.
 - **Timer total:** cada sala tem **20 minutos** (`expires_at`). Ao acabar, a
   sala vai para o estado 6 (`Tempo esgotado`), não permite mais atacar e
   ainda deixa coletar os prêmios que já estão no chão.
@@ -24,10 +28,15 @@ o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
 5. **Vitória:** loot final no chão.
 6. **Tempo esgotado.**
 
-- **Tamanho e nível:** somente o Mewtwo é gigante, agora com tamanho reduzido
-  (`editorSizePercent` 160 em vez de 220). As ondas são normais em tamanho e
-  sempre **100 níveis acima do líder**. Continuam se movendo, usando skills e
-  atacando de volta.
+- **Tamanho e nível:** somente o ancestral final é gigante, agora com tamanho
+  reduzido (`editorSizePercent` 160 em vez de 220, ~7x em vez de 10x). As
+  ondas são normais em tamanho e sempre **100 níveis acima do líder**, se
+  movendo, usando skills e atacando de volta.
+- **Ancestral raro:** o boss final é Mewtwo Ancestral em 85% dos casos; em
+  15% aparece raramente Dragonite Ancestral ou Lugia Ancestral Shiny.
+- **Apelação do servidor:** 20% dos golpes do jogador são resistidos (dano
+  pela metade), 25% das telegrafias viram **FÚRIA** (raio 27 em vez de 20) e
+  o ciclo de skills é de 20 em 20 segundos. Vale para solo e grupo.
 - **Vida do boss:** ao entrar, o cliente informa o HP máximo do líder; o
   servidor define o Mewtwo com **10× esse HP** (mín. 1.000, teto 50M). O dano
   básico é proporcional (~0,68% do HP do boss por golpe) para manter a luta

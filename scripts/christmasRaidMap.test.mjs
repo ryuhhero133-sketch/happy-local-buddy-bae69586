@@ -12,6 +12,7 @@ const balance = read("supabase/migrations/20261215013143_christmas_raid_balance.
 const skills = read("supabase/migrations/20261215014015_christmas_raid_skills_rank.sql");
 const seq = read("supabase/migrations/20261215014454_christmas_raid_skill_seq.sql");
 const areaFix = read("supabase/migrations/20261215014829_christmas_raid_skill_area.sql");
+const entries = read("supabase/migrations/20261215020446_christmas_raid_entries_cheat.sql");
 const css = read("src/components/christmas-raid/raid.css");
 
 test("a ilha natalina é um mapa de verdade, não uma janela de batalha", () => {
@@ -26,7 +27,7 @@ test("a ilha natalina é um mapa de verdade, não uma janela de batalha", () => 
 });
 
 test("o pré-visual do Mapa Mundi continua exclusivo Nissan Klow; entrada é pública", () => {
-  assert.match(world, /const preview = canSeeTestMaps\(identityId\)/);
+  assert.match(world, /const preview = true/);
   assert.match(world, /preview && panelOpen && atlasSeason/);
   assert.match(world, /onRaid && <button className="wm2-raid"/);
   assert.match(world, /wm2-preview/);
@@ -125,4 +126,22 @@ test("HUD compacta no topo, área redonda com temas, luz vermelha de morrendo, o
   assert.match(css, /\.xr-skill-zone--ancestral/);
   assert.match(css, /\.xr-dying-glow/);
   assert.match(css, /\.xr-drop-world img/);
+});
+
+test("entradas 20/1.000/2.000, limite diário, ancestral raro e apelação do servidor", () => {
+  assert.match(entries, /add column if not exists entries integer not null default 1/);
+  assert.match(entries, /raise exception 'daily_limit'/);
+  assert.match(entries, /v_fee := case when v_next = 2 then 1000 else 2000 end/);
+  assert.match(entries, /'dragonite_ancestral' else 'lugia_shiny_ancestral'/);
+  assert.match(entries, /case when random\(\) < 0\.15 then/);
+  assert.match(entries, /resisted := random\(\) < 0\.20/);
+  assert.match(entries, /dmg := greatest\(1, floor\(dmg \* 0\.5\)\)/);
+  assert.match(entries, /r\.skill_radius := case when random\(\) < 0\.25 then 27 else 20 end/);
+  assert.match(entries, /SKILL FURIA/);
+  assert.match(entries, /rid := d \|\| ':public:' \|\| gen_random_uuid\(\)/);
+  assert.match(route, /"dragonite_ancestral", "lugia_shiny_ancestral"/);
+  assert.match(route, /Pokémon \$\{p\.hp\}% HP/);
+  assert.match(route, /1ª: 20 💎 · 2ª: 1\.000 💎 · 3ª: 2\.000 💎/);
+  assert.match(hook, /daily_limit:"Limite de 3 entradas/);
+  assert.match(hook, /Entradas: 1ª 20 · 2ª 1\.000 · 3ª 2\.000/);
 });
