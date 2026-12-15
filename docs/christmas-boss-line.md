@@ -5,7 +5,8 @@ Nissan Klow usado por `canSeeTestMaps` recebe o atlas sazonal com a ilha,
 o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
 
 ## Entrada e tempo
-- **Ingresso e limite diário:** até **3 entradas por conta/dia UTC**, até 1º
+- **Ingresso e limite diário:** até **3 entradas por conta/dia**, com reset
+  à **meia-noite de Brasília (America/Sao_Paulo, UTC-3)**, até 1º
   de janeiro de 2027. A **1ª** custa 20 Cristais Vermelhos, a **2ª** custa
   **1.000** e a **3ª/last** custa **2.000**. Cada nova entrada abre uma nova
   expedição (ou entra na sala pública ativa do momento); recarregar a página

@@ -16,6 +16,7 @@ const entries = read("supabase/migrations/20261215020446_christmas_raid_entries_
 const coop = read("supabase/migrations/20261215022356_christmas_raid_coop_damage.sql");
 const ownerFree = read("supabase/migrations/20261215023524_christmas_raid_owner_free_entry.sql");
 const avatarsBlack = read("supabase/migrations/20261215024211_christmas_raid_avatars_black.sql");
+const midnightLocal = read("supabase/migrations/20261215030150_christmas_raid_midnight_local.sql");
 const css = read("src/components/christmas-raid/raid.css");
 
 test("a ilha natalina é um mapa de verdade, não uma janela de batalha", () => {
@@ -173,6 +174,15 @@ test("jogadores da mesma sala veem avatar real e a onda Black Mítica é garanti
   assert.match(route, /className=\{`xr-world-avatar\$\{p\.name===identity\?\.name\?" is-self":""\}`\}/);
   assert.match(route, /<img src=\{raidAvatarSrc\(p\.avatar\)\}/);
   assert.match(css, /\.xr-world-avatar__frame/);
+});
+
+test("reset diário usa meia-noite de Brasília (America/Sao_Paulo)", () => {
+  assert.match(midnightLocal, /America\/Sao_Paulo/);
+  assert.match(midnightLocal, /:local:public:/);
+  assert.match(midnightLocal, /:local:solo:/);
+  assert.match(midnightLocal, /:local:party:/);
+  assert.match(midnightLocal, /where wave < 5/);
+  assert.match(route, /reset à meia-noite de Brasília, UTC-3/);
 });
 
 
