@@ -14,6 +14,7 @@ const seq = read("supabase/migrations/20261215014454_christmas_raid_skill_seq.sq
 const areaFix = read("supabase/migrations/20261215014829_christmas_raid_skill_area.sql");
 const entries = read("supabase/migrations/20261215020446_christmas_raid_entries_cheat.sql");
 const coop = read("supabase/migrations/20261215022356_christmas_raid_coop_damage.sql");
+const ownerFree = read("supabase/migrations/20261215023524_christmas_raid_owner_free_entry.sql");
 const css = read("src/components/christmas-raid/raid.css");
 
 test("a ilha natalina é um mapa de verdade, não uma janela de batalha", () => {
@@ -151,4 +152,13 @@ test("ataque cooperativo na mesma sala soma o dano de todos os jogadores ativos"
   assert.match(coop, /0\.75 \+ 0\.25 \* m\.power::numeric \/ active_power/);
   assert.match(route, /mesmos Pokémon e cada golpe acelera a queda de vida em tempo real/);
 });
+
+test("conta Nissan Klow entra grátis em todas as tentativas do evento", () => {
+  assert.match(ownerFree, /16d47359-8fbb-4a81-9596-918b2d53b75b/);
+  assert.match(ownerFree, /u <> '16d47359-8fbb-4a81-9596-918b2d53b75b'::uuid and q < fee/);
+  assert.match(ownerFree, /u <> '16d47359-8fbb-4a81-9596-918b2d53b75b'::uuid and q < v_fee/);
+  assert.match(ownerFree, /then '\{\}'::jsonb else jsonb_build_object\('cr_red'/);
+  assert.match(route, /Conta Nissan Klow: entrada grátis em todas as tentativas/);
+});
+
 

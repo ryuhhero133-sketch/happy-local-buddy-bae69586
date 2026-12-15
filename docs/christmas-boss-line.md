@@ -10,6 +10,8 @@ o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
   **1.000** e a **3ª/last** custa **2.000**. Cada nova entrada abre uma nova
   expedição (ou entra na sala pública ativa do momento); recarregar a página
   dentro do mapa usa `status` e não cobra. A 4ª entrada do dia é recusada.
+  A conta **Nissan Klow** (`16d47359-8fbb-4a81-9596-918b2d53b75b`) é isenta
+  de todas as taxas, inclusive nas tentativas extras, validado no servidor.
 - **Modos:** pública (jogadores entram na mesma sala e se veem no mapa),
   grupo já formado ou solo.
 - **Timer total:** cada sala tem **20 minutos** (`expires_at`). Ao acabar, a

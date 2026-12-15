@@ -29188,6 +29188,7 @@ A sucata afundou com o casco.
     <label>Modalidade <select value={raidMode} onChange={e=>setRaidMode(e.target.value as RaidMode)} disabled={raidBusyUi}><option value="public">Pública · todos juntos</option><option value="party">Meu grupo</option><option value="solo">Solo</option></select></label>
     <button type="button" disabled={raidBusyUi||!cloudBlobReady} onClick={()=>void enterRaid(raidMode)}>{raidBusyUi?"Entrando…":"Confirmar entrada"}</button>
     <small>Limite de 3 entradas por dia UTC · 1ª: 20 💎 · 2ª: 1.000 💎 · 3ª: 2.000 💎. Recarregar dentro do mapa não cobra. Na sala pública todos atacam os mesmos Pokémon e cada golpe acelera a queda de vida em tempo real.</small>
+    {canSeeTestMaps(identity?.id)&&<small style={{color:"#ffe08a",fontWeight:700}}>Conta Nissan Klow: entrada grátis em todas as tentativas.</small>}
     {raidErr&&<p role="alert" style={{color:"#ffb4b4"}}>{raidErr}</p>}
   </div>
 </section></div>}
