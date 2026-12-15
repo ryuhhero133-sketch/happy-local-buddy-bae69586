@@ -16,8 +16,10 @@ import eggImg from "@/assets/egg-dragonite-shiny.webp";
 import bookImg from "@/assets/icons/book-exp.webp";
 import crystalImg from "@/ambiente/aba/men ic/nhuni/10_Icones/gem_azul.png";
 import { NISSAN_KLOW_MAPS, NISSAN_KLOW_VISIBLE_MAPS } from "@/game/nissanKlowMaps";
-import { canSeeNissanKlowMaps } from "@/game/mapAccess";
+import { canSeeNissanKlowMaps, canSeeTestMaps } from "@/game/mapAccess";
 import "./worldmap-v2.css";
+import bossLineArt from "@/BOSSS LINE.png";
+import redLineArt from "@/RED LINE.png";
 
 export type WorldMapDestination = {
   id: string;
@@ -114,7 +116,8 @@ const SEASON_MODES: Record<SeasonMode, {
   },
 };
 
-export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
+export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId, onRaid }: {
+  onRaid?: () => void;
   onClose: () => void;
   onTravel: () => void;
   /** Viaja direto para um mapa (usado pelos pontos de rota). */
@@ -125,6 +128,8 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Campanha");
   const [seasonMode, setSeasonMode] = useState<SeasonMode>("hunters");
   const [notice, setNotice] = useState<string | null>(null);
+  const preview = canSeeTestMaps(identityId);
+  const [atlasSeason, setAtlasSeason] = useState(true);
   // Painel lateral sempre visível (fecha só se o jogador quiser ver o mapa inteiro).
   const [panelOpen, setPanelOpen] = useState(true);
   const canSeePrivateMaps = canSeeNissanKlowMaps(identityId);
@@ -142,20 +147,23 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
       return;
     }
     setSelectedId(region.id);
+    setAtlasSeason(false);
     setPanelOpen(true);
   };
 
   return <div className="wm2-backdrop" onClick={onClose}>
-    <div className="wm2" onClick={(event) => event.stopPropagation()}>
+    <div className={`wm2${canSeeTestMaps(identityId) ? " wm2-preview" : ""}`} onClick={(event) => event.stopPropagation()}>
       <header className="wm2-head">
         <div className="wm2-logo"><b>POKE</b><span>EMERALD</span><em>SAGA</em></div>
         <div className="wm2-title"><img src={mapIcon} alt="" draggable={false} /> Mapa Mundial</div>
+        {onRaid && <button className="wm2-raid" onClick={onRaid}>❄ Boss Natalino</button>}
         <button type="button" className="wm2-close" onClick={onClose} aria-label="Fechar mapa"><X aria-hidden="true" /></button>
       </header>
 
       <div className="wm2-stage">
         <img className="wm2-bg" src={mundiBg} alt="" draggable={false} />
         <div className="wm2-vignette" />
+        {preview && <button className="wm2-raid wm2-raid-pin" onClick={()=>{setAtlasSeason(true);setPanelOpen(true);}}>🎄 Ilha dos Boss<br/><small>Temporada de Natal</small></button>}
 
         {visibleRegions.map((region) => (
           <button
@@ -182,7 +190,15 @@ export function WorldMapV2({ onClose, onTravel, onTravelTo, identityId }: {
         {notice && <div className="wm2-toast">{notice}</div>}
 
         {!panelOpen && <button type="button" className="wm2-openpanel" onClick={() => setPanelOpen(true)}><Menu aria-hidden="true" /> Regiões</button>}
-        {panelOpen && <aside className={`wm2-panel${tab === "Temporada" ? " wm2-panel--season" : ""}`}>
+        {preview && panelOpen && atlasSeason ? <aside className="wm2-panel xr-atlas">
+          <div className="xr-atlas-hero" style={{backgroundImage:`linear-gradient(0deg,#171027,transparent),url("${bossLineArt}")`}}>
+            <small>PRÉVIA NISSAN KLOW · TEMPORADA 01</small><h2>O despertar ancestral</h2><span>Ilha dos Boss Natalinos</span>
+          </div>
+          <p>Reúna seu time. Atravesse a Red Line e enfrente o guardião da ilha antes que outro treinador recolha o tesouro.</p>
+          <div className="xr-atlas-routes">{[[iceImg,"I · Geada","Incubação e primeira onda"],[redLineArt,"II · Red Line","Chance de Black Mítico"],[bossLineArt,"III · Boss Line","Mewtwo Ancestral"]].map(([art,title,text])=><div key={title}><img src={art} alt=""/><span><b>{title}</b><small>{text}</small></span></div>)}</div>
+          <button className="wm2-go" onClick={onRaid}>Ver evento e entrada</button>
+          <button className="wm2-raid" onClick={()=>setAtlasSeason(false)}>Explorar destinos do atlas</button>
+        </aside> : panelOpen && <aside className={`wm2-panel${tab === "Temporada" ? " wm2-panel--season" : ""}`}>
           <header className="wm2-panel__head">
             <span className="wm2-panel__ball" />
             <strong>{selected.id === "nissan_klow" ? "Rotas Continental" : `Região de ${selected.name}`}</strong>

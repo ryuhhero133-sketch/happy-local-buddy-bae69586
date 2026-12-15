@@ -74,6 +74,7 @@ import { EditorBots } from "@/components/EditorBots";
 import { TrainerActionMenu } from "@/components/TrainerActionMenu";
 import { PokemarktNpcShop } from "@/components/PokemarktNpcShop";
 import { WorldMapV2, type WorldMapDestination } from "@/components/WorldMapV2";
+import { ChristmasRaid, type RaidState } from "@/components/christmas-raid/ChristmasRaid";
 import { PetCard } from "@/components/PetCard";
 import { NevezinhaEvent } from "@/components/nevezinha/NevezinhaEvent";
 import { JourneyGate } from "@/components/journey/JourneyGate";
@@ -8206,6 +8207,7 @@ const confirmName = () => {
   const [walkMarker, setWalkMarker] = useState<{ x: number; y: number } | null>(null);
   const [bigMapOpen, setBigMapOpen] = useState(false);
   const [mapTeleportOpen, setMapTeleportOpen] = useState(false);
+  const [raidOpen,setRaidOpen]=useState(false);
   const [teleportTransition, setTeleportTransition] = useState<WorldMapDestination | null>(null);
   const [worldTravelConfirm, setWorldTravelConfirm] = useState<{ mapId: string; name: string; gold: number; levelMin?: number; levelMax?: number } | null>(null);
   const teleportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -29019,8 +29021,29 @@ A sucata afundou com o casco.
     }}
   />
 )}
+{raidOpen && <ChristmasRaid close={()=>setRaidOpen(false)} mutate={async(action,arg)=>{
+  let base:unknown;
+  let state:RaidState|undefined;
+  const result=await runCheckpointMutation(buildFullBlob(),async(expected)=>{
+    const {data,error}=await (supabase as any).rpc("christmas_raid",{p_action:action,p_arg:arg,p_version:expected});
+    if(error||!data?.ok)return {ok:false,reason:error?.message??data?.reason};
+    state=data;
+    return {ok:true,value:1,server_version:data.server_version};
+  },(current,_v,checkpoint)=>{
+    base=checkpoint;
+    return patchServerItemsSnapshot(current,state!.items,checkpoint,Object.keys(state!.items));
+  });
+  if(!result.ok||!base||!state)throw Error(result.reason??"confirmation_unknown");
+  const confirmed=state;
+  setIdle(current=>{
+    const next=patchServerItemsSnapshot({idle:current},confirmed.items,base,Object.keys(confirmed.items)).idle;
+    idleRef.current=next;saveIdle(next);return next;
+  });
+  return confirmed;
+}}/>}
 {mapTeleportOpen && (
           <WorldMapV2
+            onRaid={()=>{setMapTeleportOpen(false);setRaidOpen(true);}}
             onClose={() => setMapTeleportOpen(false)}
             onTravel={() => setMapTeleportOpen(false)}
             identityId={identity?.id}
