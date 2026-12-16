@@ -17,6 +17,7 @@ const coop = read("supabase/migrations/20261215022356_christmas_raid_coop_damage
 const ownerFree = read("supabase/migrations/20261215023524_christmas_raid_owner_free_entry.sql");
 const avatarsBlack = read("supabase/migrations/20261215024211_christmas_raid_avatars_black.sql");
 const midnightLocal = read("supabase/migrations/20261215030150_christmas_raid_midnight_local.sql");
+const feeSchedule = read("supabase/migrations/20261216012245_christmas_raid_fee_schedule.sql");
 const css = read("src/components/christmas-raid/raid.css");
 
 test("a ilha natalina é um mapa de verdade, não uma janela de batalha", () => {
@@ -145,9 +146,9 @@ test("entradas 20/1.000/2.000, limite diário, ancestral raro e apelação do se
   assert.match(entries, /rid := d \|\| ':public:' \|\| gen_random_uuid\(\)/);
   assert.match(route, /"dragonite_ancestral", "lugia_shiny_ancestral"/);
   assert.match(route, /Pokémon \$\{p\.hp\}% HP/);
-  assert.match(route, /1ª: 20 💎 · 2ª: 1\.000 💎 · 3ª: 2\.000 💎/);
+  assert.match(route, /cada entrada custa 300 💎 vermelhos/);
   assert.match(hook, /daily_limit:"Limite de 3 entradas/);
-  assert.match(hook, /Entradas: 1ª 20 · 2ª 1\.000 · 3ª 2\.000/);
+  assert.match(hook, /Cada entrada custa 300 Cristais Vermelhos/);
 });
 
 test("ataque cooperativo na mesma sala soma o dano de todos os jogadores ativos", () => {
@@ -182,7 +183,7 @@ test("reset diário usa meia-noite de Brasília (America/Sao_Paulo)", () => {
   assert.match(midnightLocal, /:local:solo:/);
   assert.match(midnightLocal, /:local:party:/);
   assert.match(midnightLocal, /where wave < 5/);
-  assert.match(route, /reset à meia-noite de Brasília, UTC-3/);
+  assert.match(route, /reset à meia-noite de Brasília/);
 });
 
 test("erros reais do RPC são propagados em vez de virarem falha genérica de sincronização", () => {
@@ -191,6 +192,15 @@ test("erros reais do RPC são propagados em vez de virarem falha genérica de si
   assert.match(hook, /save_conflict:"Seu save mudou em outra aba/);
   assert.match(hook, /confirmation_unknown:"Não foi possível confirmar a ação no servidor/);
   assert.match(hook, /const friendly=Object\.entries\(/);
+});
+
+test("cada uma das 3 entradas custa 300 cristais e a abertura é 17h/20h/22h de Brasília", () => {
+  assert.match(feeSchedule, /fee constant int := 300;/);
+  assert.match(feeSchedule, /v_fee := 300;/);
+  assert.match(feeSchedule, /extract\(hour from \(t at time zone 'America\/Sao_Paulo'\)\)::int not in \(17, 20, 22\)/);
+  assert.match(feeSchedule, /raise exception 'outside_schedule'/);
+  assert.match(hook, /outside_schedule:"O evento abre das 17h às 18h, das 20h às 21h e das 22h às 23h/);
+  assert.match(route, /O evento abre das 17h às 18h, das 20h às 21h e das 22h às 23h/);
 });
 
 

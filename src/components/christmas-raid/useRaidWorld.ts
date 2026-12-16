@@ -16,7 +16,8 @@ export const raidNames:Record<string,string>={knowledge_fruit:"Fruta do Conhecim
 export const raidError=(e:unknown)=>{
  const raw=String(e??"").trim();
  const friendly=Object.entries({
- insufficient_crystals:"Cristais Vermelhos insuficientes. Entradas: 1ª 20 · 2ª 1.000 · 3ª 2.000.",party_required:"Forme um grupo para entrar nessa modalidade.",
+ insufficient_crystals:"Cristais Vermelhos insuficientes. Cada entrada custa 300 Cristais Vermelhos.",party_required:"Forme um grupo para entrar nessa modalidade.",
+ outside_schedule:"O evento abre das 17h às 18h, das 20h às 21h e das 22h às 23h (horário de Brasília).",
  daily_limit:"Limite de 3 entradas por dia atingido. Volte depois da meia-noite de Brasília.",
  team_required:"Coloque um Pokémon no time.",season_closed:"A temporada terminou.",already_taken:"Outro treinador recolheu este prêmio.",
  move_closer:"Chegue mais perto do prêmio.",inventory_full:"Mochila cheia.",room_finished:"A sala já terminou.",

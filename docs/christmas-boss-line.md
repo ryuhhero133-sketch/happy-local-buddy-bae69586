@@ -7,8 +7,11 @@ o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
 ## Entrada e tempo
 - **Ingresso e limite diário:** até **3 entradas por conta/dia**, com reset
   à **meia-noite de Brasília (America/Sao_Paulo, UTC-3)**, até 1º
-  de janeiro de 2027. A **1ª** custa 20 Cristais Vermelhos, a **2ª** custa
-  **1.000** e a **3ª/last** custa **2.000**. Cada nova entrada abre uma nova
+  de janeiro de 2027. **Todas as entradas custam 300 Cristais Vermelhos**
+  (1ª, 2ª e 3ª). O evento só aceita novas entradas das **17h às 18h**,
+  **20h às 21h** e **22h às 23h** no horário de Brasília; salas já iniciadas
+  continuam até o fim do tempo/expediente. Após as 3 entradas do dia, só
+  depois do reset à meia-noite. Cada nova entrada abre uma nova
   expedição (ou entra na sala pública ativa do momento); recarregar a página
   dentro do mapa usa `status` e não cobra. A 4ª entrada do dia é recusada.
   A conta **Nissan Klow** (`16d47359-8fbb-4a81-9596-918b2d53b75b`) é isenta
