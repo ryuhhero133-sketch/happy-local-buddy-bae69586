@@ -185,4 +185,12 @@ test("reset diário usa meia-noite de Brasília (America/Sao_Paulo)", () => {
   assert.match(route, /reset à meia-noite de Brasília, UTC-3/);
 });
 
+test("erros reais do RPC são propagados em vez de virarem falha genérica de sincronização", () => {
+  assert.match(route, /if\(error\)return \{ok:false,reason:String\(error\.message\?\?"mutation_failed"\)\}/);
+  assert.match(hook, /daily_limit:"Limite de 3 entradas por dia atingido\. Volte depois da meia-noite de Brasília\./);
+  assert.match(hook, /save_conflict:"Seu save mudou em outra aba/);
+  assert.match(hook, /confirmation_unknown:"Não foi possível confirmar a ação no servidor/);
+  assert.match(hook, /const friendly=Object\.entries\(/);
+});
+
 

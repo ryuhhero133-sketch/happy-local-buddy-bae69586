@@ -13,14 +13,37 @@ export type RaidState = {admitted:boolean;now:string;server_version:number;items
  weekly?:{rank:number;score:number;rewards:Record<string,number>}|null;
  reward?:{item:string;qty:number;label?:string}};
 export const raidNames:Record<string,string>={knowledge_fruit:"Fruta do Conhecimento",fibra:"Fibra",cr_red:"Cristal Vermelho",chest:"Caixa épica"};
-export const raidError=(e:unknown)=>Object.entries({
+export const raidError=(e:unknown)=>{
+ const raw=String(e??"").trim();
+ const friendly=Object.entries({
  insufficient_crystals:"Cristais Vermelhos insuficientes. Entradas: 1ª 20 · 2ª 1.000 · 3ª 2.000.",party_required:"Forme um grupo para entrar nessa modalidade.",
- daily_limit:"Limite de 3 entradas por dia atingido. Volte no próximo dia UTC.",
+ daily_limit:"Limite de 3 entradas por dia atingido. Volte depois da meia-noite de Brasília.",
  team_required:"Coloque um Pokémon no time.",season_closed:"A temporada terminou.",already_taken:"Outro treinador recolheu este prêmio.",
  move_closer:"Chegue mais perto do prêmio.",inventory_full:"Mochila cheia.",room_finished:"A sala já terminou.",
  weekly_cooldown:"Você já resgatou a recompensa dos últimos 7 dias.",
- stale:"Seu save mudou. Recarregue antes de tentar novamente.",
-}).find(([k])=>String(e).includes(k))?.[1]??"Não foi possível sincronizar a ilha. Tente novamente.";
+ stale:"Seu save mudou em outra aba. Recarregue antes de tentar novamente.",
+ save_conflict:"Seu save mudou em outra aba. Recarregue antes de tentar novamente.",
+ save_unavailable:"O save ainda não está pronto. Aguarde carregar e tente novamente.",
+ save_failed:"Não foi possível salvar o progresso antes de entrar. Tente novamente.",
+ checkpoint_unavailable:"Não foi possível confirmar o save. Recarregue e tente novamente.",
+ confirmation_unknown:"Não foi possível confirmar a ação no servidor. Recarregue antes de repetir.",
+ mutation_failed:"Não foi possível concluir a ação no servidor. Tente novamente.",
+ entry_required:"Você precisa entrar no evento para fazer isso.",
+ invalid_mode:"Modalidade inválida. Escolha Pública, Meu grupo ou Solo.",
+ invalid_action:"Ação inválida no evento.", invalid_target:"Esse inimigo já foi derrotado.",
+ not_fighting:"A luta não está ativa agora.",
+ unauthenticated:"Entre na sua conta para participar do evento.",
+ save_incomplete:"Seu save na nuvem está incompleto. Jogue um pouco e tente novamente.",
+ missing_raid_receipt:"Resposta incompleta do servidor. Recarregue e tente novamente.",
+ invalid_raid_receipt:"Resposta inválida do servidor. Recarregue e tente novamente.",
+ }).find(([k])=>raw.includes(k))?.[1];
+ if(friendly)return friendly;
+ const detail=raw.replace(/^Error:\s*/i,"").trim();
+ if(detail&&detail.length<=90&&/^[a-z0-9_ .:-]+$/i.test(detail)){
+   return `Não foi possível sincronizar a ilha (${detail.replaceAll("_"," ")}). Tente novamente.`;
+ }
+ return "Não foi possível sincronizar a ilha. Tente novamente.";
+};
 async function rpc(action:string,arg=""):Promise<RaidState>{
  const {data,error}=await (supabase as any).rpc("christmas_raid",{p_action:action,p_arg:arg});
  if(error||!data?.ok)throw Error(error?.message??data?.reason);return data;

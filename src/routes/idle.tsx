@@ -8254,7 +8254,7 @@ const confirmName = () => {
     let confirmed:RaidState|null=null;let base:unknown=null;
     const result=await runCheckpointMutation(buildFullBlob(),async(expected)=>{
       const {data,error}=await (supabase as any).rpc("christmas_raid",{p_action:action,p_arg:arg,p_version:expected});
-      if(error)throw error;
+      if(error)return {ok:false,reason:String(error.message??"mutation_failed")};
       if(!data?.ok)return {ok:false,reason:data?.reason??"mutation_failed"};
       if(typeof data.server_version!=="number"||!data.items)throw new Error("invalid_raid_receipt");
       confirmed=data;
