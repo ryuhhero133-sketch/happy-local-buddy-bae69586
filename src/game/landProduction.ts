@@ -50,7 +50,7 @@ export type LandProductionState = {
   server_now: string; has_more: boolean; has_secondary?: boolean;
   visitors: { species: string; rarity: string; level: number; weight: number; min_land: number }[];
 };
-export type LandAction = "status" | "create" | "ticket" | "assign" | "release" | "plan" | "start" | "stop" |
+export type LandAction = "status" | "create" | "buy_ticket" | "ticket" | "assign" | "release" | "plan" | "start" | "stop" |
   "capture" | "deposit" | "withdraw_balls" | "collect" | "fruit" | "fuse" | "shop" | "supply" | "evolve" | "plant" | "harvest_start" | "harvest" | "plan_team" | "cancel_team" | "feed";
 type Snapshot = {
   idle: { items: Record<string, number>; bank: { crystals: number; [key: string]: unknown };
@@ -212,7 +212,7 @@ export const LAND_ERRORS: Record<string, string> = {
   land_invalid_plant: "Este espaço de plantio não está livre ou o tipo de planta é inválido.",
   land_harvest_in_progress: "A coleta de 2 segundos ainda não terminou. Aguarde a confirmação.",
   land_pokemon_resting: "Este Pokémon está em descanso e não pode ser designado agora.",
-  land_limit: "Limite de 3 propriedades atingido.",
+  land_limit: "Limite de 6 propriedades atingido.",
   invalid_ticket: "Ticket de Land inválido ou já utilizado.",
   invalid_position: "Posição inválida, muito próxima de outra Land ou fora da área permitida.",
   land_unknown_action: "Ação não reconhecida. Recarregue a Land.",
@@ -225,7 +225,8 @@ export const LAND_ERRORS: Record<string, string> = {
   land_rare_gold_only: "Pokémon Raro só pode minerar ouro ou descansar. Use Épico ou superior nas outras atividades.",
   fruit_effect_active: "Esse alvo já tem buff de fruta. Aguarde terminar: não acumula nem renova antes da hora.",
   land_fusion_gold_required: "A fusão requer 3 frutas comuns e 5.000 de ouro.",
-  land_red_crystals_required: "Cristais Vermelhos insuficientes para comprar esta Land.",
+  land_red_crystals_required: "Cristais Vermelhos insuficientes para comprar o ticket.",
+  land_ticket_required: "Você precisa de um ticket desta categoria para posicionar a Land.",
   land_map_required: "Vá até a Land Revo para adquirir uma propriedade.",
   land_fuel_capacity: "O estoque de abastecimento da Land está cheio.",
   land_insufficient_fuel_resources: "Ouro ou Cristal normal insuficiente para abastecer a Land.",

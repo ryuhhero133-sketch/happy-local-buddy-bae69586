@@ -24,6 +24,15 @@ const receipt = () => ({
   rewards: { ...rewards }, uses_remaining: 0,
 });
 
+test("pacote de expansão exige seis tickets superiores e trinta mil vermelhos juntos", () => {
+  const prizes = { ticket_land_superior: 6, cr_red: 30000 };
+  const r = { ...receipt(), reward_kind: "land_bundle", items: { ...prizes, cr_red: 30015 }, rewards: prizes };
+  assert.ok(voucher.validKnowledgeVoucherReceipt(r, 7));
+  assert.ok(!voucher.validKnowledgeVoucherReceipt({ ...r, rewards: { cr_red: 30000 } }, 7));
+  const patched = voucher.patchKnowledgeVoucherSnapshot({ idle: { items: { cr_red: 17 } } }, { idle: { items: { cr_red: 15 } } }, r, "TEST");
+  assert.deepEqual(patched.idle.items, { cr_red: 30017, ticket_land_superior: 6 });
+});
+
 test("um único voucher existente entrega exatamente o pacote pedido, sem código legível no bundle", () => {
   assert.deepEqual(voucher.KNOWLEDGE_VOUCHER_REWARDS, rewards);
   assert.equal(voucher.isKnowledgeRewardVoucher(code), true);

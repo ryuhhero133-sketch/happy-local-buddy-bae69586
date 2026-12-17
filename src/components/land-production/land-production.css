@@ -457,3 +457,11 @@
   .lp-particles, .lp-spinning { animation: none; display: none; }
   .lp-meter__track i { transition: none; }
 }
+.lp-mythic { margin: 12px; padding: 16px; border-radius: 20px; background: radial-gradient(ellipse at top right,#664878,transparent 65%),#302740; color: #fff3dc; }
+.lp-mythic .lp-picker { padding: 8px; }
+.lp-mythic .lp-picker button { border-radius: 16px; background: #f9ecff; color: #463052; border-color: #e1bde9; }
+.lp-mythic .lp-picker button:hover, .lp-mythic .lp-picker button:focus-visible { box-shadow: 0 0 12px #e5bfff; }
+@media (prefers-reduced-motion: no-preference) {
+  .lp-mythic .lp-ornament { animation: lp-crystal-float 3s ease-in-out infinite alternate; }
+  @keyframes lp-crystal-float { to { transform: translateY(-4px) rotate(6deg); filter: drop-shadow(0 3px 4px #f1b6ff); } }
+}

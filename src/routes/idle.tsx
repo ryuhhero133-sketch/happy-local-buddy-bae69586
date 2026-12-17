@@ -5495,7 +5495,7 @@ const confirmName = () => {
       if (landAccount.current !== account) throw new Error("A conta mudou. Reabra a Land na conta atual.");
       const response = confirmed as LandReceipt | null;
       if (!result.ok || !response || !checkpointSnapshot) {
-        throw new Error(LAND_ERRORS[result.reason ?? ""] ?? "Não foi possível confirmar a ação. Reabra a Land para consultar o resultado oficial.");
+        throw new Error(LAND_ERRORS[result.reason ?? ""] ?? result.reason ?? "Não foi possível confirmar a ação.");
       }
       setIdle(current => {
         if (landAccount.current !== account) return current;
@@ -6379,7 +6379,8 @@ const confirmName = () => {
       ];
       const selected = categories.find((c) => c.id === landBuyCategory) ?? categories[0];
       const atLandLimit = count >= LAND_MAX;
-      const canBuy = inRevo && !atLandLimit && red >= selected.price;
+      const tickets = Number(idle.items[`ticket_land_${selected.id}`] ?? 0);
+      const canBuy = inRevo && !atLandLimit && tickets > 0 && !landBusy;
       return (
         <>
           {confirmBar}
@@ -6433,7 +6434,13 @@ const confirmName = () => {
                 Limite de {LAND_MAX} Lands por conta atingido.
               </div>
             )}
-            {inRevo && !atLandLimit && red < selected.price && (
+            <p>🎟️ Tickets de {selected.name} na mochila: <b>{tickets}</b></p>
+            <button type="button" disabled={!inRevo || atLandLimit || landBusy || red < selected.price}
+              onClick={async () => {
+                try { await runLandTransaction("", "buy_ticket", { category: selected.id }); pushChat(`🎟️ Ticket de ${selected.name} na mochila!`, "cap"); }
+                catch (e) { pushChat(e instanceof Error ? e.message : "Compra não confirmada.", "info"); }
+              }}>Comprar ticket · {selected.price.toLocaleString("pt-BR")} Cristais Vermelhos</button>
+            {inRevo && !atLandLimit && tickets === 0 && red < selected.price && (
               <div style={{ fontSize: 10, color: "#b91c1c", textAlign: "center", marginTop: 10, fontWeight: 800 }}>
                 Faltam {(selected.price - red).toLocaleString("pt-BR")} Cristais Vermelhos para {selected.name}.
               </div>
@@ -6447,7 +6454,7 @@ const confirmName = () => {
                 fontWeight: 900, fontSize: 12, cursor: canBuy ? "pointer" : "default",
               }}
             >
-              📍 POSICIONAR NO MAPA
+              🎟️ Usar 1 ticket · posicionar no mapa
             </button>
             {backBtn(closePanel, "FECHAR")}
           </div>
@@ -9692,7 +9699,7 @@ const confirmName = () => {
             return next;
           });
           setCodeInput("");
-          const message = "🎁 Pacote entregue: 10 Frutas do Conhecimento, 30 Fibras, 10 Stones de cada elemento, 99 Ultra Balls, 2 Master Balls, 400 Esferas de Safira e 4 Tickets Ancestrais!";
+          const message = receipt.reward_kind === "land_bundle" ? "🎁 Pacote entregue: 6 Tickets de Land Superior e 30.000 Cristais Vermelhos na mochila!" : "🎁 Pacote entregue: 10 Frutas do Conhecimento, 30 Fibras, 10 Stones de cada elemento, 99 Ultra Balls, 2 Master Balls, 400 Esferas de Safira e 4 Tickets Ancestrais!";
           setCodeMsg({ kind: "ok", text: message });
           pushChat(message, "cap");
         } catch (error) {
@@ -9705,8 +9712,7 @@ const confirmName = () => {
     }
 
     // Ticket único de Land Comum (LANDCOMUM + 20 caracteres). O servidor
-    // valida o hash, consome o uso e cria a propriedade nível 1 mesmo que a
-    // conta já esteja no limite de 3 Lands.
+    // valida o hash, o limite por conta e cria a propriedade nível 1.
     if (/^LANDCOMUM[A-Z2-9]{20}$/.test(raw)) {
       if (landTicketCodeBusyRef.current) return;
       if (!cloudBlobReady) {
@@ -17373,6 +17379,10 @@ const rarityMult = target.rarity === "legendary" ? 0.35 : target.rarity === "epi
       // Ovos Ancestrais NÃO chocam na mochila: selam um pokémon ESCOLHIDO
       // na aba ANCESTRAL do Professor (Laboratório).
       pushChat(`🥚 Use os ovos ancestrais na aba ANCESTRAL do Professor (Laboratório). Toque no card do ancestral e use SELAR no card de ovos.`, "info");
+    } else if (id === "ticket_land_common" || id === "ticket_land_superior") {
+      setLandBuyCategory(id === "ticket_land_common" ? "common" : "superior");
+      setLandPanel({ mode: "build" });
+      pushChat("🎟️ Na Land Revo, escolha a posição e confirme para usar o ticket.", "info");
     } else if (id === "ticket_ancestral") {
       pushChat(`🎫 Ticket Ancestral — leve-o à aba INCUBADORA do Professor (Laboratório) e abra o BAÚ ANCESTRAL.`, "info");
     } else if (id === "ticket_black_mitic" || id === "egg_black_mitic_lab") {
@@ -34814,6 +34824,8 @@ function TabOverlay({
           premium_box: "Caixa Premium ✦ Evento",
           skin_ticket: "Ticket de Skin ✦",
           ticket_ancestral: "Ticket Ancestral 🎫",
+          ticket_land_common: "Ticket de Land Comum 🎟️",
+          ticket_land_superior: "Ticket de Land Superior 🎟️",
           ticket_black_mitic: "Ticket Black Mitic 🎫",
           egg_black_mitic_lab: "Ovo Black Mitic · Laboratório",
           bau_esmeralda: "Baú de Esmeralda �x�",

@@ -91,7 +91,7 @@ function Meter({ label, value, caption, color = "emerald" }: { label: string; va
 
 export function LandProductionPanel(p: Props) {
   const [state, setState] = useState<LandProductionState | null>(null);
-  const [tab, setTab] = useState<"production" | "tutorial" | "missions" | "shop">("production");
+  const [tab, setTab] = useState<"production" | "tutorial" | "missions" | "shop" | "mythic">("production");
   const [purchase, setPurchase] = useState<string | null>(null);
   const purchaseConfirmation = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -227,7 +227,7 @@ export function LandProductionPanel(p: Props) {
         <span className="lp-countdown"><Clock3 /><small>PRÓXIMO CICLO EM</small><b>{running ? cycleClock(remaining) : "—"}</b></span>
       </div>
       <nav inert={!!modal} className="lp-tabs" aria-label="Abas da Land">
-        {([["production", "Produção ao vivo"], ["missions", "Missões da Land"], ["tutorial", "Como funciona"], ["shop", "Loja e suprimentos"]] as const).map(([id, label]) =>
+        {([["production", "Produção ao vivo"], ["mythic", "✦ Mítico"], ["missions", "Missões da Land"], ["tutorial", "Como funciona"], ["shop", "Loja e suprimentos"]] as const).map(([id, label]) =>
           <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
       <div ref={scroll} inert={!!modal} className="lp-scroll">
@@ -235,6 +235,16 @@ export function LandProductionPanel(p: Props) {
         {notice && <div className="lp-feedback" role="status"><Check />{notice}</div>}
         {!state && <div className="lp-loading"><CrestGlyph size={40} /><h2>{busy ? "Consultando sua propriedade…" : "Aguardando conexão"}</h2><p>Somente resultados confirmados pelo servidor aparecem aqui.</p></div>}
         {tab === "tutorial" && <LandTutorial />}
+        {state && rules && tab === "mythic" && <section className="lp-frame lp-mythic">
+          <Title icon={<img src={rareCrystal} alt="" />}>Gruta dos Míticos</Title>
+          <p>Na mineração, um Mítico produz até <b>8 vermelhos, 500 de ouro e 10 cristais normais</b> por dia-base. Um Épico parte de 2, 200 e 4. Energia, suprimentos e eficiência da Land afetam a coleta.</p>
+          {workers.filter(w => (w.pet_class ?? landPetClass(w.pet)) === "mythic").map(w => <p key={w.pet_uid}>✦ {landSpeciesName(w.pet.species)} · {LAND_ACTIVITY_NAMES[w.activity]} · {w.energy}% de energia</p>)}
+          <h3>Míticos na sua coleção</h3>
+          {p.collection.some(pet => landPetClass(pet) === "mythic") ? <div className="lp-picker">{p.collection.filter(pet => landPetClass(pet) === "mythic").map(pet =>
+            <button type="button" key={pet.uid} disabled={busy} onClick={() => { openTeam(); setFilter(""); setSelectedPet(pet.uid); setSelectedActivity("mining"); }}>
+              <Sprite species={pet.species} portraits={p.portraits} sheets={p.sheets} /><strong>{landSpeciesName(pet.species)}</strong><small>Escolher espaço · Nv. {pet.level}</small>
+            </button>)}</div> : <p>Envie um Mítico do time para a Coleção para designá-lo aqui.</p>}
+        </section>}
         {state && tab === "missions" && <LandMissionGuide
           level={state.level}
           inventory={p.inventory}
@@ -243,15 +253,15 @@ export function LandProductionPanel(p: Props) {
         />}
         {state && rules && tab === "shop" && <section className="lp-land-shop">
           <header><span>EXPANDIR A CONTA</span><h2>Comprar outra Land</h2></header>
-          <p>Você pode manter até <b>{p.landLimit ?? 3} Lands por conta</b>. A compra abre o posicionamento no mapa Land Revo; a Land começa no nível 1.</p>
-          <div className="lp-land-shop__status"><span>Suas Lands: <b>{p.landsCount ?? 1}/{p.landLimit ?? 3}</b></span><span>Cristais Vermelhos na mochila: <b>{fmt(Number(p.inventory.cr_red ?? 0))}</b></span></div>
-          {(p.landsCount ?? 1) >= (p.landLimit ?? 3)
-            ? <p className="lp-note">Limite de {p.landLimit ?? 3} Lands atingido. Venda ou remova uma propriedade antes de comprar outra.</p>
+          <p>Compre um ticket ou use um da mochila. Cada ticket constrói uma Land de nível 1 na posição que você escolher.</p>
+          <div className="lp-land-shop__status"><span>Suas Lands: <b>{p.landsCount ?? 1}/{p.landLimit ?? 6}</b></span><span>Cristais Vermelhos na mochila: <b>{fmt(Number(p.inventory.cr_red ?? 0))}</b></span></div>
+          {(p.landsCount ?? 1) >= (p.landLimit ?? 6)
+            ? <p className="lp-note">Limite de {p.landLimit ?? 6} Lands atingido. Seus tickets restantes continuam na mochila.</p>
             : <div className="lp-land-shop__actions">
               <button type="button" className="lp-button lp-button--emerald" disabled={!p.onBuyLand} onClick={() => p.onBuyLand?.("common")}><img src={house} alt="" />Comum · 200 vermelhos</button>
               <button type="button" className="lp-button lp-button--purple" disabled={!p.onBuyLand} onClick={() => p.onBuyLand?.("superior")}><img src={house} alt="" />Superior · 10.000 vermelhos</button>
             </div>}
-          <p className="lp-note">A posição é escolhida por você na Land Revo. O servidor valida o saldo, o limite de 3 e a distância entre propriedades.</p>
+          <p className="lp-note">🎟️ Na mochila: {p.inventory.ticket_land_common ?? 0} tickets comuns · {p.inventory.ticket_land_superior ?? 0} superiores.</p>
         </section>}
         {state && rules && tab === "shop" && <section className="lp-supply-shop">
           <h2>Loja da Land · ouro sai de circulação</h2>
@@ -328,7 +338,7 @@ export function LandProductionPanel(p: Props) {
                   {locked ? <LockKeyhole /> : <Plus />}<strong>{locked ? `Libera no nível ${slot >= 4 ? 3 : 2}` : "Designar Pokémon"}</strong><small>Espaço {slot + 1}</small>
                 </button>;
               })}</div>
-              <p className="lp-note">Pokémon ativos e programados ficam reservados aqui. Trocas programadas permanecem bloqueadas até o fim do ciclo.</p>
+               <p className="lp-note">Use Organizar equipe para programar ou cancelar uma troca. O trabalhador atual termina o ciclo.</p>
             </section>
             <section className="lp-frame lp-activities">
               <Title icon={<Settings2 />}>Atividades disponíveis</Title>
@@ -448,7 +458,7 @@ export function LandProductionPanel(p: Props) {
             {error && <p className="lp-feedback is-error" role="alert">{error}</p>}
             {modal === "team" && <>
               <>
-                  {running && <p className="lp-note">Trocas são aplicadas no final deste ciclo. O novo Pokémon fica reservado imediatamente, o anterior vai para o resgate seguro com seu XP preservado, e o espaço só pode ser alterado novamente após o ciclo terminar.</p>}
+                   {running && <p className="lp-note">Escolha o espaço ocupado e o substituto da Coleção. A troca entra ao fim deste ciclo; o anterior vai para o resgate com seu XP. Se mudar de ideia, cancele a programação abaixo.</p>}
                   {carePets.length > 0 && p.onFeedAll && <div className="lp-care-callout">
                     <span>🍖 <b>{carePets.length}</b> Pokémon da Coleção precisam de comida para trabalhar na Land.</span>
                     <button
@@ -468,12 +478,12 @@ export function LandProductionPanel(p: Props) {
                     const plan = plansBySlot.get(w.slot);
                     return <div key={w.pet_uid}><Sprite species={w.pet.species} portraits={p.portraits} sheets={p.sheets} /><span>{landSpeciesName(w.pet.species)} · espaço {w.slot + 1}</span>{plan ? <span className="lp-plan-lock">{plan.pet ? "Troca programada" : "Retirada programada"}</span> : <button type="button" disabled={busy} onClick={() => void run(running ? "plan_team" : "release", running ? { slot: w.slot, activity: w.activity } : { uid: w.pet_uid })}>{running ? "Retirar no próximo" : "Retirar"}</button>}</div>;
                   })}</div>
-                  {state.team_plan.map(q => <div className="lp-queued-change" key={q.slot}><span>Espaço {q.slot + 1}: {q.pet ? landSpeciesName(q.pet.species) : "retirada"} programada</span><em>Aguarde o fim do ciclo</em></div>)}
+                   {state.team_plan.map(q => <div className="lp-queued-change" key={q.slot}><span>Espaço {q.slot + 1}: {q.pet ? landSpeciesName(q.pet.species) : "retirada"} programada</span><button type="button" disabled={busy} onClick={async () => { if (await run("cancel_team", { slot: q.slot })) { setSelectedSlot(q.slot); setNotice(q.pet ? "Troca cancelada. Use Coletar tudo para devolver o Pokémon reservado à Coleção." : "Retirada cancelada."); } }}>Cancelar programação</button></div>)}
                   <label className="lp-field">Espaço de trabalho<select value={selectedSlot} onChange={e => setSelectedSlot(Number(e.target.value))}>{Array.from({ length: rules.slots }, (_, i) => {
                     const plan = plansBySlot.get(i);
                     return <option key={i} value={i} disabled={!!plan || (!running && workers.some(w => w.slot === i))}>Espaço {i + 1}{plan ? " · programado" : workers.some(w => w.slot === i) ? running ? " · substituir no próximo" : " · ocupado" : " · livre"}</option>;
                   })}</select></label>
-                  {selectedPlan && <p className="lp-note">Este espaço já está programado e fica bloqueado até o fim do ciclo. Escolha outro espaço livre.</p>}
+                   {selectedPlan && <p className="lp-note">Cancele a programação acima para escolher outro Pokémon para este espaço.</p>}
                   <input className="lp-search" placeholder="Buscar na Coleção…" aria-label="Buscar Pokémon na Coleção" value={filter} onChange={e => setFilter(e.target.value)} />
                   <div className="lp-picker">{p.collection.filter(pet => pet.species.toLowerCase().includes(filter.toLowerCase())).slice(0, 100).map(pet => <button type="button" key={pet.uid} disabled={!landPetClass(pet)} aria-pressed={selectedPet === pet.uid} className={selectedPet === pet.uid ? "is-on" : ""} onClick={() => { setSelectedPet(pet.uid); if (!landAllowedActivities(pet).includes(selectedActivity)) setSelectedActivity("mining"); }}><Sprite species={pet.species} portraits={p.portraits} sheets={p.sheets} /><strong>{landSpeciesName(pet.species)}</strong><small>Nv. {pet.level} · {LAND_RARITY_NAMES[pet.rarity]}{landPetClass(pet) === "rare" ? " · só ouro" : !landPetClass(pet) ? " · inelegível" : ""}{landPetNeedsCare(pet) ? " · 🍖 alimentar" : ""}</small></button>)}</div>
                   {!p.collection.length && <p className="lp-note">Não há Pokémon na Coleção. Envie um do time para a Coleção antes de designá-lo.</p>}

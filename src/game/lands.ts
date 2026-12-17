@@ -57,7 +57,7 @@ export interface PlacedLand {
 export const LAND_BUILD_MS = 60_000; // 1 minuto de construção
 export const LAND_STAGE_MS = 10 * 60_000; // 10 min por estágio (fruto em ~30 min)
 export const LAND_COLLECT_MS = 2_000; // 2s de coleta
-export const LAND_MAX = 3; // máximo de Lands por jogador
+export const LAND_MAX = 6; // máximo de Lands por jogador
 export const LAND_MIN_SPACING = 250; // px entre Lands
 // 3 slots de plantio por Land (offsets a partir da base da construção).
 export const LAND_SLOTS = [
