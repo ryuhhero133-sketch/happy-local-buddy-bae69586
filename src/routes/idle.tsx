@@ -9681,6 +9681,7 @@ const confirmName = () => {
             const messages: Record<string, string> = {
               invalid_or_used: "Código inválido ou já resgatado. Este pacote tem um único uso em todo o jogo.",
               inventory_cap: "Um dos itens atingiu o limite da Mochila. Nenhum item foi entregue e o código não foi consumido.",
+              bank_cap: "Falta espaço no Banco para os 50.000 Cristais Azuis. O código continua disponível.",
               stale: "Seu save mudou em outra aba. Recarregue antes de tentar novamente.",
               save_conflict: "Seu save mudou em outra aba. Recarregue antes de tentar novamente.",
               save_unavailable: "O save não está pronto. Aguarde carregar e tente novamente.",
@@ -9699,7 +9700,7 @@ const confirmName = () => {
             return next;
           });
           setCodeInput("");
-          const message = receipt.reward_kind === "land_bundle" ? "🎁 Pacote entregue: 6 Tickets de Land Superior e 30.000 Cristais Vermelhos na mochila!" : "🎁 Pacote entregue: 10 Frutas do Conhecimento, 30 Fibras, 10 Stones de cada elemento, 99 Ultra Balls, 2 Master Balls, 400 Esferas de Safira e 4 Tickets Ancestrais!";
+          const message = receipt.reward_kind === "crystal_pair" ? "🎁 20.000 Cristais Vermelhos na mochila e 50.000 Cristais Azuis no Banco!" : receipt.reward_kind === "land_bundle" ? "🎁 Pacote entregue: 6 Tickets de Land Superior e 30.000 Cristais Vermelhos na mochila!" : "🎁 Pacote entregue: 10 Frutas do Conhecimento, 30 Fibras, 10 Stones de cada elemento, 99 Ultra Balls, 2 Master Balls, 400 Esferas de Safira e 4 Tickets Ancestrais!";
           setCodeMsg({ kind: "ok", text: message });
           pushChat(message, "cap");
         } catch (error) {

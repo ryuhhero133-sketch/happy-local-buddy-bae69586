@@ -16,13 +16,14 @@ export const KNOWLEDGE_VOUCHER_REWARDS = {
 
 export const KNOWLEDGE_VOUCHER_ITEM_IDS = Object.keys(KNOWLEDGE_VOUCHER_REWARDS);
 const LAND_BUNDLE = { ticket_land_superior: 6, cr_red: 30000 } as const;
-export const isKnowledgeRewardVoucher = (code: string) => /^(?:YHYWH[0-9]{6}|LANDPACK[A-F0-9]{24})$/.test(code);
+export const isKnowledgeRewardVoucher = (code: string) => /^(?:YHYWH[0-9]{6}|LANDPACK[A-F0-9]{24}|DUOCRISTAL[A-F0-9]{20})$/.test(code);
 
 export type KnowledgeVoucherReceipt = {
   ok: true;
   server_version: number;
   saved_at: number;
-  reward_kind: "knowledge_bundle" | "land_bundle";
+  reward_kind: "knowledge_bundle" | "land_bundle" | "crystal_pair";
+  bank_crystals?: number;
   items: Record<string, number>;
   rewards: Record<string, number>;
   uses_remaining: 0;
@@ -33,8 +34,9 @@ const amount = (value: unknown): value is number =>
 
 export function validKnowledgeVoucherReceipt(value: unknown, expectedVersion: number): value is KnowledgeVoucherReceipt {
   const r = value as KnowledgeVoucherReceipt | null;
-  const expected = r?.reward_kind === "land_bundle" ? LAND_BUNDLE : KNOWLEDGE_VOUCHER_REWARDS;
-  return !!r && r.ok === true && (r.reward_kind === "knowledge_bundle" || r.reward_kind === "land_bundle")
+  const expected = r?.reward_kind === "crystal_pair" ? { cr_red: 20000 } : r?.reward_kind === "land_bundle" ? LAND_BUNDLE : KNOWLEDGE_VOUCHER_REWARDS;
+  return !!r && r.ok === true && (r.reward_kind === "knowledge_bundle" || r.reward_kind === "land_bundle"
+    || (r.reward_kind === "crystal_pair" && typeof r.bank_crystals === "number" && Number.isSafeInteger(r.bank_crystals) && r.bank_crystals >= 50000 && r.bank_crystals <= 1000000))
     && r.server_version === expectedVersion + 1
     && Number.isSafeInteger(r.saved_at) && r.saved_at > 0
     && r.uses_remaining === 0
@@ -47,7 +49,7 @@ export function validKnowledgeVoucherReceipt(value: unknown, expectedVersion: nu
 
 type VoucherSnapshot = {
   savedAt?: number;
-  idle?: { items?: Record<string, number>; redeemedCodes?: Record<string, boolean> };
+  idle?: { bank?: { crystals?: number }; items?: Record<string, number>; redeemedCodes?: Record<string, boolean> };
 };
 
 /** Guarda ganhos/consumos e Pokémon da sessão que ocorreram durante o resgate. */
@@ -74,6 +76,8 @@ export function patchKnowledgeVoucherSnapshot(
     savedAt: Math.max(current.savedAt ?? 0, receipt.saved_at),
     idle: {
       ...current.idle,
+      ...(receipt.reward_kind === "crystal_pair" ? { bank: { ...current.idle.bank, crystals: Math.max(0, Math.min(1000000,
+        receipt.bank_crystals! + (current.idle.bank?.crystals ?? 0) - (base.idle.bank?.crystals ?? 0))) } } : {}),
       items,
       redeemedCodes: { ...(current.idle.redeemedCodes ?? {}), [code]: true },
     },
