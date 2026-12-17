@@ -24,6 +24,7 @@ export const MARKET_CURRENCIES: Record<MarketCurrency, { label: string; symbol: 
 export const MARKET_ITEM_NAMES: Record<string, string> = {
   knowledge_fruit: "Fruta do Conhecimento · XP +20% / 1h",
   knowledge_fruit_superior: "Fruta do Conhecimento Superior · XP +30% / 1h",
+  ticket_land_common: "Ticket de Land Comum", ticket_land_superior: "Ticket de Land Superior",
   pokeball: "Pokébola", greatball: "Great Ball", ultraball: "Ultra Ball", masterball: "Master Ball",
   safariball: "Safari Ball", slimeball: "Pokébola Slime", slime_pet: "Slime",
   potion: "Poção", revive: "Revive", berry: "Baga", key: "Chave", chest_amulet: "Amuleto do Baú",

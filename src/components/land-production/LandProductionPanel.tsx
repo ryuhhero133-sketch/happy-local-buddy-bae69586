@@ -253,7 +253,7 @@ export function LandProductionPanel(p: Props) {
         />}
         {state && rules && tab === "shop" && <section className="lp-land-shop">
           <header><span>EXPANDIR A CONTA</span><h2>Comprar outra Land</h2></header>
-          <p>Compre um ticket ou use um da mochila. Cada ticket constrói uma Land de nível 1 na posição que você escolher.</p>
+          <p>Use um ticket da mochila para construir uma Land de nível 1 na posição que você escolher. Tickets Comuns e Superiores também podem ser vendidos no Mercado.</p>
           <div className="lp-land-shop__status"><span>Suas Lands: <b>{p.landsCount ?? 1}/{p.landLimit ?? 6}</b></span><span>Cristais Vermelhos na mochila: <b>{fmt(Number(p.inventory.cr_red ?? 0))}</b></span></div>
           {(p.landsCount ?? 1) >= (p.landLimit ?? 6)
             ? <p className="lp-note">Limite de {p.landLimit ?? 6} Lands atingido. Seus tickets restantes continuam na mochila.</p>
