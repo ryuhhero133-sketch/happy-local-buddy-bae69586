@@ -168,8 +168,11 @@ export const bugCaughtCount = (caught: Species[]): number => {
   return set.size;
 };
 
+export const isPinsirSpecies = (species: string): boolean =>
+  String(species).replace(/_(?:shiny_plus|shiny|plus)$/, "") === "pinsir";
+
 export const pinsirCaught = (caught: Species[]): boolean =>
-  (caught ?? []).includes("pinsir" as Species);
+  (caught ?? []).some((sp) => isPinsirSpecies(String(sp)));
 
 export function landReqsFor(
   targetLevel: LandLevel,

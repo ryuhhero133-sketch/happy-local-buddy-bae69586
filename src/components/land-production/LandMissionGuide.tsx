@@ -40,7 +40,7 @@ const FARM_GUIDE: Record<string, Guide> = {
   pinsir: {
     species: "Pinsir",
     place: "Rota do Pinsir ou Rotas Continental II/XX",
-    tip: "Capture um Pinsir para liberar a evolução da Land.",
+    tip: "Capture um Pinsir (normal ou Shiny) para liberar a evolução da Land.",
   },
 };
 
@@ -55,14 +55,20 @@ function Requirement({ req }: { req: LandReq }) {
   </div>;
 }
 
-export function LandMissionGuide({ level, inventory, caughtSpecies, onOpenEvolution }: {
+export function LandMissionGuide({ level, inventory, caughtSpecies, collection = [], activePets = [], onOpenEvolution }: {
   level: number;
   inventory: Record<string, number>;
   caughtSpecies: string[];
+  collection?: { species: string }[];
+  activePets?: { species: string }[];
   onOpenEvolution: () => void;
 }) {
   const mats = inventory as unknown as MaterialsStore;
-  const caught = caughtSpecies as unknown as Species[];
+  const caught = [...new Set([
+    ...caughtSpecies,
+    ...collection.map(pet => pet.species),
+    ...activePets.map(pet => pet.species),
+  ])] as unknown as Species[];
   const level2 = landReqsFor(2, mats, caught);
   const level3 = landReqsFor(3, mats, caught);
   const isLevel2Done = level >= 2;
@@ -101,7 +107,7 @@ export function LandMissionGuide({ level, inventory, caughtSpecies, onOpenEvolut
       <h3>Como evoluir</h3>
       <ol>
         <li>Junte os materiais na <b>Mochila</b> e capture a quantidade de insetos pedida.</li>
-        <li>Capture um <b>Pinsir</b> — ele é obrigatório nos dois níveis.</li>
+        <li>Capture um <b>Pinsir</b> (normal ou Shiny) — ele é obrigatório nos dois níveis.</li>
         <li><b>Pare a produção</b> e aguarde o ciclo atual terminar. A Land não evolui durante um ciclo ativo.</li>
         <li>Abra <b>Plantações e evolução</b> e confirme a evolução. O nível 2 libera 4 espaços; o nível 3 libera 6.</li>
       </ol>

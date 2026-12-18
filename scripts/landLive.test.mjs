@@ -64,6 +64,15 @@ test("red crystal codes are global single-use and never stored as plaintext in t
   assert.match(route, /redeem_red_crystal_code/);
   assert.match(route, /\(CRISTAL200\|CRISTAL12K\)\[A-Z2-9\]\{20\}/);
 });
+test("shiny or plus Pinsir counts as the Pinsir Land evolution requirement", () => {
+  const worlds = read("src/game/lands.ts");
+  assert.match(worlds, /isPinsirSpecies/);
+  assert.match(worlds, /shiny_plus\|shiny\|plus/);
+  assert.match(read("src/components/land-production/LandMissionGuide.tsx"), /activePets/);
+  const migration = read("supabase/migrations/20261218050000_pinsir_variants_land_requirement.sql");
+  assert.match(migration, /regexp_replace\(e,'_\(shiny_plus\|shiny\|plus\)\$',''\)='pinsir'/);
+  assert.match(migration, /idle,collection/);
+});
 test("Land has its own shop purchase path, evolution missions and farmable material drops", () => {
   const panel = read("src/components/land-production/LandProductionPanel.tsx");
   const drops = read("src/game/drops.ts");

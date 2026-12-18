@@ -249,6 +249,8 @@ export function LandProductionPanel(p: Props) {
           level={state.level}
           inventory={p.inventory}
           caughtSpecies={p.caughtSpecies ?? []}
+          collection={p.collection}
+          activePets={p.activePets ?? []}
           onOpenEvolution={p.onLegacy}
         />}
         {state && rules && tab === "shop" && <section className="lp-land-shop">

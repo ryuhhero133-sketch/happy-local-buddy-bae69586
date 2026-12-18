@@ -6468,13 +6468,19 @@ const confirmName = () => {
     const building = land.status === "building";
     const pct = building ? Math.min(100, Math.max(0, ((now - land.startedAt) / LAND_BUILD_MS) * 100)) : 100;
     const secsLeft = building ? Math.max(0, Math.ceil((land.readyAt - now) / 1000)) : 0;
+    const landCaught = [...new Set([
+      ...(idle.caughtSpecies ?? []),
+      ...(idle.collection ?? []).map((pet) => pet.species),
+      ...team.map((pet) => pet.species),
+      ...restingBench.map((pet) => pet.species),
+    ])];
     const reqs = land.level < 3 && !building
-      ? landReqsFor((land.level + 1) as LandLevel, idle.items as unknown as MaterialsStore, idle.caughtSpecies ?? [])
+      ? landReqsFor((land.level + 1) as LandLevel, idle.items as unknown as MaterialsStore, landCaught)
       : [];
     if (!landLegacyOpen) return <LandProductionPanel
       key={land.id} landId={land.id} name={def.name}
       collection={idle.collection ?? []} inventory={idle.items} portraits={GIF} sheets={SPRITE_SHEET}
-      caughtSpecies={idle.caughtSpecies ?? []} landsCount={(idle.lands ?? []).length} landLimit={LAND_MAX}
+      caughtSpecies={landCaught} landsCount={(idle.lands ?? []).length} landLimit={LAND_MAX}
       gold={idle.bank.gold} crystals={idle.bank.crystals} activePets={[...team, ...restingBench]}
       onClose={closePanel} onLegacy={() => setLandLegacyOpen(true)}
       onBuyLand={(category) => { setLandBuyCategory(category); setLandPanel({ mode: "build" }); playClick(); }}
