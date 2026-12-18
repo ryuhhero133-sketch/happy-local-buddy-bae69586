@@ -59,6 +59,19 @@ test("temporary fruit effect is copied from the confirmed server delta", () => {
   assert.equal(merged.idle.buffs.fruitXpMult, 0.2);
   assert.equal(merged.idle.buffs.fruitXpUntil, 9_999_999);
 });
+test("lower Land snapshot cannot roll back trainer progress; pending server levels still apply", () => {
+  const base = snapshot(), cur = snapshot(), r = response();
+  base.idle.trainerLevel = 90; base.idle.trainerXp = 100;
+  cur.idle.trainerLevel = 95; cur.idle.trainerXp = 50;
+  r.snapshot.idle.trainerLevel = 1; r.snapshot.idle.trainerXp = 0;
+  const kept = patchLandSnapshot(cur, base, r);
+  assert.equal(kept.idle.trainerLevel, 95);
+  assert.equal(kept.idle.trainerXp, 50);
+  r.snapshot.idle.trainerLevel = 96; r.snapshot.idle.trainerXp = 20;
+  const advanced = patchLandSnapshot(cur, base, r);
+  const total = (lv, xp) => 150 * (lv - 1) + 40 * lv * (lv - 1) + xp;
+  assert.equal(total(advanced.idle.trainerLevel, advanced.idle.trainerXp), total(96, 20) + total(95, 50) - total(90, 100));
+});
 test("malformed/ambiguous confirmation cannot apply rewards", () => {
   assert.equal(validLandResult({ ok: true }), false);
   const r = response(); r.server_version = NaN;

@@ -235,6 +235,10 @@ node --test scripts/landLive.test.mjs scripts/landProduction.test.mjs scripts/la
 6. **Black/Ancestral** dependem da tag `event` e do catálogo server-side. Registros antigos sem tag podem ser classificados como míticos se não tiverem traits/espécie suficientes; o catálogo deve ser regenerado quando novas espécies forem adicionadas.
 7. **Typecheck global** do projeto continua com erros preexistentes (`lucide-react`, espécies, legado); a migration foi validada por execução real no banco, não por `tsc`.
 8. **Deploy do cliente.** A migration já está aplicada no Supabase. Clientes antigos continuam compatíveis com o guard — `checkpoint_save` foi testado com um save real —, mas o painel 3.0 só aparece depois que o Lovable publicar o commit. O deploy deve ser coordenado para os jogadores recarregarem e receberem o bundle novo.
+### Correção de nível do treinador em 18/12/2026
+
+O gatilho de tetos do save rodava antes da resolução do `INSERT ... ON CONFLICT DO UPDATE` usado pelo salvamento automático. Assim, todo upsert comparava o nível recebido com o nível 1 e limitava o treinador existente a 5.001. A Land e a fruta devolvem o retrato oficial do save; ao aplicar esse retrato, o cliente reduzia o nível exibido. O gatilho agora usa o nível da linha existente também no caminho de upsert, e o merge da Land nunca reduz o nível/XP local abaixo do progresso já confirmado.
+
 ### Atualização: seis propriedades e tickets
 
 O limite atual é de **6 Lands por conta**, incluindo as antigas. A loja vende tickets Comuns por 200 Cristais Vermelhos e Superiores por 10.000. Cada construção consome um ticket da categoria somente após validar a posição. O pacote global de expansão entrega 6 tickets Superiores e 30.000 Cristais Vermelhos na mochila, mesmo para contas que já têm propriedades.

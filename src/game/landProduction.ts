@@ -149,9 +149,13 @@ export function patchLandSnapshot<T>(currentValue: T, checkpointValue: unknown, 
     if (delta) items[id] = Math.max(0, Math.min(999999, (items[id] ?? 0) + delta));
   }
   let trainerLevel = srv.idle.trainerLevel ?? 1, trainerXp = srv.idle.trainerXp ?? 0;
-  // Preserve XP earned by unrelated battles while the request was in flight.
-  const concurrentXp = Math.max(0, trainerTotal(cur.idle.trainerLevel, cur.idle.trainerXp) - trainerTotal(base.idle.trainerLevel, base.idle.trainerXp));
-  trainerXp += concurrentXp;
+  // Preserve XP earned by unrelated battles while the request was in flight,
+  // and never let a lower/stale Land snapshot roll back trainer progress.
+  const baseTotal = trainerTotal(base.idle.trainerLevel, base.idle.trainerXp);
+  const curTotal = trainerTotal(cur.idle.trainerLevel, cur.idle.trainerXp);
+  const serverTotal = trainerTotal(srv.idle.trainerLevel, srv.idle.trainerXp);
+  const targetTotal = Math.max(curTotal, serverTotal + Math.max(0, curTotal - baseTotal));
+  trainerXp += targetTotal - serverTotal;
   while (trainerLevel < 1_000_000 && trainerXp >= 150 + trainerLevel * 80) { trainerXp -= 150 + trainerLevel * 80; trainerLevel++; }
   const baseCrystals = Number(base.idle.bank?.crystals ?? 0);
   const currentCrystals = Number(cur.idle.bank?.crystals ?? 0);
