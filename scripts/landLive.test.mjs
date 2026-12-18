@@ -73,6 +73,14 @@ test("shiny or plus Pinsir counts as the Pinsir Land evolution requirement", () 
   assert.match(migration, /regexp_replace\(e,'_\(shiny_plus\|shiny\|plus\)\$',''\)='pinsir'/);
   assert.match(migration, /idle,collection/);
 });
+test("coleta do resgate seguro usa cast integer e variável sem ambiguidade", () => {
+  const cast = read("supabase/migrations/20261218160000_fix_collect_rescue_energy_cast.sql");
+  const loop = read("supabase/migrations/20261218161000_fix_collect_rescue_ambiguous_pet.sql");
+  assert.match(cast, /land_int\(pet->'energy',100\),100\)::integer/);
+  assert.match(loop, /for rescued in select c\.pet/);
+  assert.match(loop, /c\.pet_uid=rescued->>'uid'/);
+  assert.match(loop, /private\.land_return_pet\(rescued,/);
+});
 test("Land has its own shop purchase path, evolution missions and farmable material drops", () => {
   const panel = read("src/components/land-production/LandProductionPanel.tsx");
   const drops = read("src/game/drops.ts");
