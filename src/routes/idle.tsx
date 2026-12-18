@@ -9712,7 +9712,9 @@ const confirmName = () => {
             ? "🎁 100.000 Cristais Vermelhos na mochila e Mewtwo Ancestral (Nv. 100, 13 traits dourados) direto na sua Coleção!"
             : receipt.reward_kind === "lucario_egg"
               ? "🎁 Lucario Ancestral (Nv. 100, 13 traits dourados) direto na sua Coleção!"
-              : receipt.reward_kind === "crystal_pair" ? "🎁 20.000 Cristais Vermelhos na mochila e 50.000 Cristais Azuis no Banco!" : receipt.reward_kind === "land_bundle" ? "🎁 Pacote entregue: 6 Tickets de Land Superior e 30.000 Cristais Vermelhos na mochila!" : "🎁 Pacote entregue: 10 Frutas do Conhecimento, 30 Fibras, 10 Stones de cada elemento, 99 Ultra Balls, 2 Master Balls, 400 Esferas de Safira e 4 Tickets Ancestrais!";
+              : receipt.reward_kind === "charizard_ancestral"
+                ? "🎁 Charizard Ancestral (Nv. 100, 13 traits dourados) direto na sua Coleção!"
+                : receipt.reward_kind === "crystal_pair" ? "🎁 20.000 Cristais Vermelhos na mochila e 50.000 Cristais Azuis no Banco!" : receipt.reward_kind === "land_bundle" ? "🎁 Pacote entregue: 6 Tickets de Land Superior e 30.000 Cristais Vermelhos na mochila!" : "🎁 Pacote entregue: 10 Frutas do Conhecimento, 30 Fibras, 10 Stones de cada elemento, 99 Ultra Balls, 2 Master Balls, 400 Esferas de Safira e 4 Tickets Ancestrais!";
           setCodeMsg({ kind: "ok", text: message });
           pushChat(message, "cap");
         } catch (error) {

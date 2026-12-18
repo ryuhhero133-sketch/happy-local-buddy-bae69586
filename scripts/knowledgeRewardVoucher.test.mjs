@@ -81,6 +81,28 @@ test("NATALRYUH entrega apenas Lucario Ancestral direto na Coleção, sem crista
   assert.equal(patched.idle.sealedEgg, undefined);
   assert.equal(patched.idle.redeemedCodes[code], true);
 });
+test("NATALCHAR entrega apenas Charizard Ancestral direto na Coleção, sem cristais", () => {
+  const code = "NATALCHAR";
+  const pet = { uid: "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff", species: "charizard", level: 100,
+    rarity: "mythic_shiny", capturedAt: 5000, traits: Array(13).fill("temporal"), event: "ancestral" };
+  const r = { ok: true, server_version: 8, saved_at: 5000, reward_kind: "charizard_ancestral", collection_entry: pet,
+    items: {}, rewards: {}, uses_remaining: 0 };
+  assert.equal(voucher.isKnowledgeRewardVoucher(code), true);
+  assert.equal(voucher.validKnowledgeVoucherReceipt(r, 7), true);
+  assert.equal(voucher.validKnowledgeVoucherReceipt({ ...r, collection_entry: { ...pet, species: "lucario" } }, 7), false);
+  assert.equal(voucher.validKnowledgeVoucherReceipt({ ...r, rewards: { cr_red: 1 }, items: { cr_red: 1 } }, 7), false);
+  const patched = voucher.patchKnowledgeVoucherSnapshot(
+    { idle: { items: { cr_red: 15 }, collection: [], caughtSpecies: [], seenSpecies: [], redeemedCodes: {} } },
+    { idle: { items: { cr_red: 10 }, redeemedCodes: {} } }, r, code,
+  );
+  assert.equal(patched.idle.items.cr_red, 15);
+  assert.equal(patched.idle.collection.length, 1);
+  assert.equal(patched.idle.collection[0].species, "charizard");
+  assert.equal(patched.idle.collection[0].event, "ancestral");
+  assert.equal(patched.idle.collection[0].level, 100);
+  assert.deepEqual(patched.idle.caughtSpecies, ["charizard"]);
+  assert.equal(patched.idle.redeemedCodes[code], true);
+});
 test("um único voucher existente entrega exatamente o pacote pedido, sem código legível no bundle", () => {
   assert.deepEqual(voucher.KNOWLEDGE_VOUCHER_REWARDS, rewards);
   assert.equal(voucher.isKnowledgeRewardVoucher(code), true);

@@ -18,7 +18,8 @@ export const KNOWLEDGE_VOUCHER_ITEM_IDS = Object.keys(KNOWLEDGE_VOUCHER_REWARDS)
 const LAND_BUNDLE = { ticket_land_superior: 6, cr_red: 30000 } as const;
 const NATAL_MEWTWO_BUNDLE = { cr_red: 100000 } as const;
 const LUCARIO_EGG_BUNDLE = {} as const;
-export const isKnowledgeRewardVoucher = (code: string) => /^(?:YHYWH[0-9]{6}|LANDPACK[A-F0-9]{24}|DUOCRISTAL[A-F0-9]{20}|NATALYHWH|NATALRYUH)$/.test(code);
+const CHARIZARD_ANCESTRAL_BUNDLE = {} as const;
+export const isKnowledgeRewardVoucher = (code: string) => /^(?:YHYWH[0-9]{6}|LANDPACK[A-F0-9]{24}|DUOCRISTAL[A-F0-9]{20}|NATALYHWH|NATALRYUH|NATALCHAR)$/.test(code);
 
 const GOLD_TRAIT_IDS = new Set([
   "aniquilador", "primordial", "temporal", "astral", "perpetuo", "ourobranco", "divino", "soberano",
@@ -26,7 +27,7 @@ const GOLD_TRAIT_IDS = new Set([
 
 export type VoucherAncestralPet = {
   uid: string;
-  species: "mewtwo_ancestral" | "lucario";
+  species: "mewtwo_ancestral" | "lucario" | "charizard";
   level: 100;
   rarity: "mythic_shiny";
   capturedAt: number;
@@ -38,7 +39,7 @@ export type KnowledgeVoucherReceipt = {
   ok: true;
   server_version: number;
   saved_at: number;
-  reward_kind: "knowledge_bundle" | "land_bundle" | "crystal_pair" | "natal_mewtwo" | "lucario_egg";
+  reward_kind: "knowledge_bundle" | "land_bundle" | "crystal_pair" | "natal_mewtwo" | "lucario_egg" | "charizard_ancestral";
   bank_crystals?: number;
   collection_entry?: VoucherAncestralPet | null;
   items: Record<string, number>;
@@ -54,7 +55,8 @@ export function validKnowledgeVoucherReceipt(value: unknown, expectedVersion: nu
   const expected = r?.reward_kind === "crystal_pair" ? { cr_red: 20000 }
     : r?.reward_kind === "land_bundle" ? LAND_BUNDLE
       : r?.reward_kind === "natal_mewtwo" ? NATAL_MEWTWO_BUNDLE
-        : r?.reward_kind === "lucario_egg" ? LUCARIO_EGG_BUNDLE : KNOWLEDGE_VOUCHER_REWARDS;
+        : r?.reward_kind === "lucario_egg" ? LUCARIO_EGG_BUNDLE
+          : r?.reward_kind === "charizard_ancestral" ? CHARIZARD_ANCESTRAL_BUNDLE : KNOWLEDGE_VOUCHER_REWARDS;
   const pet = r?.collection_entry;
   const readyPet = !!pet && typeof pet.uid === "string" && pet.uid.length >= 16
     && pet.level === 100 && pet.rarity === "mythic_shiny" && pet.event === "ancestral"
@@ -63,9 +65,10 @@ export function validKnowledgeVoucherReceipt(value: unknown, expectedVersion: nu
     && pet.traits.every(id => typeof id === "string" && GOLD_TRAIT_IDS.has(id));
   const natalPetOk = r?.reward_kind === "natal_mewtwo" && readyPet && pet?.species === "mewtwo_ancestral";
   const lucarioPetOk = r?.reward_kind === "lucario_egg" && readyPet && pet?.species === "lucario";
+  const charizardPetOk = r?.reward_kind === "charizard_ancestral" && readyPet && pet?.species === "charizard";
   return !!r && r.ok === true && (r.reward_kind === "knowledge_bundle" || r.reward_kind === "land_bundle"
     || (r.reward_kind === "crystal_pair" && typeof r.bank_crystals === "number" && Number.isSafeInteger(r.bank_crystals) && r.bank_crystals >= 50000 && r.bank_crystals <= 1000000)
-    || natalPetOk || lucarioPetOk)
+    || natalPetOk || lucarioPetOk || charizardPetOk)
     && r.server_version === expectedVersion + 1
     && Number.isSafeInteger(r.saved_at) && r.saved_at > 0
     && r.uses_remaining === 0
