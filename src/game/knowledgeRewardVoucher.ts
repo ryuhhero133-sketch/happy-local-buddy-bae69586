@@ -18,11 +18,21 @@ export const KNOWLEDGE_VOUCHER_ITEM_IDS = Object.keys(KNOWLEDGE_VOUCHER_REWARDS)
 const LAND_BUNDLE = { ticket_land_superior: 6, cr_red: 30000 } as const;
 const NATAL_MEWTWO_BUNDLE = { cr_red: 100000 } as const;
 const LUCARIO_EGG_BUNDLE = {} as const;
-export const isKnowledgeRewardVoucher = (code: string) => /^(?:YHYWH[0-9]{6}|LANDPACK[A-F0-9]{24}|DUOCRISTAL[A-F0-9]{20}|NATALYHWH|LUCARIOANC[A-F0-9]{12})$/.test(code);
+export const isKnowledgeRewardVoucher = (code: string) => /^(?:YHYWH[0-9]{6}|LANDPACK[A-F0-9]{24}|DUOCRISTAL[A-F0-9]{20}|NATALYHWH|NATALRYUH)$/.test(code);
 
-export type VoucherSealedEgg =
-  | { kind: "selado" | "plus" | "luck"; entryId: "mewtwo-ancestral"; species: "mewtwo_ancestral"; sealedAt: number; fed: number }
-  | { kind: "selado" | "plus" | "luck"; entryId: "lucario"; species: "lucario"; sealedAt: number; fed: number };
+const GOLD_TRAIT_IDS = new Set([
+  "aniquilador", "primordial", "temporal", "astral", "perpetuo", "ourobranco", "divino", "soberano",
+]);
+
+export type VoucherAncestralPet = {
+  uid: string;
+  species: "mewtwo_ancestral" | "lucario";
+  level: 100;
+  rarity: "mythic_shiny";
+  capturedAt: number;
+  traits: string[];
+  event: "ancestral";
+};
 
 export type KnowledgeVoucherReceipt = {
   ok: true;
@@ -30,7 +40,7 @@ export type KnowledgeVoucherReceipt = {
   saved_at: number;
   reward_kind: "knowledge_bundle" | "land_bundle" | "crystal_pair" | "natal_mewtwo" | "lucario_egg";
   bank_crystals?: number;
-  sealed_egg?: VoucherSealedEgg | null;
+  collection_entry?: VoucherAncestralPet | null;
   items: Record<string, number>;
   rewards: Record<string, number>;
   uses_remaining: 0;
@@ -45,16 +55,17 @@ export function validKnowledgeVoucherReceipt(value: unknown, expectedVersion: nu
     : r?.reward_kind === "land_bundle" ? LAND_BUNDLE
       : r?.reward_kind === "natal_mewtwo" ? NATAL_MEWTWO_BUNDLE
         : r?.reward_kind === "lucario_egg" ? LUCARIO_EGG_BUNDLE : KNOWLEDGE_VOUCHER_REWARDS;
-  const egg = r?.sealed_egg;
-  const readyEgg = !!egg && egg.kind === "selado"
-    && Number.isSafeInteger(egg.sealedAt) && egg.sealedAt > 0 && egg.fed === 300;
-  const natalEggOk = r?.reward_kind === "natal_mewtwo" && readyEgg
-    && egg?.entryId === "mewtwo-ancestral" && egg?.species === "mewtwo_ancestral";
-  const lucarioEggOk = r?.reward_kind === "lucario_egg" && readyEgg
-    && egg?.entryId === "lucario" && egg?.species === "lucario";
+  const pet = r?.collection_entry;
+  const readyPet = !!pet && typeof pet.uid === "string" && pet.uid.length >= 16
+    && pet.level === 100 && pet.rarity === "mythic_shiny" && pet.event === "ancestral"
+    && Number.isSafeInteger(pet.capturedAt) && pet.capturedAt > 0
+    && Array.isArray(pet.traits) && pet.traits.length === 13
+    && pet.traits.every(id => typeof id === "string" && GOLD_TRAIT_IDS.has(id));
+  const natalPetOk = r?.reward_kind === "natal_mewtwo" && readyPet && pet?.species === "mewtwo_ancestral";
+  const lucarioPetOk = r?.reward_kind === "lucario_egg" && readyPet && pet?.species === "lucario";
   return !!r && r.ok === true && (r.reward_kind === "knowledge_bundle" || r.reward_kind === "land_bundle"
     || (r.reward_kind === "crystal_pair" && typeof r.bank_crystals === "number" && Number.isSafeInteger(r.bank_crystals) && r.bank_crystals >= 50000 && r.bank_crystals <= 1000000)
-    || natalEggOk || lucarioEggOk)
+    || natalPetOk || lucarioPetOk)
     && r.server_version === expectedVersion + 1
     && Number.isSafeInteger(r.saved_at) && r.saved_at > 0
     && r.uses_remaining === 0
@@ -67,7 +78,15 @@ export function validKnowledgeVoucherReceipt(value: unknown, expectedVersion: nu
 
 type VoucherSnapshot = {
   savedAt?: number;
-  idle?: { bank?: { crystals?: number }; items?: Record<string, number>; redeemedCodes?: Record<string, boolean> };
+  idle?: {
+    bank?: { crystals?: number };
+    items?: Record<string, number>;
+    collection?: VoucherAncestralPet[];
+    caughtSpecies?: string[];
+    seenSpecies?: string[];
+    redeemedCodes?: Record<string, boolean>;
+    [key: string]: unknown;
+  };
 };
 
 /** Guarda ganhos/consumos e Pokémon da sessão que ocorreram durante o resgate. */
@@ -89,14 +108,22 @@ export function patchKnowledgeVoucherSnapshot(
     }
     items[id] = Math.max(0, Math.min(999_999, receipt.items[id] + now - before));
   }
+  const grant = receipt.collection_entry ?? null;
   return {
     ...current,
     savedAt: Math.max(current.savedAt ?? 0, receipt.saved_at),
     idle: {
       ...current.idle,
+      ...(grant ? {
+        collection: [
+          ...(current.idle.collection ?? []).filter(entry => entry.uid !== grant.uid),
+          grant,
+        ],
+        caughtSpecies: [...new Set([...(current.idle.caughtSpecies ?? []), grant.species])],
+        seenSpecies: [...new Set([...(current.idle.seenSpecies ?? []), grant.species])],
+      } : {}),
       ...(receipt.reward_kind === "crystal_pair" ? { bank: { ...current.idle.bank, crystals: Math.max(0, Math.min(1000000,
         receipt.bank_crystals! + (current.idle.bank?.crystals ?? 0) - (base.idle.bank?.crystals ?? 0))) } } : {}),
-      ...((receipt.reward_kind === "natal_mewtwo" || receipt.reward_kind === "lucario_egg") && receipt.sealed_egg ? { sealedEgg: receipt.sealed_egg } : {}),
       items,
       redeemedCodes: { ...(current.idle.redeemedCodes ?? {}), [code]: true },
     },
