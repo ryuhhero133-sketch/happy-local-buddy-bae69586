@@ -16,14 +16,24 @@ export const KNOWLEDGE_VOUCHER_REWARDS = {
 
 export const KNOWLEDGE_VOUCHER_ITEM_IDS = Object.keys(KNOWLEDGE_VOUCHER_REWARDS);
 const LAND_BUNDLE = { ticket_land_superior: 6, cr_red: 30000 } as const;
-export const isKnowledgeRewardVoucher = (code: string) => /^(?:YHYWH[0-9]{6}|LANDPACK[A-F0-9]{24}|DUOCRISTAL[A-F0-9]{20})$/.test(code);
+const NATAL_MEWTWO_BUNDLE = { cr_red: 100000 } as const;
+export const isKnowledgeRewardVoucher = (code: string) => /^(?:YHYWH[0-9]{6}|LANDPACK[A-F0-9]{24}|DUOCRISTAL[A-F0-9]{20}|NATALYHWH)$/.test(code);
+
+export type VoucherSealedEgg = {
+  kind: "selado" | "plus" | "luck";
+  entryId: "mewtwo-ancestral";
+  species: "mewtwo_ancestral";
+  sealedAt: number;
+  fed: number;
+};
 
 export type KnowledgeVoucherReceipt = {
   ok: true;
   server_version: number;
   saved_at: number;
-  reward_kind: "knowledge_bundle" | "land_bundle" | "crystal_pair";
+  reward_kind: "knowledge_bundle" | "land_bundle" | "crystal_pair" | "natal_mewtwo";
   bank_crystals?: number;
+  sealed_egg?: VoucherSealedEgg | null;
   items: Record<string, number>;
   rewards: Record<string, number>;
   uses_remaining: 0;
@@ -34,9 +44,16 @@ const amount = (value: unknown): value is number =>
 
 export function validKnowledgeVoucherReceipt(value: unknown, expectedVersion: number): value is KnowledgeVoucherReceipt {
   const r = value as KnowledgeVoucherReceipt | null;
-  const expected = r?.reward_kind === "crystal_pair" ? { cr_red: 20000 } : r?.reward_kind === "land_bundle" ? LAND_BUNDLE : KNOWLEDGE_VOUCHER_REWARDS;
+  const expected = r?.reward_kind === "crystal_pair" ? { cr_red: 20000 }
+    : r?.reward_kind === "land_bundle" ? LAND_BUNDLE
+      : r?.reward_kind === "natal_mewtwo" ? NATAL_MEWTWO_BUNDLE : KNOWLEDGE_VOUCHER_REWARDS;
+  const egg = r?.sealed_egg;
+  const natalEggOk = r?.reward_kind === "natal_mewtwo" && !!egg
+    && egg.kind === "selado" && egg.entryId === "mewtwo-ancestral" && egg.species === "mewtwo_ancestral"
+    && Number.isSafeInteger(egg.sealedAt) && egg.sealedAt > 0 && egg.fed === 300;
   return !!r && r.ok === true && (r.reward_kind === "knowledge_bundle" || r.reward_kind === "land_bundle"
-    || (r.reward_kind === "crystal_pair" && typeof r.bank_crystals === "number" && Number.isSafeInteger(r.bank_crystals) && r.bank_crystals >= 50000 && r.bank_crystals <= 1000000))
+    || (r.reward_kind === "crystal_pair" && typeof r.bank_crystals === "number" && Number.isSafeInteger(r.bank_crystals) && r.bank_crystals >= 50000 && r.bank_crystals <= 1000000)
+    || natalEggOk)
     && r.server_version === expectedVersion + 1
     && Number.isSafeInteger(r.saved_at) && r.saved_at > 0
     && r.uses_remaining === 0
@@ -78,6 +95,7 @@ export function patchKnowledgeVoucherSnapshot(
       ...current.idle,
       ...(receipt.reward_kind === "crystal_pair" ? { bank: { ...current.idle.bank, crystals: Math.max(0, Math.min(1000000,
         receipt.bank_crystals! + (current.idle.bank?.crystals ?? 0) - (base.idle.bank?.crystals ?? 0))) } } : {}),
+      ...(receipt.reward_kind === "natal_mewtwo" && receipt.sealed_egg ? { sealedEgg: receipt.sealed_egg } : {}),
       items,
       redeemedCodes: { ...(current.idle.redeemedCodes ?? {}), [code]: true },
     },
