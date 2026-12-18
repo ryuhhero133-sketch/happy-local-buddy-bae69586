@@ -51,6 +51,23 @@ test("NATALYHWH entrega 100 mil cristais vermelhos e um ovo pronto de Mewtwo Anc
   assert.deepEqual(patched.idle.sealedEgg, egg);
   assert.equal(patched.idle.redeemedCodes[code], true);
 });
+test("LUCARIOANC entrega apenas o ovo pronto de Lucario Ancestral, sem cristais", () => {
+  const code = "LUCARIOANCA56BDCF684B2";
+  const egg = { kind: "selado", entryId: "lucario", species: "lucario", sealedAt: 5000, fed: 300 };
+  const r = { ok: true, server_version: 8, saved_at: 5000, reward_kind: "lucario_egg", sealed_egg: egg,
+    items: {}, rewards: {}, uses_remaining: 0 };
+  assert.equal(voucher.isKnowledgeRewardVoucher(code), true);
+  assert.equal(voucher.validKnowledgeVoucherReceipt(r, 7), true);
+  assert.equal(voucher.validKnowledgeVoucherReceipt({ ...r, sealed_egg: { ...egg, species: "mewtwo_ancestral" } }, 7), false);
+  assert.equal(voucher.validKnowledgeVoucherReceipt({ ...r, rewards: { cr_red: 1 }, items: { cr_red: 1 } }, 7), false);
+  const patched = voucher.patchKnowledgeVoucherSnapshot(
+    { idle: { items: { cr_red: 15 }, redeemedCodes: {} } },
+    { idle: { items: { cr_red: 10 }, redeemedCodes: {} } }, r, code,
+  );
+  assert.equal(patched.idle.items.cr_red, 15);
+  assert.deepEqual(patched.idle.sealedEgg, egg);
+  assert.equal(patched.idle.redeemedCodes[code], true);
+});
 test("um único voucher existente entrega exatamente o pacote pedido, sem código legível no bundle", () => {
   assert.deepEqual(voucher.KNOWLEDGE_VOUCHER_REWARDS, rewards);
   assert.equal(voucher.isKnowledgeRewardVoucher(code), true);
