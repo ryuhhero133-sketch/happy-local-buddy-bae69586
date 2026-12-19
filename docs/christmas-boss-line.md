@@ -110,6 +110,14 @@ o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
   órbitas e estrelas para ancestral; aura roxa/preta para Black Mítico) e uma
   etiqueta no mapa. O HUD anuncia a surpresa enquanto ela estiver viva.
 
+- **Materiais de evolução da Land:** todo Pokémon do evento (ondas 1–4 e o
+  surpresa) carrega `metal_drop = true` e derruba **Ferro (metal) garantido**.
+  Pedra e Lenha têm chance de cair de cada abate e também são garantidas na
+  conclusão da onda, junto com Fibra; o Ferro cai em 1–2 unidades por coleta.
+  No mapa, um balão dourado com o ícone de Ferro aparece na cabeça do Pokémon,
+  no mesmo estilo do balão de Morango que alimenta o líder, avisando que ele
+  vai dropar metal.
+
 ## Implantação
 Migrations aplicadas: `20261215014015_christmas_raid_skills_rank`,
 `20261215014115_christmas_raid_skills_fix` e

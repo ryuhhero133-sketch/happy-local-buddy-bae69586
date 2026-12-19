@@ -122,7 +122,7 @@ test("HUD compacta no topo, área redonda com temas, luz vermelha de morrendo, o
   assert.match(route, /xr-dying-glow/);
   assert.match(route, /currentGold-goldLost/);
   assert.match(route, /Perdeu .* de ouro do treinador/);
-  assert.match(route, /chestClosedImg:o\.kind==="cr_red"\?DROP_IMG_BY_MAT\.cr_red:o\.kind==="knowledge_fruit"\?knowledgeFruitImg:DROP_IMG_BY_MAT\.fibra/);
+  assert.match(route, /DROP_IMG_BY_MAT\[o\.kind as keyof typeof DROP_IMG_BY_MAT\] \?\? DROP_IMG_BY_MAT\.fibra/);
   assert.match(css, /\.xr-world-hud\{top:4px!important;width:min\(590px/);
   assert.match(css, /\.xr-skill-zone\{aspect-ratio:1\/1!important/);
   assert.match(css, /\.xr-skill-zone--ice/);

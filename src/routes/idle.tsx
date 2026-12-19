@@ -4846,7 +4846,7 @@ const confirmName = () => {
 
 
 
-  type Enemy = { sp: Species; hp: number; maxHp: number; id: number; x: number; y: number; face: "left" | "right"; editorSpawnId?: number; editorSizePercent?: number; editorRaid?: boolean; aggressive?: boolean; aggroR?: number; elite?: boolean; level: number; rarity: Rarity; eventLegendary?: boolean; rider?: boolean; giant?: boolean; guardian?: boolean; apex?: boolean; disguise?: Species; revealed?: boolean; menace?: boolean; mtcBoss?: boolean; wx?: number; wy?: number; healCd?: number; wdir?: Dir; spawnX?: number; spawnY?: number; wanderRadius?: number; detectionRadius?: number; maxChaseDistance?: number; aiState?: string; behavior?: "passive" | "wander" | "aggressive" | "elite"; nextSkillAt?: number; castingUntil?: number; recoverUntil?: number; engageUntil?: number; nextEngageAt?: number; slimeSheet?: boolean; grassPatchId?: number; raidVariant?: "ancestral" | "black_mitic"; raidSurprise?: boolean };
+  type Enemy = { sp: Species; hp: number; maxHp: number; id: number; x: number; y: number; face: "left" | "right"; editorSpawnId?: number; editorSizePercent?: number; editorRaid?: boolean; aggressive?: boolean; aggroR?: number; elite?: boolean; level: number; rarity: Rarity; eventLegendary?: boolean; rider?: boolean; giant?: boolean; guardian?: boolean; apex?: boolean; disguise?: Species; revealed?: boolean; menace?: boolean; mtcBoss?: boolean; wx?: number; wy?: number; healCd?: number; wdir?: Dir; spawnX?: number; spawnY?: number; wanderRadius?: number; detectionRadius?: number; maxChaseDistance?: number; aiState?: string; behavior?: "passive" | "wander" | "aggressive" | "elite"; nextSkillAt?: number; castingUntil?: number; recoverUntil?: number; engageUntil?: number; nextEngageAt?: number; slimeSheet?: boolean; grassPatchId?: number; raidVariant?: "ancestral" | "black_mitic"; raidSurprise?: boolean; raidMetalDrop?: boolean };
   const [enemies, setEnemies] = useState<Enemy[]>([]);
   const enemiesRef = useRef<Enemy[]>([]);
   const spawnZoneEnemiesRef = useRef(spawnZoneEnemies);
@@ -8251,15 +8251,15 @@ const confirmName = () => {
         const id=Number(m.id);const oldMob=old.get(id);
         const variant=m.variant==="ancestral"||m.variant==="black_mitic"?m.variant:undefined;
         if(oldMob){
-          if(oldMob.hp===m.hp&&oldMob.maxHp===m.max&&oldMob.sp===m.sp&&oldMob.raidVariant===variant&&oldMob.raidSurprise===(m.surprise===true))return oldMob;
-          return {...oldMob,hp:m.hp,maxHp:m.max,sp:m.sp as Species,raidVariant:variant,raidSurprise:m.surprise===true};
+          if(oldMob.hp===m.hp&&oldMob.maxHp===m.max&&oldMob.sp===m.sp&&oldMob.raidVariant===variant&&oldMob.raidSurprise===(m.surprise===true)&&oldMob.raidMetalDrop===(m.metal_drop===true))return oldMob;
+          return {...oldMob,hp:m.hp,maxHp:m.max,sp:m.sp as Species,raidVariant:variant,raidSurprise:m.surprise===true,raidMetalDrop:m.metal_drop===true};
         }
         const x=Math.round(WORLD_W*m.x/100),y=Math.round(WORLD_H*m.y/100);
         return {id,sp:m.sp as Species,hp:m.hp,maxHp:m.max,x,y,spawnX:x,spawnY:y,
           level:(teamRef.current[0]?.level??1)+100,rarity:r!.black?"mythic_shiny":"mythic",face:"left",
           giant:r!.wave===4,aggressive:true,behavior:"aggressive",aggroR:720,detectionRadius:720,
           maxChaseDistance:900,editorSizePercent:r!.wave===4?160:100,wanderRadius:80,
-          raidVariant:variant,raidSurprise:m.surprise===true};
+          raidVariant:variant,raidSurprise:m.surprise===true,raidMetalDrop:m.metal_drop===true};
       });
       return next.length===prev.length&&next.every((e,i)=>e===prev[i])?prev:next;
     });
@@ -24700,7 +24700,7 @@ A sucata afundou com o casco.
             {/* ===== Drops de recurso no chão ===== */}
             {renderGroundDrops()}
             {inRaid&&raid.room?.drops.map(o=><button key={o.id} type="button" className={`xr-drop-world${raidPick?.id===o.id?" is-picked":""}`} style={{left:`${o.x}%`,top:`${o.y}%`}} aria-label={`${o.kind==="chest"?"Caixa épica":raidNames[o.kind]??o.kind}. Clique para selecionar`} onClick={ev=>{ev.stopPropagation();setRaidErr("");setRaidPick(o);}}>
-              <img src={o.kind==="chest"?chestClosedImg:o.kind==="cr_red"?DROP_IMG_BY_MAT.cr_red:o.kind==="knowledge_fruit"?knowledgeFruitImg:DROP_IMG_BY_MAT.fibra} alt="" draggable={false}/>
+              <img src={o.kind==="chest"?chestClosedImg:o.kind==="cr_red"?DROP_IMG_BY_MAT.cr_red:o.kind==="knowledge_fruit"?knowledgeFruitImg:DROP_IMG_BY_MAT[o.kind as keyof typeof DROP_IMG_BY_MAT] ?? DROP_IMG_BY_MAT.fibra} alt="" draggable={false}/>
             </button>)}
             {inRaid&&raid.room&&Date.parse(raid.room.stage_at)>raid.time&&<>
               {[0,1,2].map(i=><img key={i} src={raidEgg} alt="Ovo ancestral flutuante" className="xr-egg" style={{left:`${38+i*12}%`,animationDelay:`${i*0.45}s`}}/>) }
@@ -25908,6 +25908,7 @@ A sucata afundou com o casco.
                 : "#6bd4ff";
               const raidVariant = e.raidVariant;
               const surpriseVariant = !!raidVariant && !dead;
+              const showMetalDrop = idle.currentMap === RAID_MAP && !dead && e.raidMetalDrop === true;
               return (
                  <div key={e.id} data-editor-entity={mapEditorOpen ? "pokemon" : undefined}
                    className={raidVariant === "ancestral" ? "anc-aura xr-mob-surprise" : raidVariant === "black_mitic" ? "xr-mob-surprise is-black" : undefined}
@@ -25957,6 +25958,13 @@ A sucata afundou com o casco.
                       {raidVariant === "ancestral" ? "ANCESTRAL" : "BLACK MÍTICO"}
                     </div>
                   </>}
+                  {showMetalDrop && (
+                    <div className="xr-mob-metal" style={{ transform: `translateX(-50%) scaleX(${sx})` }}
+                      title="Vai dropar Ferro (metal) para evoluir a Land" aria-label="Vai dropar Ferro (metal) para evoluir a Land">
+                      <img src={DROP_IMG_BY_MAT.ferro} alt="" draggable={false}/>
+                      <span />
+                    </div>
+                  )}
                   {safariWild && <>
                     <div aria-hidden="true" className={`safari-wild-aura ${e.rarity === "mythic" ? "safari-wild-aura--pink" : "safari-wild-aura--black"}`}>
                       <div className="bmp-aura-glow safari-aura-nebula" />
@@ -29248,7 +29256,7 @@ const surpriseLabel=surpriseMob?(surpriseMob.variant==="ancestral"?"ANCESTRAL":"
     {r.wave<5&&mobs.length>0&&<><div className="xr-world-hud__hp"><span>{boss}</span><progress max={Math.max(1,totalMax)} value={totalHp}/></div>
       {elapsed>=0&&beat>=11&&<div className={`xr-world-hud__aim ${r.aim_right?"is-right":""}`}>{beat<15?"⚠ MIRA · prepare a esquiva":"✦ CONTRA-ATAQUE"}</div>}</>}
     {r.notice&&<div className="xr-world-hud__notice">{r.notice}</div>}
-    {surpriseMob&&r.wave<5&&<div className="xr-world-hud__surprise">✨ SURPRESA: {surpriseMob.sp.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase())} apareceu como {surpriseLabel}!</div>}
+    {surpriseMob&&r.wave<5&&<div className="xr-world-hud__surprise">✨ SURPRESA: {surpriseMob.sp.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase())} apareceu como {surpriseLabel} e vai dropar Ferro (metal)!</div>}
     {combat&&<div className="xr-world-hud__feed">⚔ {combat.name??"Treinador"} causou {combat.damage??0}{combat.ult?" (ULTIMATE)":""} em {String(combat.target??"chefe").replaceAll("_"," ")}{combat.resist?" · resistiu!":""}</div>}
     {skillEv?.hits&&skillEv.hits.length>0&&<div className="xr-world-hud__feed xr-world-hud__feed--crit">💥 {skillEv.skill}: {skillEv.hits.map(h=>h.name).join(", ")} caiu para 30% de vida!</div>}
     {cleared&&<div className="xr-world-hud__victory">✅ Onda eliminada! Os itens caíram no chão. {elapsed<300?`A próxima onda começa em ${fmt(300-elapsed)}.`:"Prepare-se para a próxima onda."}</div>}

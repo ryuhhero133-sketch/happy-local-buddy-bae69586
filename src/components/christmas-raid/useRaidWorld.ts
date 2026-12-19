@@ -5,14 +5,14 @@ import "./raid.css";
 export const RAID_MAP = "christmas_boss_line";
 export type RaidMode = "public" | "solo" | "party";
 export type Ground = { id:string; kind:string; x:number; y:number };
-export type RaidMob = { id:number; sp:string; hp:number; max:number; x:number; y:number; variant?:"ancestral"|"black_mitic"; surprise?:boolean };
+export type RaidMob = { id:number; sp:string; hp:number; max:number; x:number; y:number; variant?:"ancestral"|"black_mitic"; surprise?:boolean; metal_drop?:boolean };
 export type RaidEvent = { seq?:number; kind?:string; name?:string; damage?:number; target?:string; ult?:boolean; resist?:boolean; skill?:string; hits?:{name:string;hp:number}[]; at?:string };
 export type RaidState = {admitted:boolean;now:string;server_version:number;items:Record<string,number>;
  room?:{id:string;stage_at:string;wave:number;black:boolean;hp:number;kills:number;revision:number;drops:Ground[];weather?:string;weather_until?:string|null;mobs?:RaidMob[];aim_right:boolean;last_ultimate?:string;notice?:string|null;expires_at?:string;skill_until?:string|null;skill_x?:number;skill_y?:number;skill_radius?:number;skill_name?:string;skill_seq?:number;skill_event?:RaidEvent|null;combat_event?:RaidEvent|null};
  score:number;x:number;y:number;hit?:string;ult?:string;self_hp?:number;self_skill_seq?:number;players?:{name:string;score:number;x:number;y:number;hp?:number;avatar?:string;leader?:string}[];ranking?:{name:string;score:number}[];
  weekly?:{rank:number;score:number;rewards:Record<string,number>}|null;
  reward?:{item:string;qty:number;label?:string}};
-export const raidNames:Record<string,string>={knowledge_fruit:"Fruta do Conhecimento",fibra:"Fibra",cr_red:"Cristal Vermelho",chest:"Caixa épica"};
+export const raidNames:Record<string,string>={knowledge_fruit:"Fruta do Conhecimento",fibra:"Fibra",cr_red:"Cristal Vermelho",chest:"Caixa épica",ferro:"Ferro (metal)",pedra:"Pedra",lenha:"Lenha"};
 export const raidError=(e:unknown)=>{
  const raw=String(e??"").trim();
  const friendly=Object.entries({

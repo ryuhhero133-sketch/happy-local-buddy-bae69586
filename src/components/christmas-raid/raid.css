@@ -68,4 +68,10 @@
 .xr-mob-variant-label.is-black_mitic{color:#f3dcff;background:linear-gradient(90deg,#3a0a60,#12031f,#3a0a60);border:1px solid #d59cff;box-shadow:0 0 10px #a044ff,0 0 20px #5d1a9daa;text-shadow:0 0 6px #d28cff}
 .xr-mob-surprise.is-black .bmp-aura-glow{background:radial-gradient(circle,rgba(190,110,255,.8) 0%,rgba(74,16,140,.55) 40%,rgba(10,0,24,.2) 67%,transparent 78%)}
 .xr-mob-surprise.is-black .bmp-aura-ring{border-color:rgba(220,170,255,.6);box-shadow:0 0 22px #8b2cff,inset 0 0 26px #5a1199}
-@media (prefers-reduced-motion: reduce){.xr-snowfall i{display:none}.xr-world-hud__surprise{animation:none}}
+/* Balão de Ferro (metal) na cabeça do Pokémon do evento, estilo o balão de comida do líder */
+.xr-mob-metal{position:absolute;top:-62px;left:50%;width:38px;height:38px;padding:3px;display:grid;place-items:center;background:linear-gradient(180deg,#f7df9a,#b8862c);border:2px solid #fff2bd;border-radius:11px;box-shadow:0 0 0 2px #6d4b13,0 5px 12px #000a,0 0 16px #ffd65073;pointer-events:none;z-index:5;animation:xrMetalBob 1.2s ease-in-out infinite}
+.xr-mob-metal img{width:29px;height:29px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #0008)!important}
+.xr-mob-metal span{position:absolute;bottom:-6px;left:50%;width:9px;height:9px;background:#b8862c;border-right:2px solid #fff2bd;border-bottom:2px solid #fff2bd;transform:translateX(-50%) rotate(45deg)}
+.xr-mob-surprise .xr-mob-metal{top:-86px}
+@keyframes xrMetalBob{50%{margin-top:-4px}}
+@media (prefers-reduced-motion: reduce){.xr-snowfall i{display:none}.xr-world-hud__surprise,.xr-mob-metal{animation:none}}

@@ -24,3 +24,18 @@ test("surpresa do evento: neve de 30 minutos, Pokemon extra e aura ancestral/bla
   assert.match(css, /\.xr-snowfall/);
   assert.match(css, /\.xr-mob-surprise\.is-black \.bmp-aura-glow/);
 });
+
+test("evento derruba materiais da Land e mostra o balao de Ferro na cabeca", () => {
+  const drops = read("supabase/migrations/20261219040000_boss_land_drops_metal_signal.sql");
+  assert.match(drops, /'metal_drop', true/);
+  assert.match(drops, /'kind', 'ferro'/);
+  assert.match(drops, /when k = 'ferro' then 1 \+ floor\(random\(\) \* 2\)/);
+  assert.match(drops, /'pedra','lenha'/);
+  assert.match(hook, /metal_drop\?:boolean/);
+  assert.match(hook, /ferro:"Ferro \(metal\)"/);
+  assert.match(route, /xr-mob-metal/);
+  assert.match(route, /DROP_IMG_BY_MAT\.ferro/);
+  assert.match(route, /raidMetalDrop/);
+  assert.match(css, /\.xr-mob-metal\{/);
+  assert.match(css, /\.xr-mob-metal span/);
+});
