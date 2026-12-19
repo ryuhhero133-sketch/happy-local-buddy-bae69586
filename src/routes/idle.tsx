@@ -4846,7 +4846,7 @@ const confirmName = () => {
 
 
 
-  type Enemy = { sp: Species; hp: number; maxHp: number; id: number; x: number; y: number; face: "left" | "right"; editorSpawnId?: number; editorSizePercent?: number; editorRaid?: boolean; aggressive?: boolean; aggroR?: number; elite?: boolean; level: number; rarity: Rarity; eventLegendary?: boolean; rider?: boolean; giant?: boolean; guardian?: boolean; apex?: boolean; disguise?: Species; revealed?: boolean; menace?: boolean; mtcBoss?: boolean; wx?: number; wy?: number; healCd?: number; wdir?: Dir; spawnX?: number; spawnY?: number; wanderRadius?: number; detectionRadius?: number; maxChaseDistance?: number; aiState?: string; behavior?: "passive" | "wander" | "aggressive" | "elite"; nextSkillAt?: number; castingUntil?: number; recoverUntil?: number; engageUntil?: number; nextEngageAt?: number; slimeSheet?: boolean; grassPatchId?: number };
+  type Enemy = { sp: Species; hp: number; maxHp: number; id: number; x: number; y: number; face: "left" | "right"; editorSpawnId?: number; editorSizePercent?: number; editorRaid?: boolean; aggressive?: boolean; aggroR?: number; elite?: boolean; level: number; rarity: Rarity; eventLegendary?: boolean; rider?: boolean; giant?: boolean; guardian?: boolean; apex?: boolean; disguise?: Species; revealed?: boolean; menace?: boolean; mtcBoss?: boolean; wx?: number; wy?: number; healCd?: number; wdir?: Dir; spawnX?: number; spawnY?: number; wanderRadius?: number; detectionRadius?: number; maxChaseDistance?: number; aiState?: string; behavior?: "passive" | "wander" | "aggressive" | "elite"; nextSkillAt?: number; castingUntil?: number; recoverUntil?: number; engageUntil?: number; nextEngageAt?: number; slimeSheet?: boolean; grassPatchId?: number; raidVariant?: "ancestral" | "black_mitic"; raidSurprise?: boolean };
   const [enemies, setEnemies] = useState<Enemy[]>([]);
   const enemiesRef = useRef<Enemy[]>([]);
   const spawnZoneEnemiesRef = useRef(spawnZoneEnemies);
@@ -8249,15 +8249,17 @@ const confirmName = () => {
       const old=new Map(prev.map(e=>[e.id,e]));
       const next=mobs.map(m=>{
         const id=Number(m.id);const oldMob=old.get(id);
+        const variant=m.variant==="ancestral"||m.variant==="black_mitic"?m.variant:undefined;
         if(oldMob){
-          return oldMob.hp===m.hp&&oldMob.maxHp===m.max&&oldMob.sp===m.sp?oldMob:
-            {...oldMob,hp:m.hp,maxHp:m.max,sp:m.sp as Species};
+          if(oldMob.hp===m.hp&&oldMob.maxHp===m.max&&oldMob.sp===m.sp&&oldMob.raidVariant===variant&&oldMob.raidSurprise===(m.surprise===true))return oldMob;
+          return {...oldMob,hp:m.hp,maxHp:m.max,sp:m.sp as Species,raidVariant:variant,raidSurprise:m.surprise===true};
         }
         const x=Math.round(WORLD_W*m.x/100),y=Math.round(WORLD_H*m.y/100);
         return {id,sp:m.sp as Species,hp:m.hp,maxHp:m.max,x,y,spawnX:x,spawnY:y,
           level:(teamRef.current[0]?.level??1)+100,rarity:r!.black?"mythic_shiny":"mythic",face:"left",
           giant:r!.wave===4,aggressive:true,behavior:"aggressive",aggroR:720,detectionRadius:720,
-          maxChaseDistance:900,editorSizePercent:r!.wave===4?160:100,wanderRadius:80};
+          maxChaseDistance:900,editorSizePercent:r!.wave===4?160:100,wanderRadius:80,
+          raidVariant:variant,raidSurprise:m.surprise===true};
       });
       return next.length===prev.length&&next.every((e,i)=>e===prev[i])?prev:next;
     });
@@ -24406,6 +24408,22 @@ A sucata afundou com o casco.
             backfaceVisibility: "hidden",
           }}>
 
+            {inRaid && raid.room?.weather === "snow" && !!raid.room.weather_until && Date.parse(raid.room.weather_until) > raid.time && (
+              <div className="xr-snowfall" aria-hidden="true">
+                <span className="xr-snow-tint" />
+                {Array.from({ length: 54 }, (_, i) => (
+                  <i key={i} style={{
+                    left: `${(i * 37 + 11) % 100}%`,
+                    animationDelay: `-${(i * 13) % 17}s`,
+                    animationDuration: `${6 + (i % 5) * 1.4}s`,
+                    fontSize: `${10 + (i % 4) * 3}px`,
+                    opacity: 0.55 + (i % 4) * 0.12,
+                    ["--drift" as string]: `${((i % 3) - 1) * 46}px`,
+                  } as React.CSSProperties} />
+                ))}
+              </div>
+            )}
+
             {idle.currentMap === "mapinha10" && (
               <div aria-hidden="true" style={{
                 position: "absolute",
@@ -25852,6 +25870,7 @@ A sucata afundou com o casco.
               const sx = sheetSprite ? 1 : (face === "left" ? 1 : -1);
               const scale = (e.sp === "venusaur" || e.sp === "venusaur_shiny") ? 2
                 : (e.sp === "dragonite" || e.sp === "charizard" || e.sp === "charizard_shiny" || e.sp === "dragonite_primitive") ? 1.7
+                : (e.sp === "mega_charizard" || e.sp === "charizard_mega_x" || e.sp === "dragonite_ancestral" || e.sp === "lugia_shiny_ancestral" || e.sp === "snorlax_mythic" || e.sp === "lucario") ? 1.55
                 : (e.sp === "dragonite_shiny" || e.sp === "dragonair_shiny") ? 1.5
                 : (e.sp === "golem" ? 1.15 : 1);
               const size = Math.round((safariWild ? (e.sp === "aerodactyl" ? 88 : 72) : 46 * scale * (e.giant ? 2 : 1)) * (e.editorSizePercent ?? 100) / 100);
@@ -25887,8 +25906,11 @@ A sucata afundou com o casco.
                 : e.rarity === "legendary" ? "#f5cf6b"
                 : e.rarity === "epic" ? "#c084fc"
                 : "#6bd4ff";
+              const raidVariant = e.raidVariant;
+              const surpriseVariant = !!raidVariant && !dead;
               return (
                  <div key={e.id} data-editor-entity={mapEditorOpen ? "pokemon" : undefined}
+                   className={raidVariant === "ancestral" ? "anc-aura xr-mob-surprise" : raidVariant === "black_mitic" ? "xr-mob-surprise is-black" : undefined}
                    onClick={(ev) => { if (mapEditorOpen) { if (mapEditorAsset || mapEditorMove) return; ev.stopPropagation(); if (e.editorSpawnId != null) { setMapEditorTab("pokemon"); setMapEditorSelectedSpawnId(e.editorSpawnId); } return; } ev.stopPropagation(); if (!dead) throwBallAt(e.id); }}
                    onContextMenu={(ev) => { if (mapEditorOpen && e.editorSpawnId != null) { ev.preventDefault(); ev.stopPropagation(); removeEditorSpawn(e.editorSpawnId); } }}
                    onPointerDown={(ev) => { if (mapEditorTab === "pokemon" && e.editorSpawnId != null) startEditorDrag(ev, "pokemon", e.editorSpawnId, e.spawnX ?? e.x, e.spawnY ?? e.y); }}
@@ -25910,6 +25932,31 @@ A sucata afundou com o casco.
                 }}>
                   {/* MIRA do alvo travado — só o anel dourado girando */}
                   {idle.currentMap === RAID_MAP && e.maxHp > 0 && e.hp > 0 && e.hp / e.maxHp <= 0.25 && <span className="xr-dying-glow" aria-hidden="true"/>}
+                  {surpriseVariant && <>
+                    <div className="xr-mob-aura" aria-hidden="true">
+                      {raidVariant === "ancestral" && <div className="anc-gold-halo" />}
+                      <div className="bmp-aura-glow" style={{ position: "absolute", inset: -22, borderRadius: "50%" }} />
+                      <div className="bmp-aura-ring" style={{ position: "absolute", inset: -14, borderRadius: "50%" }} />
+                      {raidVariant === "ancestral" && <AncestralOrbitAura />}
+                      {[
+                        { a: 0,   r: 34, d: 6, cls: "" },
+                        { a: 90,  r: 30, d: 7, cls: "s-lg" },
+                        { a: 180, r: 36, d: 8, cls: "" },
+                        { a: 270, r: 28, d: 5, cls: "s-lg" },
+                        { a: 45,  r: 40, d: 9, cls: "" },
+                        { a: 225, r: 32, d: 6, cls: "" },
+                      ].map((s, i) => (
+                        <span key={`raid-aura-${i}`} className={`bmp-star ${raidVariant === "ancestral" ? "anc-gold-star" : ""} ${s.cls}`} style={{
+                          ["--a" as string]: `${s.a}deg`,
+                          ["--r" as string]: `${s.r}px`,
+                          animationDuration: `${s.d}s`,
+                        } as React.CSSProperties} />
+                      ))}
+                    </div>
+                    <div className={`xr-mob-variant-label is-${raidVariant}`} style={{ transform: `translateX(-50%) scaleX(${sx})` }}>
+                      {raidVariant === "ancestral" ? "ANCESTRAL" : "BLACK MÍTICO"}
+                    </div>
+                  </>}
                   {safariWild && <>
                     <div aria-hidden="true" className={`safari-wild-aura ${e.rarity === "mythic" ? "safari-wild-aura--pink" : "safari-wild-aura--black"}`}>
                       <div className="bmp-aura-glow safari-aura-nebula" />
@@ -26002,6 +26049,7 @@ A sucata afundou com o casco.
                   )}
                   {e.slimeSheet ? (
                     <div style={{
+                      position: "relative", zIndex: 2,
                       width: "100%", height: "100%",
                       backgroundImage: "url(" + slimeSheetUrl + ")",
                       backgroundSize: "400% 300%",
@@ -26011,6 +26059,7 @@ A sucata afundou com o casco.
                     }} />
                   ) : (SPRITE_SHEET[showSp] ?? zoneSheet(showSp)) ? (
                     <div style={{
+                      position: "relative", zIndex: 2,
                       width: "100%", height: "100%",
                       backgroundImage: `url(${SPRITE_SHEET[showSp] ?? zoneSheet(showSp)})`,
                       backgroundSize: "400% 400%",
@@ -26026,7 +26075,7 @@ A sucata afundou com o casco.
                       imageRendering: "pixelated",
                     }} />
                   ) : (
-                    <img src={src} alt="" style={{ width: "100%", imageRendering: "pixelated" }} />
+                    <img src={src} alt="" style={{ position: "relative", zIndex: 2, width: "100%", imageRendering: "pixelated" }} />
                   )}
                   {e.sp === "raichu" && !camouflaged && (
                     <div style={{
@@ -29190,11 +29239,16 @@ A sucata afundou com o casco.
   />
 )}
 {inRaid&&raid.room&&(()=>{const r=raid.room!;const mobs=r.mobs??[];const totalMax=mobs.reduce((n,m)=>n+m.max,0);const totalHp=mobs.reduce((n,m)=>n+m.hp,0);const elapsed=Math.floor((raid.time-Date.parse(r.stage_at))/1000);const beat=((elapsed%18)+18)%18;const fmt=(n:number)=>`${Math.floor(Math.max(0,n)/60)}:${String(Math.max(0,n)%60).padStart(2,"0")}`;const names=mobs.map(m=>m.sp.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())).join(" · ");const boss=names||(r.wave===4?"Mewtwo Ancestral":"Guardião");const cleared=mobs.length===0&&r.wave<5&&elapsed>=0;const wave=r.wave===1?"Onda 1 · Geada":r.wave===2?"Onda 2 · Red Line":r.wave===3?"Onda 3 · Black Mítica":r.wave===4?"BOSS LINE · Mewtwo Ancestral":r.wave===5?"Vitória!":"Tempo esgotado!";const totalRemain=r.expires_at?Math.max(0,Math.floor((Date.parse(r.expires_at)-raid.time)/1000)):null;const timingText=elapsed<0?`Ovos em eclosão ${fmt(-elapsed)}`:r.wave===5?"Todos os bosses derrotados":r.wave===6?"O tempo de 20 minutos acabou":cleared?(elapsed>=300?"Próxima onda chegando…":`Próxima onda ${fmt(300-elapsed)}`):r.wave<=3?(elapsed>=300?"Elimine os inimigos para avançar":`Próxima onda ${fmt(300-elapsed)}`):`Tempo do boss ${fmt(elapsed)}`;const combat=r.combat_event;const skillEv=r.skill_event;const ranking=raid.state?.ranking??[];
+const snowActive=r.weather==="snow"&&!!r.weather_until&&Date.parse(r.weather_until)>raid.time;
+const snowRemain=snowActive?Math.max(0,Math.floor((Date.parse(r.weather_until!)-raid.time)/1000)):0;
+const surpriseMob=mobs.find(m=>m.surprise===true);
+const surpriseLabel=surpriseMob?(surpriseMob.variant==="ancestral"?"ANCESTRAL":"BLACK MÍTICO"):"";
   return <div className="xr-world-hud" role="status" aria-live="polite">
-    <div className="xr-world-hud__top"><b>{wave}</b><span>{timingText}</span><span>Score {raid.state?.score??0} · {r.kills} abates</span>{totalRemain!==null&&<span>Evento {fmt(totalRemain)}</span>}</div>
+    <div className="xr-world-hud__top"><b>{wave}</b><span>{timingText}</span><span>Score {raid.state?.score??0} · {r.kills} abates</span>{snowActive&&<span className="xr-world-hud__snow">❄ NEVE SURPRESA {fmt(snowRemain)}</span>}{totalRemain!==null&&<span>Evento {fmt(totalRemain)}</span>}</div>
     {r.wave<5&&mobs.length>0&&<><div className="xr-world-hud__hp"><span>{boss}</span><progress max={Math.max(1,totalMax)} value={totalHp}/></div>
       {elapsed>=0&&beat>=11&&<div className={`xr-world-hud__aim ${r.aim_right?"is-right":""}`}>{beat<15?"⚠ MIRA · prepare a esquiva":"✦ CONTRA-ATAQUE"}</div>}</>}
     {r.notice&&<div className="xr-world-hud__notice">{r.notice}</div>}
+    {surpriseMob&&r.wave<5&&<div className="xr-world-hud__surprise">✨ SURPRESA: {surpriseMob.sp.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase())} apareceu como {surpriseLabel}!</div>}
     {combat&&<div className="xr-world-hud__feed">⚔ {combat.name??"Treinador"} causou {combat.damage??0}{combat.ult?" (ULTIMATE)":""} em {String(combat.target??"chefe").replaceAll("_"," ")}{combat.resist?" · resistiu!":""}</div>}
     {skillEv?.hits&&skillEv.hits.length>0&&<div className="xr-world-hud__feed xr-world-hud__feed--crit">💥 {skillEv.skill}: {skillEv.hits.map(h=>h.name).join(", ")} caiu para 30% de vida!</div>}
     {cleared&&<div className="xr-world-hud__victory">✅ Onda eliminada! Os itens caíram no chão. {elapsed<300?`A próxima onda começa em ${fmt(300-elapsed)}.`:"Prepare-se para a próxima onda."}</div>}

@@ -49,3 +49,23 @@
 .xr-drop-world{padding:3px!important;overflow:visible!important;background:radial-gradient(circle at 40% 30%,#fff3c7 0%,#a6673a 30%,#2a173d 74%)!important;border:2px solid #ffe8a0!important;box-shadow:0 0 0 2px #2a1c40,0 0 22px #ffd46f,0 4px 10px #000c!important}
 .xr-drop-world img{width:82%!important;height:82%!important;object-fit:contain!important;display:block!important;image-rendering:auto!important;filter:drop-shadow(0 2px 2px #000b)!important}
 .xr-drop-world::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:1px solid #ffe7a399;animation:xr-skill-ring 1.5s ease-out infinite;pointer-events:none}
+/* Neve surpresa do evento (30 minutos) */
+.xr-snowfall{position:absolute;inset:0;z-index:3600;pointer-events:none;overflow:hidden}
+.xr-snow-tint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(205,238,255,.26) 0%,rgba(205,238,255,.08) 48%,rgba(255,255,255,0) 100%);box-shadow:inset 0 0 120px rgba(210,242,255,.22)}
+.xr-snowfall i{position:absolute;top:-24px;display:block;font-style:normal;line-height:1;color:#fff;text-shadow:0 0 6px #d9f3ff,0 0 12px #9edcff;animation-name:xrSnowFall;animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform}
+.xr-snowfall i::before{content:"❄"}
+@keyframes xrSnowFall{0%{transform:translate3d(0,-24px,0) rotate(0deg)}100%{transform:translate3d(var(--drift,0px),1120px,0) rotate(300deg)}}
+.xr-world-hud__snow{color:#c8f3ff;text-shadow:0 0 8px #5ccfff;font-weight:900}
+.xr-world-hud__surprise{margin-top:2px!important;padding:2px 6px!important;border-radius:7px;background:linear-gradient(90deg,#3c1761e6,#6f3b0fe6,#3c1761e6);border:1px solid #ffd46f;color:#fff0ba;font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:xr-surprise-glow 1.6s ease-in-out infinite alternate}
+@keyframes xr-surprise-glow{to{box-shadow:0 0 12px #ffd46f99}}
+/* Aura real do lider aplicada nos Pokemon surpresa (Ancestral / Black Mitico) */
+.xr-mob-surprise{overflow:visible!important}
+.xr-mob-aura{position:absolute;inset:0;pointer-events:none;z-index:0}
+.xr-mob-surprise .anc-gold-halo{inset:-26px}
+.xr-mob-surprise .anc-orbit-field{--anc-orbit-radius:42px}
+.xr-mob-variant-label{position:absolute;top:-48px;left:50%;z-index:4;padding:1px 7px;border-radius:999px;font:900 9px/1.35 system-ui;letter-spacing:.5px;white-space:nowrap;pointer-events:none;text-transform:uppercase}
+.xr-mob-variant-label.is-ancestral{color:#062435;background:linear-gradient(90deg,#ffe17a,#8fe8ff,#ffe17a);border:1px solid #fff3b0;box-shadow:0 0 10px #7fdfff,0 0 20px #ffd65caa;text-shadow:0 1px 0 #ffffffaa}
+.xr-mob-variant-label.is-black_mitic{color:#f3dcff;background:linear-gradient(90deg,#3a0a60,#12031f,#3a0a60);border:1px solid #d59cff;box-shadow:0 0 10px #a044ff,0 0 20px #5d1a9daa;text-shadow:0 0 6px #d28cff}
+.xr-mob-surprise.is-black .bmp-aura-glow{background:radial-gradient(circle,rgba(190,110,255,.8) 0%,rgba(74,16,140,.55) 40%,rgba(10,0,24,.2) 67%,transparent 78%)}
+.xr-mob-surprise.is-black .bmp-aura-ring{border-color:rgba(220,170,255,.6);box-shadow:0 0 22px #8b2cff,inset 0 0 26px #5a1199}
+@media (prefers-reduced-motion: reduce){.xr-snowfall i{display:none}.xr-world-hud__surprise{animation:none}}

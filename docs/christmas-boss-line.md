@@ -94,6 +94,22 @@ o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
   - Demais: 1 Fruta, 50 Cristais e 15 Fibras.
 - Não há captura de Pokémon no evento.
 
+## Surpresas da temporada
+
+- **Neve mágica:** ao criar uma sala do evento, o servidor define
+  `weather = 'snow'` e `weather_until = started + 30 minutos`. O mapa mostra
+  flocos de neve, tinta gelada e o HUD exibe o tempo restante da neve. Salas
+  ativas no momento da atualização também receberam a neve.
+- **Pokémon surpresa:** as ondas 1, 2 e 3 ganham um quinto inimigo sorteado
+  entre `dragonite_primitive`, `mega_charizard`, `charizard_mega_x`,
+  `dragonite_ancestral`, `lugia_shiny_ancestral`, `snorlax_mythic`, `tyranitar`,
+  `gengar` e `lucario`. O HP total da onda é preservado: o surpresa fica com 20%
+  e os quatro inimigos normais dividem os 80% restantes.
+- **Ancestral ou Black Mítico:** cada surpresa nasce com `variant = ancestral`
+  ou `black_mitic` (50/50), exibindo a mesma aura real do líder (halo dourado,
+  órbitas e estrelas para ancestral; aura roxa/preta para Black Mítico) e uma
+  etiqueta no mapa. O HUD anuncia a surpresa enquanto ela estiver viva.
+
 ## Implantação
 Migrations aplicadas: `20261215014015_christmas_raid_skills_rank`,
 `20261215014115_christmas_raid_skills_fix` e

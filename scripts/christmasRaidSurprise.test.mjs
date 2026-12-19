@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const migration = read("supabase/migrations/20261219030000_surprise_snow_boss_event.sql");
+const route = read("src/routes/idle.tsx");
+const hook = read("src/components/christmas-raid/useRaidWorld.ts");
+const css = read("src/components/christmas-raid/raid.css");
+
+test("surpresa do evento: neve de 30 minutos, Pokemon extra e aura ancestral/black mitic", () => {
+  assert.match(migration, /weather text not null default 'clear'/);
+  assert.match(migration, /weather_until/);
+  assert.match(migration, /new\.weather_until := coalesce\(new\.started, now\(\)\) \+ interval '30 minutes'/);
+  assert.match(migration, /'dragonite_primitive'/);
+  assert.match(migration, /'variant', surprise_mode, 'surprise', true/);
+  assert.match(migration, /surprise_mode := case when random\(\) < 0\.5 then 'ancestral' else 'black_mitic' end/);
+  assert.match(migration, /floor\(p_total \* 0\.20\)/);
+  assert.match(hook, /variant\?:"ancestral"\|"black_mitic"; surprise\?:boolean/);
+  assert.match(hook, /weather\?:string;weather_until\?:string\|null/);
+  assert.match(route, /className="xr-snowfall"/);
+  assert.match(route, /raidVariant === "ancestral" \? "anc-aura xr-mob-surprise"/);
+  assert.match(route, /<AncestralOrbitAura \/>/);
+  assert.match(route, /SURPRESA: \{surpriseMob\.sp/);
+  assert.match(css, /\.xr-snowfall/);
+  assert.match(css, /\.xr-mob-surprise\.is-black \.bmp-aura-glow/);
+});
