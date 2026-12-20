@@ -119,6 +119,22 @@ test("NATALLAND12 entrega 12 Tickets de Land Superior na mochila", () => {
   assert.equal(patched.idle.items.ticket_land_superior, 17);
   assert.equal(patched.idle.redeemedCodes[code], true);
 });
+test("NATALANC4 entrega 4 Tickets Ancestrais na mochila", () => {
+  const code = "NATALANC4";
+  const rewards = { ticket_ancestral: 4 };
+  const r = { ok: true, server_version: 8, saved_at: 5000, reward_kind: "ancestral_tickets_4",
+    items: { ticket_ancestral: 6 }, rewards, uses_remaining: 0 };
+  assert.equal(voucher.isKnowledgeRewardVoucher(code), true);
+  assert.equal(voucher.validKnowledgeVoucherReceipt(r, 7), true);
+  assert.equal(voucher.validKnowledgeVoucherReceipt({ ...r, rewards: { ticket_ancestral: 2 } }, 7), false);
+  assert.equal(voucher.validKnowledgeVoucherReceipt({ ...r, rewards: { cr_red: 1 }, items: { cr_red: 1 } }, 7), false);
+  const patched = voucher.patchKnowledgeVoucherSnapshot(
+    { idle: { items: { ticket_ancestral: 2 }, redeemedCodes: {} } },
+    { idle: { items: { ticket_ancestral: 1 }, redeemedCodes: {} } }, r, code,
+  );
+  assert.equal(patched.idle.items.ticket_ancestral, 7);
+  assert.equal(patched.idle.redeemedCodes[code], true);
+});
 test("um único voucher existente entrega exatamente o pacote pedido, sem código legível no bundle", () => {
   assert.deepEqual(voucher.KNOWLEDGE_VOUCHER_REWARDS, rewards);
   assert.equal(voucher.isKnowledgeRewardVoucher(code), true);

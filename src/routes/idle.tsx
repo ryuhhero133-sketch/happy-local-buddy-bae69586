@@ -9718,7 +9718,9 @@ const confirmName = () => {
                 ? "🎁 Charizard Ancestral (Nv. 100, 13 traits dourados) direto na sua Coleção!"
                 : receipt.reward_kind === "land_tickets_12"
                   ? "🎁 12 Tickets de Land Superior entregues na mochila! Use para posicionar Lands ou venda no Mercado."
-                  : receipt.reward_kind === "crystal_pair" ? "🎁 20.000 Cristais Vermelhos na mochila e 50.000 Cristais Azuis no Banco!" : receipt.reward_kind === "land_bundle" ? "🎁 Pacote entregue: 6 Tickets de Land Superior e 30.000 Cristais Vermelhos na mochila!" : "🎁 Pacote entregue: 10 Frutas do Conhecimento, 30 Fibras, 10 Stones de cada elemento, 99 Ultra Balls, 2 Master Balls, 400 Esferas de Safira e 4 Tickets Ancestrais!";
+                  : receipt.reward_kind === "ancestral_tickets_4"
+                    ? "🎁 4 Tickets Ancestrais entregues na mochila!"
+                    : receipt.reward_kind === "crystal_pair" ? "🎁 20.000 Cristais Vermelhos na mochila e 50.000 Cristais Azuis no Banco!" : receipt.reward_kind === "land_bundle" ? "🎁 Pacote entregue: 6 Tickets de Land Superior e 30.000 Cristais Vermelhos na mochila!" : "🎁 Pacote entregue: 10 Frutas do Conhecimento, 30 Fibras, 10 Stones de cada elemento, 99 Ultra Balls, 2 Master Balls, 400 Esferas de Safira e 4 Tickets Ancestrais!";
           setCodeMsg({ kind: "ok", text: message });
           pushChat(message, "cap");
         } catch (error) {
