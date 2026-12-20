@@ -39,3 +39,14 @@ test("evento derruba materiais da Land e mostra o balao de Ferro na cabeca", () 
   assert.match(css, /\.xr-mob-metal\{/);
   assert.match(css, /\.xr-mob-metal span/);
 });
+
+test("baus do evento mostram os sprites reais do Bau Roxo e Bau Verde", () => {
+  const chest = read("supabase/migrations/20261220020000_boss_chest_sprites_green_chest.sql");
+  assert.match(chest, /chest_green/);
+  assert.match(chest, /shiny_main_roll_chest\('green'\)/);
+  assert.match(chest, /shiny_main_roll_chest\('epic'\)/);
+  assert.match(route, /o\.kind==="chest"\?bauEpicUrl:o\.kind==="chest_green"\?bauVerdeUrl/);
+  assert.match(route, /is-chest/);
+  assert.match(css, /\.xr-drop-world\.is-chest\{/);
+  assert.match(hook, /chest_green:"Baú Verde"/);
+});

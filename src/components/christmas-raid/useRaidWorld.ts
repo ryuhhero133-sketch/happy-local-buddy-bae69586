@@ -12,7 +12,7 @@ export type RaidState = {admitted:boolean;now:string;server_version:number;items
  score:number;x:number;y:number;hit?:string;ult?:string;self_hp?:number;self_skill_seq?:number;players?:{name:string;score:number;x:number;y:number;hp?:number;avatar?:string;leader?:string}[];ranking?:{name:string;score:number}[];
  weekly?:{rank:number;score:number;rewards:Record<string,number>}|null;
  reward?:{item:string;qty:number;label?:string}};
-export const raidNames:Record<string,string>={knowledge_fruit:"Fruta do Conhecimento",fibra:"Fibra",cr_red:"Cristal Vermelho",chest:"Caixa épica",ferro:"Ferro (metal)",pedra:"Pedra",lenha:"Lenha"};
+export const raidNames:Record<string,string>={knowledge_fruit:"Fruta do Conhecimento",fibra:"Fibra",cr_red:"Cristal Vermelho",chest:"Baú Roxo (Épico)",chest_green:"Baú Verde",ferro:"Ferro (metal)",pedra:"Pedra",lenha:"Lenha"};
 export const raidError=(e:unknown)=>{
  const raw=String(e??"").trim();
  const friendly=Object.entries({

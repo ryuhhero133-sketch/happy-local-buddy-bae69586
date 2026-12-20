@@ -117,6 +117,10 @@ o painel de rotas e as artes da arena. As rotas existentes mantêm suas regras.
   No mapa, um balão dourado com o ícone de Ferro aparece na cabeça do Pokémon,
   no mesmo estilo do balão de Morango que alimenta o líder, avisando que ele
   vai dropar metal.
+- **Baús com sprites reais:** ondas 1–3 derrubam **Baú Verde**
+  (`chest_green`, loot verde) e a onda do boss derruba **Baú Roxo/Épico**
+  (`chest`, loot épico). No chão os dois usam os sprites `bau_verde.webp` e
+  `bau_epic.webp` em destaque, com o nome correto ao selecionar e ao coletar.
 
 ## Implantação
 Migrations aplicadas: `20261215014015_christmas_raid_skills_rank`,

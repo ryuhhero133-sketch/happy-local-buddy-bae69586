@@ -24701,8 +24701,8 @@ A sucata afundou com o casco.
             {renderChopTrees()}
             {/* ===== Drops de recurso no chão ===== */}
             {renderGroundDrops()}
-            {inRaid&&raid.room?.drops.map(o=><button key={o.id} type="button" className={`xr-drop-world${raidPick?.id===o.id?" is-picked":""}`} style={{left:`${o.x}%`,top:`${o.y}%`}} aria-label={`${o.kind==="chest"?"Caixa épica":raidNames[o.kind]??o.kind}. Clique para selecionar`} onClick={ev=>{ev.stopPropagation();setRaidErr("");setRaidPick(o);}}>
-              <img src={o.kind==="chest"?chestClosedImg:o.kind==="cr_red"?DROP_IMG_BY_MAT.cr_red:o.kind==="knowledge_fruit"?knowledgeFruitImg:DROP_IMG_BY_MAT[o.kind as keyof typeof DROP_IMG_BY_MAT] ?? DROP_IMG_BY_MAT.fibra} alt="" draggable={false}/>
+            {inRaid&&raid.room?.drops.map(o=><button key={o.id} type="button" className={`xr-drop-world${o.kind==="chest"||o.kind==="chest_green"?" is-chest":""}${raidPick?.id===o.id?" is-picked":""}`} style={{left:`${o.x}%`,top:`${o.y}%`}} aria-label={`${o.kind==="chest"?"Baú Roxo (Épico)":o.kind==="chest_green"?"Baú Verde":raidNames[o.kind]??o.kind}. Clique para selecionar`} onClick={ev=>{ev.stopPropagation();setRaidErr("");setRaidPick(o);}}>
+              <img src={o.kind==="chest"?bauEpicUrl:o.kind==="chest_green"?bauVerdeUrl:o.kind==="cr_red"?DROP_IMG_BY_MAT.cr_red:o.kind==="knowledge_fruit"?knowledgeFruitImg:DROP_IMG_BY_MAT[o.kind as keyof typeof DROP_IMG_BY_MAT] ?? DROP_IMG_BY_MAT.fibra} alt="" draggable={false}/>
             </button>)}
             {inRaid&&raid.room&&Date.parse(raid.room.stage_at)>raid.time&&<>
               {[0,1,2].map(i=><img key={i} src={raidEgg} alt="Ovo ancestral flutuante" className="xr-egg" style={{left:`${38+i*12}%`,animationDelay:`${i*0.45}s`}}/>) }
@@ -29269,7 +29269,7 @@ const surpriseLabel=surpriseMob?(surpriseMob.variant==="ancestral"?"ANCESTRAL":"
   </div>;})()}
 {inRaid&&<button type="button" className="xr-weekly-btn" disabled={raidBusy.current} onClick={()=>void claimWeekly()}>🎁 Recompensa 7 dias</button>}
 {inRaid&&raidPick&&<div className="xr-world-pick" role="region" aria-label="Coletar prêmio">
-  <b>{raidPick.kind==="chest"?"Caixa épica":raidNames[raidPick.kind]??raidPick.kind}</b>
+  <b>{raidPick.kind==="chest"?"Baú Roxo (Épico)":raidPick.kind==="chest_green"?"Baú Verde":raidNames[raidPick.kind]??raidPick.kind}</b>
   <span>{raid.state&&Math.abs(raid.state.x-raidPick.x)<=10&&Math.abs(raid.state.y-raidPick.y)<=10?"Você está ao lado do prêmio.":"Aproxime-se para coletar."}</span>
   <button type="button" disabled={raidBusy.current||!raid.state} onClick={()=>{const x=Math.round(1448*raidPick.x/100),y=Math.round(1086*raidPick.y/100);walkTargetRef.current={x,y,label:"prêmio",resumeAuto:autoRef.current,startedAt:Date.now()};setWalkingTo("prêmio");setWalkMarker({x,y});setAuto(false);}}>Aproximar</button>
   <button type="button" disabled={raidBusy.current||!raid.state||Math.abs((raid.state?.x??0)-raidPick.x)>10||Math.abs((raid.state?.y??0)-raidPick.y)>10} onClick={()=>void claimRaid(raidPick)}>Coletar</button>
